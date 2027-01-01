@@ -12,8 +12,10 @@
  */
 
 import {
+  createContext,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
@@ -24,6 +26,7 @@ import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 
 import { viewConfirmation } from '../model/RoomAction';
 import type { RoomViewer } from '../model/RoomViewer';
+import type { ShareImage } from '../services/shareImage';
 import { assertReviewDocument } from './assertReviewDocument';
 import { RoomReviewDialog, type RoomReviewShareControls } from './components/RoomReviewDialog';
 import { RoomReviewExportStage } from './components/RoomReviewExportStage';
@@ -43,6 +46,7 @@ import {
   type RoomReviewExport,
   type RoomReviewExportReadiness,
   useRoomReviewExport,
+  workIndexes,
 } from './useRoomReviewExport';
 
 export interface UseRoomReviewInput<TState> {
@@ -64,6 +68,11 @@ export interface RoomReviewController {
   readonly overlay: ReactNode;
 }
 
+/** Read-only mirror of the open viewer's whole-round export, never a share trigger. */
+export const ReviewOutputContext = createContext<
+  ((output: string | readonly ShareImage[]) => void) | null
+>(null);
+
 function pageIndexOf(document: RoomReviewDocument, pageKey: string): number {
   const index = document.pages.findIndex((page) => page.key === pageKey);
   if (index < 0) {
@@ -84,15 +93,17 @@ function findFailedImagePage(
 }
 
 function resolveShareControls(input: {
-  readonly pageIndex: number;
+  readonly selectedPages: readonly number[];
   readonly allPages: readonly number[];
   readonly sharing: RoomReviewSharing;
   readonly failedImagePage: number | null;
   readonly readiness: RoomReviewExportReadiness | null;
+  readonly selectedReadiness: RoomReviewExportReadiness | null;
   readonly exporter: RoomReviewExport;
   readonly pageCount: number;
 }): RoomReviewShareControls {
-  const { pageIndex, allPages, sharing, failedImagePage, readiness, exporter } = input;
+  const { selectedPages, allPages, sharing, failedImagePage, readiness, exporter } = input;
+  const selected = input.selectedReadiness;
   if (!sharing.isAllowed) return { kind: 'denied', reason: sharing.reason };
   if (!exporter.isSharing && failedImagePage !== null) {
     return {
@@ -117,12 +128,28 @@ function resolveShareControls(input: {
     kind: 'available',
     // exporter.share presents its own failures and never rejects (a rejection is a bug, logged
     // by the group).
-    shareAllKey: { key: 'all', label: '保存／分享全部', action: () => exporter.share(allPages) },
+    shareAllKey: {
+      key: 'all',
+      label: '保存／分享全部',
+      action: async () => {
+        if (readiness?.kind === 'failed') exporter.prepare(allPages, true);
+        else await exporter.share(allPages);
+      },
+    },
+    pagePreparing: selected?.kind === 'idle' || selected?.kind === 'capturing',
+    retryPage: selected?.kind === 'failed',
     sharePageKey:
-      allPages.length > 1
-        ? { key: 'page', label: '仅分享本页', action: () => exporter.share([pageIndex]) }
+      allPages.length > selectedPages.length
+        ? {
+            key: 'page',
+            label: '分享当前作品',
+            action: async () => {
+              if (selected?.kind === 'failed') exporter.prepare(selectedPages, true);
+              else await exporter.share(selectedPages);
+            },
+          }
         : null,
-    preparing,
+    preparing: readiness?.kind === 'failed' ? '重新生成整局' : preparing,
     status:
       exporter.run !== null
         ? formatReviewShareRun(exporter.run)
@@ -214,11 +241,18 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
   const shareKeys = useKeyGroup('复盘分享', {
     heldBy: exporter.isSharing || readiness?.kind === 'idle' || readiness?.kind === 'capturing',
   });
+  const selectedPages = useMemo(() => {
+    if (openPageIndex === null || !document) return [];
+    return workIndexes(document, openPageIndex);
+  }, [document, openPageIndex]);
+  const selectedReadiness =
+    readiness && selectedPages.length < allPages.length ? exporter.readiness(selectedPages) : null;
   const shareControls =
     openPageIndex === null || document === null || availability.kind !== 'available'
       ? null
       : resolveShareControls({
-          pageIndex: openPageIndex,
+          selectedPages,
+          selectedReadiness,
           allPages,
           sharing: availability.sharing,
           failedImagePage,
@@ -227,10 +261,25 @@ export function useRoomReview<TState>(input: UseRoomReviewInput<TState>): RoomRe
           pageCount: document.pages.length,
         });
   const readinessKind = readiness?.kind ?? null;
+  const publish = useContext(ReviewOutputContext);
+  const images = readiness?.kind === 'ready' ? readiness.images : null;
+  useEffect(() => {
+    if (!publish) return;
+    if (availability.kind === 'notEnded') publish('本局尚未结束');
+    else if (availability.kind === 'notPermitted') publish(availability.reason);
+    else if (!availability.sharing.isAllowed) publish(availability.sharing.reason);
+    else if (openPageIndex === null) publish('请在中栏打开本局复盘');
+    else if (failedImagePage !== null) publish('原画加载失败，请在复盘中重试');
+    else if (readinessKind === 'failed') publish('生成失败，请在复盘中重试分享');
+    else publish(images ?? '正在生成整局图片…');
+    return () => publish('请在中栏打开本局复盘');
+  }, [availability, failedImagePage, images, openPageIndex, publish, readinessKind]);
   const { prepare } = exporter;
+  const selectedKind = selectedReadiness?.kind;
   useEffect(() => {
     if (readinessKind === 'idle') prepare(allPages);
-  }, [allPages, prepare, readinessKind]);
+    else if (selectedKind === 'idle') prepare(selectedPages);
+  }, [allPages, prepare, readinessKind, selectedKind, selectedPages]);
 
   const entry: RoomReviewEntry | null =
     availability.kind === 'notEnded'

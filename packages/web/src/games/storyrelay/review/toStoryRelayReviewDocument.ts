@@ -19,13 +19,13 @@ import {
   paginateReviewUnit,
   type ReviewFlowGroup,
 } from '@/features/room/review/paginateReviewFlow';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type { RoomReviewDocument } from '@/features/room/review/types';
 
 import {
-  getStoryRelayAuthorName,
   getStoryRelayVisibleStories,
+  relayStory,
   STORY_RELAY_BLANK_ENTRY_TEXT,
+  storyLeg,
 } from '../room/storyRelayPresentation';
 
 /** The review page key of one story: its chain id, stable for the round. */
@@ -36,11 +36,18 @@ export function storyRelayStoryPageKey(chain: StoryRelayChain): string {
 /** One group per hand-off: a passage never leaves its leg label. */
 function storyGroups(state: StoryRelayState, chain: StoryRelayChain): readonly ReviewFlowGroup[] {
   return chain.entries.map((entry, index): ReviewFlowGroup => {
-    const caption = `第 ${index + 1} 棒 · ${getStoryRelayAuthorName(state, entry.authorSeat)}`;
+    const relay = storyLeg(state, entry.authorSeat, index);
+    const caption = `第 ${index + 1} 棒 · ${relay.author}`;
     return [
       entry.kind === 'text'
-        ? { kind: 'paragraph', caption, text: entry.text, isMissing: false }
-        : { kind: 'paragraph', caption, text: STORY_RELAY_BLANK_ENTRY_TEXT, isMissing: true },
+        ? { kind: 'paragraph', relay, caption, text: entry.text, isMissing: false }
+        : {
+            kind: 'paragraph',
+            relay,
+            caption,
+            text: STORY_RELAY_BLANK_ENTRY_TEXT,
+            isMissing: true,
+          },
     ];
   });
 }
@@ -55,13 +62,14 @@ export function toStoryRelayReviewDocument(input: {
     throw new Error(`[FAIL-FAST] Story Relay review built during ${state.phase}`);
   }
   return {
+    presentation: 'journal',
     roundKey: `round-${state.roundNumber}`,
     kicker: `第 ${state.roundNumber} 轮 · 故事`,
     fileStem: `storyrelay-${roomCode}-${state.roundNumber}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: getStoryRelayVisibleStories(state).flatMap((chain, storyIndex) =>
       paginateReviewUnit({
         key: storyRelayStoryPageKey(chain),
+        relay: relayStory(state, chain, storyIndex),
         label: `第 ${storyIndex + 1} 篇故事`,
         groups: storyGroups(state, chain),
       }),

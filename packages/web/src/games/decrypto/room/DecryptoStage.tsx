@@ -19,8 +19,10 @@ import { Button } from '@/components/Button';
 import { InkWash } from '@/components/InkWash';
 import { NestedHeadings, PlacedHeading } from '@/components/SectionHeading';
 import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
+import { RoomWorkspaceBanner } from '@/features/room/components/RoomBanner';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
+import { NumberedWords } from '@/features/room/components/TeamResults';
 import { taskSubmit, useMountedTasks, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { TESTIDS } from '@/testids';
 
@@ -42,8 +44,9 @@ import {
   useNoteDrawer,
 } from './DecryptoNoteBoard';
 import { type DecryptoPlayingView, requireDecryptoPlayingView } from './decryptoPlayingView';
+import { createDecryptoRoomSummarySettings } from './decryptoRoomAdapter';
 import { DecryptoRoundResult } from './DecryptoRoundResult';
-import { DecryptoScoreTable } from './DecryptoScoreTable';
+import { DecryptoScoreTable, keywordItems } from './DecryptoScoreTable';
 import { DECRYPTO_STAGE_MAX_WIDTH, DecryptoTaskFrame } from './DecryptoTaskFrame';
 import { DecryptoStatusStrip } from './DecryptoTeamCard';
 import { DecryptoTeamSetup } from './DecryptoTeamSetup';
@@ -174,29 +177,17 @@ function DecryptoKeywordGrid({
   readonly team: DecryptoTeam;
   readonly words: DecryptoKeywords;
 }) {
-  const labelId = useId();
   return (
-    <div className="decrypto-ended-team-words" data-team={team}>
-      <span className="decrypto-ended-team-label" id={labelId}>
-        {DECRYPTO_TEAM_NAMES[team]}
-        <span className="visually-hidden">关键词</span>
-      </span>
-      <ol role="list" className="decrypto-keyword-grid" aria-labelledby={labelId}>
-        {words.map((word, index) => (
-          <li key={index} className="decrypto-keyword-cell">
-            <span className="decrypto-ended-number" aria-hidden>
-              {index + 1}
-            </span>
-            <span className="visually-hidden">{index + 1} 号</span>
-            <strong data-testid={TESTIDS.decryptoEndedKeyword(team, index)}>{word}</strong>
-          </li>
-        ))}
-      </ol>
-    </div>
+    <NumberedWords
+      label={DECRYPTO_TEAM_NAMES[team]}
+      items={keywordItems(team, words)}
+      testId={(index) => TESTIDS.decryptoEndedKeyword(team, index)}
+    />
   );
 }
 
 function Ended({
+  config,
   view,
   task,
   gameSequence,
@@ -204,6 +195,7 @@ function Ended({
   readonly view: DecryptoPlayingView;
   readonly task: DecryptoTask;
   readonly gameSequence: number;
+  readonly config: DecryptoRoomScreenState['state']['config'];
 }) {
   if (task.work.kind !== 'ended')
     throw new Error(`[FAIL-FAST] Decrypto ended screen rendered for ${task.work.kind}`);
@@ -217,21 +209,29 @@ function Ended({
     >
       <div className="decrypto-ended">
         <InkWash src={gameGuideCover('decrypto')} className="decrypto-landscape" />
-        <div className="decrypto-ended-card" data-tint={winner ?? undefined}>
-          <InkWash src={gameGuideCover('decrypto')} className="decrypto-outcome-art" />
-          <InkWash src={lock} className="decrypto-outcome-emblem" />
-          <span className="decrypto-role">解码战 · 第 {gameSequence} 局</span>
-          <PlacedHeading className="decrypto-ended-headline" data-testid={TESTIDS.decryptoOutcome}>
-            {task.sentence}
-          </PlacedHeading>
-          <div className="decrypto-ended-facts">
-            {task.work.facts.map(([label, value]) => (
-              <span key={label}>
-                {label !== '判定' && label !== '轮次' && label}
-                <span>{value}</span>
-              </span>
-            ))}
+        <RoomWorkspaceBanner
+          gameType="decrypto"
+          title="解码战"
+          playerCount={config.numberOfPlayers}
+          settings={createDecryptoRoomSummarySettings(config)}
+        >
+          <div className="room-banner-copy decrypto-ended-card" data-tint={winner ?? undefined}>
+            <span>解码战 · 第 {gameSequence} 局</span>
+            <PlacedHeading
+              className="decrypto-ended-headline"
+              data-testid={TESTIDS.decryptoOutcome}
+            >
+              {task.sentence}
+            </PlacedHeading>
           </div>
+        </RoomWorkspaceBanner>
+        <div className="decrypto-ended-facts">
+          {task.work.facts.map(([label, value]) => (
+            <span key={label}>
+              {label !== '判定' && label !== '轮次' && label}
+              <span>{value}</span>
+            </span>
+          ))}
         </div>
         <DecryptoScoreTable game={view.game} />
         <NestedHeadings>
@@ -397,7 +397,14 @@ function GameSurface({
     case 'tiebreakPublic':
       return <DecryptoTiebreakPublic view={view} task={task} />;
     case 'ended':
-      return <Ended view={view} task={task} gameSequence={screen.state.gameSequence} />;
+      return (
+        <Ended
+          config={screen.state.config}
+          view={view}
+          task={task}
+          gameSequence={screen.state.gameSequence}
+        />
+      );
     case 'waiting':
       return (
         <Waiting

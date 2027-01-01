@@ -38,6 +38,35 @@ it('keeps an individual instruction even when it reads like the public phase', (
   expect(avalonBrief(submitted, null).message).toBeNull();
 });
 
+it('keeps full lady names, actions and the target comma together before confirmation', () => {
+  const view = getAvalonViewModel(playAvalonTestGame(1), 2);
+  const watching = (targetSeat: number | null) =>
+    avalonBrief(
+      resolveAvalonTask({
+        ...view,
+        phase: 'lady',
+        seats: view.seats.map((entry) => ({ ...entry, displayName: `小雨 晚安${entry.seat}` })),
+        lady: {
+          holderSeat: 3,
+          targetSeat,
+          examinedSeats: [3],
+          canCheck: false,
+          needsAcknowledge: false,
+        },
+      }),
+      null,
+    ).message;
+  expect(watching(null)).toEqual(['4 号 · 小雨 晚安3', ' ', '正在查验']);
+  expect(watching(0)).toEqual([
+    '4 号 · 小雨 晚安3',
+    ' ',
+    '已选择查验',
+    ' ',
+    '1 号 · 小雨 晚安0，',
+    '等待持有人确认结果',
+  ]);
+});
+
 it('switches from empty positions to the public preselection and then the proposed team', () => {
   const state = playAvalonTestGame(1);
   const view = getAvalonViewModel(state, 0);
@@ -45,13 +74,15 @@ it('switches from empty positions to the public preselection and then the propos
   const heading = `${state.leaderSeat + 1} 号队长 · 3 人`;
   expect(screen.getByRole('img', { name: `${heading}，待选队员` })).toHaveTextContent('待选队员');
   rerender(<AvalonTracks view={{ ...view, preselectedSeats: [0, 2, 4] }} />);
-  expect(screen.getByRole('img', { name: `${heading}，预选队伍 1、3、5 号` })).toBeVisible();
+  expect(screen.getByRole('img', { name: `${heading}，预选队伍 1、3、5 号` })).toHaveTextContent(
+    '135预选队伍',
+  );
   const voting = getAvalonViewModel(playAvalonTestGame(1, 0, 'vote'), null);
   rerender(<AvalonTracks view={voting} />);
   expect(screen.getByRole('img', { name: /提案队伍 1、2、3 号/ })).toBeVisible();
   expect(screen.queryByText('预选队伍')).toBeNull();
   rerender(<AvalonTracks view={getAvalonViewModel(playAvalonTestGame(1, 0, 'quest'), 0)} />);
-  expect(screen.queryByRole('img', { name: /号队长/ })).toBeNull();
+  expect(screen.getByRole('img', { name: /本轮队员 1、2、3 号/ })).toHaveTextContent('123本轮队员');
 });
 
 it.each([{ seats: [0, 0, 2] }, { seats: [0, 1, 5] }, { seats: [0, 1] }])(

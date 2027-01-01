@@ -6,19 +6,14 @@ import type {
 } from '@game-judge/game-engine/games/drawguess/public';
 
 import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
-import {
-  type DrawingReactionCounts,
-  EMPTY_DRAWING_REACTION_COUNTS,
-} from '@/features/drawing/model/drawingReactions';
+import { drawingRow } from '@/features/drawing/components/DrawingStandings';
+import { EMPTY_DRAWING_REACTION_COUNTS } from '@/features/drawing/model/drawingReactions';
 import type { RoomRankingRoundRow, RoomRankingRow } from '@/features/room/components/RoomRanking';
 import { formatRankingScore, rankByScore } from '@/features/room/model/rankByScore';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 
-import {
-  countDrawGuessReactionReceiptsByDrawer,
-  countDrawGuessRoundReactionReceipts,
-} from './drawGuessReactionCounts';
+import { countDrawGuessRoundReactionReceipts, drawGuessReceipts } from './drawGuessReactionCounts';
 
 type DrawGuessRoundEndPhase = Extract<DrawGuessView['phase'], { readonly kind: 'roundEnd' }>;
 
@@ -133,18 +128,21 @@ export function buildDrawGuessFinalRanking({
 }: {
   readonly viewModel: DrawGuessViewModel;
   readonly seats: RoomSeatDataSource;
-}): readonly (RoomRankingRow & { readonly received: DrawingReactionCounts })[] {
+}) {
   const ranked = rankDrawGuessTotals(viewModel, (seat) => viewModel.totalScores[seat] ?? 0);
-  const receivedByDrawer = countDrawGuessReactionReceiptsByDrawer(viewModel.turnHistory);
-  return ranked.map(({ seat, total, rank }) => ({
-    seat,
-    rank,
-    displayName: seatView(viewModel, seat).displayName,
-    isSelf: seats.getSeat(seat).isSelf,
-    avatar: toRankingAvatar(seats, seat, 'drawguess'),
-    // A player who never drew received nothing: zero is the count, not missing data.
-    received: receivedByDrawer[seat] ?? EMPTY_DRAWING_REACTION_COUNTS,
-    value: formatRankingScore(total),
-    points: total,
-  }));
+  const { byArtist, total: reactionCounts } = drawGuessReceipts(viewModel.turnHistory);
+  const rows = ranked.map(({ seat, total, rank }) =>
+    drawingRow(
+      {
+        seat,
+        rank,
+        displayName: seatView(viewModel, seat).displayName,
+        avatar: toRankingAvatar(seats, seat, 'drawguess'),
+        received: byArtist.get(seat) ?? EMPTY_DRAWING_REACTION_COUNTS,
+        total,
+      },
+      seats.getSeat(seat).isSelf,
+    ),
+  );
+  return { rows, reactionCounts };
 }

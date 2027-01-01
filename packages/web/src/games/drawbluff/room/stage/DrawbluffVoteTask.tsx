@@ -56,7 +56,12 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
         content={props.prompt}
       />
     ) : (
-      <RoomTaskHeading icon={<ActionArt name="lens" />} title="找出真正的题目" />
+      <RoomTaskHeading
+        artwork
+        source={`${artwork.artistName}的画`}
+        icon={<ActionArt name="lens" />}
+        title="找出真正的题目"
+      />
     );
   const vote = props.viewer === 'guesser' ? props.vote : null;
   const expired = props.remainingSeconds === 0;
@@ -87,15 +92,7 @@ export function DrawbluffVoteTask(props: DrawbluffVoteTaskProps) {
       footer={footer}
     >
       <DrawbluffArtworkCard
-        caption={
-          props.viewer === 'artist'
-            ? null
-            : {
-                seat: artwork.artistSeat,
-                displayName: artwork.artistName,
-                trailing: props.viewer === 'guesser' ? props.reactionChips : null,
-              }
-        }
+        gifts={props.viewer === 'guesser' ? props.reactionChips : null}
         picture={artwork.picture}
         alt={artwork.alt}
         reactions={artwork.reactions}

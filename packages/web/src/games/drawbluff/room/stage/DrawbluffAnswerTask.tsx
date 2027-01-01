@@ -68,7 +68,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
   const { artwork } = props;
   const header =
     props.viewer === 'guesser' ? (
-      <AnswerHeading />
+      <AnswerHeading artist={artwork.artistName} />
     ) : props.viewer === 'artist' ? (
       <RoomTaskHeading
         icon={<ActionArt name="speech" />}
@@ -76,7 +76,12 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
         content={props.prompt}
       />
     ) : (
-      <RoomTaskHeading icon={<ActionArt name="eye" />} title="大家在编答案" />
+      <RoomTaskHeading
+        artwork
+        source={`${artwork.artistName}的画`}
+        icon={<ActionArt name="eye" />}
+        title="大家在编答案"
+      />
     );
   const footer =
     props.viewer !== 'guesser' ? null : props.answer.kind === 'submitted' ? (
@@ -108,16 +113,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
     >
       <div className="drawbluff-answer-paper">
         <DrawbluffArtworkCard
-          layout="answer"
-          caption={
-            props.viewer === 'artist'
-              ? null
-              : {
-                  seat: artwork.artistSeat,
-                  displayName: artwork.artistName,
-                  trailing: props.viewer === 'guesser' ? props.reactionChips : null,
-                }
-          }
+          gifts={props.viewer === 'guesser' ? props.reactionChips : null}
           picture={artwork.picture}
           alt={artwork.alt}
           reactions={artwork.reactions}
@@ -131,20 +127,21 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
  * The guesser's heading. It gives its room to the picture while the keyboard is open: the field
  * has focus then, and the heading returns as soon as the keyboard closes.
  */
-function AnswerHeading() {
+function AnswerHeading({ artist }: { readonly artist: string }) {
   const isKeyboardOpen = useRoomTaskKeyboard();
   return (
     <div className="drawbluff-answer-heading" data-keyboard={isKeyboardOpen || undefined}>
-      <RoomTaskHeading icon={<ActionArt name="quill" />} title="这画的是什么？" />
+      <RoomTaskHeading
+        artwork
+        source={`${artist}的画`}
+        icon={<ActionArt name="quill" />}
+        title="编一个假答案"
+      />
     </div>
   );
 }
 
-/**
- * The answer note: the error above the field, a visible label with the length count on its
- * row (the count is outside the label and hidden from assistive technology: `maxLength` already
- * states the limit). The submit key stays pinned in the footer.
- */
+/** Keep the answer and its count together, including when the keyboard hides the heading. */
 function AnswerComposer({
   value,
   error,
@@ -153,7 +150,6 @@ function AnswerComposer({
   remainingSeconds,
 }: DrawbluffAnswerComposerProps & { readonly remainingSeconds: number | null }) {
   const submitting = useGroupHold('画里有话答案', 'any');
-  const fieldId = useId();
   const errorId = useId();
   return (
     <div className="drawbluff-composer">
@@ -168,12 +164,6 @@ function AnswerComposer({
           {error}
         </p>
       )}
-      <div className="drawbluff-composer-label-row">
-        <label htmlFor={fieldId}>编一个能骗到大家的答案</label>
-        <span className="drawbluff-composer-count" aria-hidden="true">
-          {`${value.length}/${DRAWBLUFF_ANSWER_MAX_LENGTH}`}
-        </span>
-      </div>
       <SubmissionControls
         remainingSeconds={remainingSeconds}
         editing
@@ -183,7 +173,8 @@ function AnswerComposer({
         submitKey={submitKey}
         inlineField={
           <TextField
-            id={fieldId}
+            aria-label="编一个能骗到大家的答案"
+            showCount
             data-testid={TESTIDS.drawbluffAnswerInput}
             value={value}
             maxLength={DRAWBLUFF_ANSWER_MAX_LENGTH}

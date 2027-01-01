@@ -159,6 +159,26 @@ describe.each(Object.entries(REVIEW_CONTRACT))('%s review', (gameType, contract)
     expect(first.document.fileStem).toMatch(new RegExp(`^${gameType}-${ROOM_CODE}(-|$)`));
     expect(first.document.kicker).not.toBe('');
     expect(first.document.footer).not.toBe('');
+    const blocks = first.document.pages.flatMap((page) => page.blocks);
+    const lineup = blocks.filter((block) => block.kind === 'configuration');
+    const hasRoles = ['werewolf', 'avalon', 'secrethitler', 'undercover', 'fibking'].includes(
+      gameType,
+    );
+    expect(lineup).toHaveLength(hasRoles ? 1 : 0);
+    if (hasRoles) {
+      expect(blocks.slice(-3)).toMatchObject([
+        { kind: 'configuration' },
+        { kind: 'section', title: '全员身份' },
+        { kind: 'roster' },
+      ]);
+      expect(lineup[0]?.sections.some(({ items }) => items.length > 0)).toBe(true);
+      expect(lineup[0]).not.toHaveProperty('settings');
+      expect(lineup[0]).not.toHaveProperty('portraits');
+    } else {
+      expect(blocks).not.toContainEqual(
+        expect.objectContaining({ kind: 'section', title: '本局配置' }),
+      );
+    }
   });
 
   it('resolves the same round to the same plain data', () => {

@@ -3,7 +3,7 @@
  *
  * The outcome says honestly what happened: `'handedOff'` — the Web Share
  * sheet took the images; `'downloaded'` — no share sheet could take them and
- * the browser saved them instead; `'previewed'` — the WeChat mini program
+ * browser downloads were requested (persistence is not observable); `'previewed'` — the WeChat mini program
  * opened its image preview after the upload; `'cancelled'` — the reader
  * dismissed the Web Share sheet (`AbortError`). Any other failure throws.
  */
@@ -75,8 +75,12 @@ export async function shareImagesBase64(
 ): Promise<ShareImageOutcome> {
   assertShareImages(images);
   if (isMiniProgram()) return previewUploadedImages(await uploadShareImages(images));
-  const download = (): ShareImageOutcome => {
-    for (const image of images) downloadImage(image);
+  const download = async (): Promise<ShareImageOutcome> => {
+    // Chromium drops the tail of a burst of more than ten downloads in one second.
+    for (const [index, image] of images.entries()) {
+      if (index > 0 && index % 10 === 0) await new Promise((resolve) => setTimeout(resolve, 1100));
+      downloadImage(image);
+    }
     return 'downloaded';
   };
   if (!('share' in navigator)) return download();

@@ -337,7 +337,7 @@ export function SpotmatchStageArea({
           : !assetsReady
             ? '正在准备图案…'
             : paused
-              ? `${lastPlayer?.displayName ?? '玩家'} 出牌成功`
+              ? { playerName: lastPlayer?.displayName ?? '玩家' }
               : locked
                 ? '误点了，锁定 1 秒'
                 : showNotice && notice !== null

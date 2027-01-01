@@ -36,7 +36,8 @@ export class SecrethitlerAudioPlayer implements SecrethitlerAudioRuntime {
   readonly stopNarration = (): void => this.#audioService.stop();
 
   readonly stopBgm = (): void => this.#audioService.stopBgm();
-  readonly startBgm = (urls: readonly string[]): void => this.#audioService.startBgm(urls);
+  readonly startBgm: RoomBgmPlaybackPort['startBgm'] = (...args) =>
+    this.#audioService.startBgm(...args);
   readonly prepareBgm = (urls: readonly string[]) => this.#audioService.prepareBgm(urls);
   readonly clearPreloaded = () => this.#audioService.clearPreloaded();
   readonly isBgmPlaying = (): boolean => this.#audioService.isBgmPlaying();

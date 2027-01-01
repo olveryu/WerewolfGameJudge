@@ -21,11 +21,82 @@ interface RoomRankingRowBase {
   readonly rank: number;
   readonly displayName: string;
   readonly isSelf: boolean;
-  readonly avatar: RoomRankingAvatar;
+  readonly avatar: RoomRankingAvatar | null;
   /** A short label after the name (「画手」); never a suffix in `displayName`. */
   readonly tag?: string;
   /** One line under the name: counts, reaction icons or what the player did, owned by the game. */
   readonly detail?: ReactNode;
+  /** Per-player receipts cannot be collapsed into a shared winning score. */
+  readonly showDetailOnTie?: boolean;
+}
+
+/** A frozen identity and its cost; departing before solving leaves the seat unranked. */
+export interface CardRankingRow {
+  readonly seat: number;
+  readonly rank: number | null;
+  readonly displayName: string;
+  readonly card: string;
+  readonly artwork: string;
+  readonly detail: string;
+  readonly penalty: number;
+  readonly tag?: string;
+}
+
+function CardRanking({ rows, selfSeat }: { rows: readonly CardRankingRow[]; selfSeat?: number }) {
+  return (
+    <ol className="card-ranking" role="list" aria-label="最终排名">
+      {rows.map(({ seat, rank, displayName, card, artwork, detail, penalty, tag }, index) => {
+        const tied =
+          rank !== null && (rows[index - 1]?.rank === rank || rows[index + 1]?.rank === rank);
+        return (
+          <li
+            key={seat}
+            data-testid={rank === null ? TESTIDS.foreheadUnranked(seat) : TESTIDS.roomRankingRow}
+            data-first={rank === 1 || undefined}
+            data-out={rank === null || undefined}
+            aria-current={seat === selfSeat || undefined}
+          >
+            <div data-testid={rank === 1 ? TESTIDS.foreheadChampion(seat) : undefined}>
+              {rank === null ? (
+                <span>
+                  <span>退出</span>
+                  <span>未上榜</span>
+                </span>
+              ) : (
+                <span role="img" aria-label={`第 ${rank} 名`}>
+                  {rank === 1 && <InkWash src={medal} />}
+                  <b>{rank}</b>
+                  {tied && (
+                    <small>
+                      并列<span className="visually-hidden">第 {rank}</span>
+                    </small>
+                  )}
+                </span>
+              )}
+              <InkWash src={artwork} className="card-ranking-art" />
+              <span className="card-ranking-copy">
+                <strong>{card}</strong>
+                <span>
+                  {seat + 1} 号 <bdi>{displayName}</bdi>
+                  {tag && (
+                    <Badge tone="muted" size="xs">
+                      {tag}
+                    </Badge>
+                  )}
+                </span>
+                <small>{detail}</small>
+              </span>
+              <strong className="card-ranking-cost">
+                <span aria-hidden>罚</span>
+                {penalty}
+                <span className="visually-hidden"> 枚罚签</span>
+              </strong>
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
 }
 
 /** This round's board: the round's points (`delta`) on the running total. */
@@ -38,6 +109,7 @@ export interface RoomRankingRoundRow extends RoomRankingRowBase {
 /** Standings and final ranking: one value the game formats (「1040 分」「剩余 3 张」). */
 export interface RoomRankingRow extends RoomRankingRowBase {
   readonly value: string;
+  readonly valueArt?: string;
   /** Comparable points only; penalties and remaining cards have no score bar. */
   readonly points?: number;
   readonly delta?: never;
@@ -136,7 +208,12 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
           top !== undefined && top > 0 && row.points !== undefined && row.points > 0
             ? row.points / top
             : undefined,
-        numbers: <span className="room-ranking-value">{row.value}</span>,
+        numbers: (
+          <span className="room-ranking-value" data-testid={TESTIDS.roomRankingValue}>
+            {row.valueArt && <InkWash src={row.valueArt} className="room-ranking-value-art" />}
+            {row.value}
+          </span>
+        ),
       }));
     }
   }
@@ -144,14 +221,20 @@ function toRankingStrips(props: RoomRankingProps): readonly RankingStrip[] {
 
 function RankingAvatar({
   avatar,
+  seat,
   look,
 }: {
-  readonly avatar: RoomRankingAvatar;
+  readonly avatar: RoomRankingAvatar | null;
+  readonly seat: number;
   readonly look: 'row' | 'champion';
 }) {
   return (
     <span className="room-ranking-avatar" data-look={look} aria-hidden="true">
-      <Avatar userId={avatar.seed} avatarUrl={avatar.url} size="fill" />
+      {avatar ? (
+        <Avatar userId={avatar.seed} avatarUrl={avatar.url} size="fill" />
+      ) : (
+        `${seat + 1}号`
+      )}
     </span>
   );
 }
@@ -176,7 +259,7 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
       <InkWash src={sky} className="ink-landscape" />
       <span className="room-ranking-champion-faces">
         {champions.map(({ row }) => (
-          <RankingAvatar key={row.seat} avatar={row.avatar} look="champion" />
+          <RankingAvatar key={row.seat} seat={row.seat} avatar={row.avatar} look="champion" />
         ))}
       </span>
       <span className="room-ranking-champion-text">
@@ -189,10 +272,10 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
                 {index > 0 && '、'}
                 <span aria-current={row.isSelf || undefined}>
                   <bdi>{row.displayName}</bdi>
-                  {row.isSelf && (
-                    <Badge tone="inverse" size="xs">
-                      你
-                    </Badge>
+                  {isTie && row.showDetailOnTie && row.detail !== undefined && (
+                    <span className="room-ranking-champion-detail" data-surface="primary">
+                      {row.detail}
+                    </span>
                   )}
                 </span>
               </Fragment>
@@ -216,11 +299,14 @@ function ChampionBanner({ champions }: { readonly champions: readonly RankingStr
  * The one player ranking in a room. Rows arrive ranked; `kind` picks this round's board (the
  * round's points and the running total in two named columns), the standings (one value column)
  * or the final ranking (every first place in one champion banner above the rest, unless everyone
- * ties for first). Each player is a strip: rank, avatar, name with its tag and 「你」, the game's
+ * ties for first). Each player is a strip: rank, avatar, name with its tag, the game's
  * detail line, then the numbers; first place is tinted, the viewer marked in the margin. The
  * title is a `PlacedHeading`, so its level comes from where the ranking is placed.
  */
-export function RoomRanking(props: RoomRankingProps) {
+export function RoomRanking(
+  props: RoomRankingProps | { kind: 'cards'; rows: readonly CardRankingRow[]; selfSeat?: number },
+) {
+  if (props.kind === 'cards') return <CardRanking {...props} />;
   assertRankingContract(props);
   const strips = toRankingStrips(props);
   const hasChampion = props.kind === 'final' && props.rows.some((row) => row.rank !== 1);
@@ -261,18 +347,13 @@ export function RoomRanking(props: RoomRankingProps) {
               >
                 <span aria-hidden="true">{row.rank}</span>
               </span>
-              <RankingAvatar avatar={row.avatar} look="row" />
+              <RankingAvatar seat={row.seat} avatar={row.avatar} look="row" />
               <span className="room-ranking-who">
                 <span className="room-ranking-title-line">
                   <span className="room-ranking-name">{row.displayName}</span>
                   {row.tag !== undefined && (
                     <Badge tone="muted" size="xs">
                       {row.tag}
-                    </Badge>
-                  )}
-                  {row.isSelf && (
-                    <Badge tone="self" size="xs">
-                      你
                     </Badge>
                   )}
                 </span>

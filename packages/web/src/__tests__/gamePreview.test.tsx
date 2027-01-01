@@ -717,7 +717,14 @@ describe('offline game preview', () => {
     render(<PreviewScreen game={game} phase="active" viewer="host" page="room" />);
     const dealtLookups = await screen.findByTestId(TESTIDS.roomActionZoneLookups);
     expect(within(dealtLookups).queryByTestId(TESTIDS.roomConfigurationButton)).toBeNull();
-    expect(screen.queryByTestId(TESTIDS.roomGameSummaryTitle)).toBeNull();
+    const summary = within(screen.getByTestId(TESTIDS.roomGameSummaryTitle));
+    const expand = summary.getByRole('button', { name: '展开板子' });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(expand);
+    expect(summary.getByRole('button', { name: '收起板子' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
     expect(within(dealtLookups).queryByTestId(guideTestID)).toBeNull();
     fireEvent.click(screen.getByTestId(TESTIDS.roomMenuButton));
     const dealtMenu = await screen.findByTestId(TESTIDS.roomMenuSheet);

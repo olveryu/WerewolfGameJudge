@@ -28,6 +28,7 @@
     "e2e:visual": "node scripts/e2e-visual.mjs",
     "e2e:visual:update": "node scripts/e2e-visual.mjs --update",
     "visual:accept": "node scripts/visual-accept.mjs",
+    "visual:prepare": "node scripts/visual-local.mjs",
     "dev": "node scripts/setup-local-dev.mjs && node scripts/dev.mjs",
     "new-game": "node scripts/new-game.mjs",
     "catalogue:check": "node scripts/catalogues.mjs check",

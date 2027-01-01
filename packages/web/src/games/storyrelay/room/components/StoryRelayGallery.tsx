@@ -6,15 +6,13 @@ import type {
 } from '@game-judge/game-engine/games/storyrelay/public';
 import { useState } from 'react';
 
-import { Button } from '@/components/Button';
-import { InkIcon } from '@/components/InkIcon';
 import type { SubmitKey } from '@/components/keyPress';
 import { GalleryAlbumHeading } from '@/features/room/components/GalleryAlbumHeading';
 import { GalleryAlbumStage } from '@/features/room/components/GalleryAlbumStage';
+import { GalleryBrowseControls } from '@/features/room/components/GalleryBrowseControls';
 import { GalleryPlaybackControls } from '@/features/room/components/GalleryPlaybackControls';
 import { GalleryRelayEntry } from '@/features/room/components/GalleryRelayEntry';
 import { GalleryRevealText } from '@/features/room/components/GalleryRevealText';
-import { GalleryPagerControls } from '@/features/room/components/RoomControls';
 import { RoomViewerNotice } from '@/features/room/components/RoomViewerNotice';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
 import { confirmAction } from '@/features/room/confirm';
@@ -22,13 +20,14 @@ import { useGalleryClock } from '@/features/room/hooks/useGalleryClock';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 
-import { storyRelayStoryPageKey } from '../../review/toStoryRelayReviewDocument';
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import {
-  getStoryRelayAuthorName,
   getStoryRelayVisibleStories,
+  relayStory,
   STORY_RELAY_BLANK_ENTRY_TEXT,
+  storyLeg,
 } from '../storyRelayPresentation';
+import { createStoryRelayRoomSummarySettings } from '../storyRelayRoomAdapter';
 
 type StoryRelayGalleryCommandType = Extract<
   StoryRelayCommand['type'],
@@ -76,10 +75,7 @@ export function StoryRelayGallery({
   const stories = getStoryRelayVisibleStories(state);
   const chain = stories[chainIndex];
   if (chain === undefined) throw new Error('Story Relay gallery chain missing');
-  const opening = chain.entries[0];
-  if (opening === undefined) {
-    throw new Error('[FAIL-FAST] Story Relay gallery story has no opening');
-  }
+  const story = relayStory(state, chain, chainIndex);
   const control = (type: StoryRelayGalleryCommandType, actionKey: string) =>
     submit('控制故事回放', { type, phaseRevision: state.phaseRevision }, { actionKey });
   const controlKey = (key: string, type: StoryRelayGalleryCommandType) =>
@@ -99,26 +95,17 @@ export function StoryRelayGallery({
   let controls;
   if (playback === null) {
     controls = (
-      <div className="storyrelay-ended-controls">
-        <Button
-          variant="secondary"
-          onClick={() => openReview(storyRelayStoryPageKey(chain))}
-          data-testid={TESTIDS.storyRelayGalleryShareButton}
-        >
-          <InkIcon name="picture" />
-          分享本篇故事
-        </Button>
-        <GalleryPagerControls
-          current={selectedStory}
-          total={stories.length}
-          prevLabel="上一篇故事"
-          nextLabel="下一篇故事"
-          onPrev={() => setSelectedStory(selectedStory - 1)}
-          onNext={() => setSelectedStory(selectedStory + 1)}
-          testIdScope={TESTIDS.storyRelayGallery}
-          showPosition={false}
-        />
-      </div>
+      <GalleryBrowseControls
+        shareLabel="分享本篇故事"
+        onShare={() => openReview(story.key)}
+        shareTestId={TESTIDS.storyRelayGalleryShareButton}
+        current={selectedStory}
+        total={stories.length}
+        prevLabel="上一篇故事"
+        nextLabel="下一篇故事"
+        onChange={setSelectedStory}
+        testIdScope={TESTIDS.storyRelayGallery}
+      />
     );
   } else if (isHost) {
     controls = (
@@ -171,38 +158,41 @@ export function StoryRelayGallery({
       entries={chain.entries}
       renderEntry={(item, index) => (
         <GalleryRelayEntry
-          step={index + 1}
-          stepTotal={storyLength}
-          author={getStoryRelayAuthorName(state, item.authorSeat)}
+          {...storyLeg(state, item.authorSeat, index)}
           isCurrent={playback !== null && playback.position % storyLength === index}
           isLast={index === chain.entries.length - 1}
-          tone="normal"
+          isMissing={item.kind !== 'text'}
+          textTestId={TESTIDS.storyRelayEntry(index)}
           testId={TESTIDS.storyRelayGalleryEntry}
           content={
-            <p className="storyrelay-entry-text" data-testid={TESTIDS.storyRelayEntry(index)}>
-              {item.kind === 'text' ? (
-                <GalleryRevealText
-                  text={item.text}
-                  timing={
-                    playback !== null &&
-                    playback.position === playback.revealedPosition &&
-                    chainIndex * storyLength + index === playback.revealedPosition
-                      ? playback
-                      : null
-                  }
-                  clock={clock}
-                />
-              ) : (
-                STORY_RELAY_BLANK_ENTRY_TEXT
-              )}
-            </p>
+            item.kind === 'text' ? (
+              <GalleryRevealText
+                text={item.text}
+                timing={
+                  playback !== null &&
+                  playback.position === playback.revealedPosition &&
+                  chainIndex * storyLength + index === playback.revealedPosition
+                    ? playback
+                    : null
+                }
+                clock={clock}
+              />
+            ) : (
+              STORY_RELAY_BLANK_ENTRY_TEXT
+            )
           }
         />
       )}
       heading={
         <GalleryAlbumHeading
-          eyebrow={`第 ${chainIndex + 1} / ${stories.length} 篇`}
-          title={`${getStoryRelayAuthorName(state, opening.authorSeat)}开头的故事`}
+          configuration={{
+            gameType: 'storyrelay',
+            title: '轮流讲故事',
+            playerCount: storyLength,
+            settings: createStoryRelayRoomSummarySettings(state.config),
+          }}
+          eyebrow={story.eyebrow}
+          title={story.title}
           timer={playback === null ? null : { label: '本条', remainingSeconds, totalSeconds: null }}
         />
       }

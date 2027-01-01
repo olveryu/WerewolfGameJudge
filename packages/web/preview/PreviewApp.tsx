@@ -318,7 +318,7 @@ export function readPreviewScreenParameters(search: string): {
   }
   const game = getPreviewGame(gameId);
   if (
-    !game.phases.some((option) => option.id === phase) ||
+    ![...game.phases, ...(game.references ?? [])].some((option) => option.id === phase) ||
     !game.viewers(phase).some((option) => option.id === viewer)
   ) {
     throw new Error('无效的预览阶段或视角');

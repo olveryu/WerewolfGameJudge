@@ -20,11 +20,17 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import { z } from 'zod';
 
 import { NETWORK_ERROR, SESSION_EXPIRED } from '@/config/errorMessages';
+import type { StreamRequestSpec } from '@/platform/http/ApiClient';
 import { ApiError } from '@/platform/http/ApiError';
 import { apiClient } from '@/platform/http/client';
 import { describeValue, log } from '@/utils/logger';
 
 const serviceLog = log.extend('Assistant');
+
+/** Playground replaces only the stream endpoint, retaining the request and reply contracts. */
+export const assistantTransport = {
+  stream: <T>(spec: StreamRequestSpec<T>) => apiClient.stream(spec),
+};
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const LOGGED_FRAME_LENGTH = 200;
@@ -234,7 +240,7 @@ export async function askAssistant(
     throw new Error('[FAIL-FAST] Assistant history exceeds the shared limit');
   }
   try {
-    return await apiClient.stream({
+    return await assistantTransport.stream({
       method: 'POST',
       path: assistantRoutePath(scope.gameType),
       auth: 'required',

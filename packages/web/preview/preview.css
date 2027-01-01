@@ -18,6 +18,36 @@
     sans-serif;
 }
 
+.round-comparison {
+  display: grid;
+  grid-template-columns: repeat(3, 390px);
+  justify-content: safe center;
+  gap: var(--space-small);
+  overflow: auto;
+  padding: var(--space-small);
+}
+
+.round-comparison iframe,
+.round-exports {
+  display: block;
+  inline-size: 100%;
+  block-size: 844px;
+  border: 0;
+  margin-block-start: var(--space-tight);
+  background: var(--panel);
+}
+
+.round-exports {
+  overflow: auto;
+  text-align: center;
+}
+
+.round-exports img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
 .preview-controls {
   display: flex;
   flex-wrap: wrap;

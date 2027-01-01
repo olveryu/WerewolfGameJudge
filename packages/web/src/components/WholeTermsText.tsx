@@ -12,10 +12,15 @@ const WHOLE_TERM = /(「[^」]*」|\d+ ?号)/;
  * Prefer wrapping before 「不用技能」 or 「11号」. A term longer than the whole line can still wrap.
  */
 // Keys are the parts' positions: the split of one string, never reordered.
-export function WholeTermsText({ text }: { readonly text: string }) {
-  return text.split(WHOLE_TERM).map((part, index) =>
-    WHOLE_TERM.test(part) ? (
-      <span className="whole-term" key={index}>
+export function WholeTermsText({ text }: { readonly text: string | readonly string[] }) {
+  const parts = typeof text === 'string' ? text.split(WHOLE_TERM) : text;
+  return parts.map((part, index) =>
+    (typeof text === 'string' ? WHOLE_TERM.test(part) : part.trim().length > 0) ? (
+      <span
+        className="whole-term"
+        data-quoted={(typeof text === 'string' && part.startsWith('「')) || undefined}
+        key={index}
+      >
         {part}
       </span>
     ) : (

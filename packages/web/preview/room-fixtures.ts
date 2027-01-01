@@ -7,30 +7,20 @@
  * engine state; the production client projects it for the signed-in viewer.
  */
 
-import type { AvalonState } from '../../packages/game-engine/src/games/avalon/public';
-import type {
-  DecryptoState,
-  DecryptoTeam,
-} from '../../packages/game-engine/src/games/decrypto/public';
-import {
-  DRAWBLUFF_REASONS,
-  type DrawbluffState,
-} from '../../packages/game-engine/src/games/drawbluff/public';
+import type { AvalonState } from '../../game-engine/src/games/avalon/public';
+import type { DecryptoState, DecryptoTeam } from '../../game-engine/src/games/decrypto/public';
 import {
   DEFAULT_DRAWGUESS_CONFIG,
   type DrawGuessCommand,
   drawGuessEngine,
   type DrawGuessReaction,
-} from '../../packages/game-engine/src/games/drawguess/public';
-import type { SecrethitlerState } from '../../packages/game-engine/src/games/secrethitler/public';
-import {
-  type ToolboxConfig,
-  toolboxEngine,
-} from '../../packages/game-engine/src/games/toolbox/public';
+} from '../../game-engine/src/games/drawguess/public';
+import type { SecrethitlerState } from '../../game-engine/src/games/secrethitler/public';
+import { type ToolboxConfig, toolboxEngine } from '../../game-engine/src/games/toolbox/public';
 import type {
   UndercoverRole,
   UndercoverWordPair,
-} from '../../packages/game-engine/src/games/undercover/public';
+} from '../../game-engine/src/games/undercover/public';
 import {
   type GameState,
   GameStatus,
@@ -39,26 +29,26 @@ import {
   type RoleId,
   sheriffCommand,
   werewolfEngine,
-} from '../../packages/game-engine/src/games/werewolf/public';
-import { createEngineDriver } from '../../packages/game-engine/src/platform/engine/__tests__/engineDriver';
-import type { BaseGameState } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
-import { createSeededRng } from '../../packages/game-engine/src/platform/random';
+} from '../../game-engine/src/games/werewolf/public';
+import { createEngineDriver } from '../../game-engine/src/platform/engine/__tests__/engineDriver';
+import type { BaseGameState } from '../../game-engine/src/platform/protocol/roomSnapshot';
+import { createSeededRng } from '../../game-engine/src/platform/random';
 import {
   botSeatOccupant,
   type RosterMap,
-} from '../../packages/game-engine/src/platform/room/seating/roster';
-import type { SeatOccupant } from '../../packages/game-engine/src/platform/room/seating/types';
+} from '../../game-engine/src/platform/room/seating/roster';
+import type { SeatOccupant } from '../../game-engine/src/platform/room/seating/types';
 import {
   createAssignedEngineGame,
   createEngineGame,
   type EngineGame,
-} from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineGame';
+} from '../src/games/werewolf/room/__tests__/harness/engineGame';
 import {
   createBoardNightState,
   playBoardNight,
   playBoardNightGame,
-} from '../../packages/web/src/games/werewolf/room/__tests__/harness/engineNight';
-import { playAvalonTestGame } from '../../packages/web/src/test-utils/avalonState';
+} from '../src/games/werewolf/room/__tests__/harness/engineNight';
+import { playAvalonTestGame } from '../src/test-utils/avalonState';
 import {
   buildDecryptoRoundCompleteTestGame,
   buildDecryptoRoundsTestGame,
@@ -70,35 +60,28 @@ import {
   settleDecryptoTestTiebreak,
   submitDecryptoTestAsSeat,
   submitDecryptoTestClues,
-} from '../../packages/web/src/test-utils/decryptoState';
-import {
-  buildDrawbluffTestLobby,
-  driveDrawbluffSystemCommand,
-  driveDrawbluffTestCommand,
-  playDrawbluffTestGameToStage,
-  startDrawbluffTestGame,
-} from '../../packages/web/src/test-utils/drawbluffState';
-import { playDrawGuessTestGame } from '../../packages/web/src/test-utils/drawguessState';
-import { playFibkingTestRound } from '../../packages/web/src/test-utils/fibkingState';
+} from '../src/test-utils/decryptoState';
+import { playDrawGuessTestGame } from '../src/test-utils/drawguessState';
+import { playFibkingTestRound } from '../src/test-utils/fibkingState';
 import {
   drivePictionaryTestCommand,
   playPictionaryTestRound,
-} from '../../packages/web/src/test-utils/pictionaryState';
+} from '../src/test-utils/pictionaryState';
 import {
   buildSecrethitlerPhaseStates,
   playSecrethitlerToPolicyPeek,
-} from '../../packages/web/src/test-utils/secrethitlerState';
+} from '../src/test-utils/secrethitlerState';
 import {
   buildSpotmatchTestLobby,
   endSpotmatchTestGame,
   startSpotmatchTestGame,
-} from '../../packages/web/src/test-utils/spotmatchState';
+} from '../src/test-utils/spotmatchState';
 import {
   driveStoryRelayTestSeatCommand,
   playStoryRelayTestRound,
   storyRelayTestText,
-} from '../../packages/web/src/test-utils/storyrelayState';
-import { playUndercoverTestRound } from '../../packages/web/src/test-utils/undercoverState';
+} from '../src/test-utils/storyrelayState';
+import { playUndercoverTestRound } from '../src/test-utils/undercoverState';
 import { DECRYPTO_PAST_CLUE_DATA, type DecryptoPastClueGroup } from './decryptoPastClueData';
 
 /** The original identity used by the engine builder. */
@@ -119,11 +102,6 @@ export interface RoomFixture {
    * screen does not read the clock.
    */
   readonly countdownCaptureAtMs: number | null;
-  /**
-   * The reason the room rejects every command the page sends, for a screen that shows a rejection
-   * (an answer refused as a duplicate). Without it a command is answered as unavailable.
-   */
-  readonly commandRejection?: string;
 }
 
 /** Time left on a running countdown at the capture. */
@@ -1073,18 +1051,15 @@ export function decryptoEncryptFixture({
 }
 
 /**
- * Decoding a table's open round from `viewerTeam`'s decoder seat. `used` is not state: it is the
- * number keys the screenshot test presses before the capture, handed back unchanged.
+ * Decoding a table's open round from `viewerTeam`'s decoder seat.
  */
 export function decryptoDecodeFixture({
   data,
   viewerTeam = 'blue',
-  used = [],
 }: {
   readonly data: DecryptoPastClueGroup;
   readonly viewerTeam?: DecryptoTeam;
-  readonly used?: readonly number[];
-}): RoomFixture & { readonly used: readonly number[] } {
+}): RoomFixture {
   const state = buildDecryptoRoundsTestGame(
     buildDecryptoTestLobby(),
     DECRYPTO_PAST_CLUE_DATA[data],
@@ -1092,7 +1067,7 @@ export function decryptoDecodeFixture({
       stopAt: 'guess',
     },
   );
-  return { ...decryptoViewFrom(state, decryptoTestSeat(state, viewerTeam, 'decoder')), used };
+  return decryptoViewFrom(state, decryptoTestSeat(state, viewerTeam, 'decoder'));
 }
 
 /** Intercepting a table's open round: `viewerTeam`'s decoder has decoded and intercepts next. */
@@ -1655,265 +1630,23 @@ export function toolboxIdentityActiveFixture(): RoomFixture {
   };
 }
 
-/** Six players at the 画里有话 table (the default six-seat room), every seat a person. */
-const DRAWBLUFF_NAMES = ['小雨', '米粒', '大熊', '阿哲', '豆豆', '七七'];
-
-/** Twelve characters: a long name that still fits the vote screen's caption. */
-const DRAWBLUFF_LONG_NAME = '一二三四五六七八九十甲乙';
-
-/** Thirty characters, the nickname limit: the reveal's person tags cut it with an ellipsis. */
-const DRAWBLUFF_MAX_NAME = '春眠不觉晓处处闻啼鸟夜来风雨声花落知多少白日依山尽黄河入海流';
-
-/** A second thirty-character name, so the artist and a fake's author both run to the limit. */
-const DRAWBLUFF_MAX_NAME_B = '床前明月光疑是地上霜举头望明月低头思故乡锄禾日当午汗滴禾下土';
-
-/** 32 UTF-16 units, the answer limit: a vote choice this long takes the whole row. */
-const drawbluffLongAnswer = (seat: number) => `${seat}号的答案`.padEnd(32, '长');
-
-/** 32 UTF-16 units, the prompt limit: the reveal's answer at its longest. */
-const drawbluffLongPrompt = ({ round, seat }: { round: number; seat: number }) =>
-  `第${round}轮${seat}号的题目`.padEnd(32, '长');
-
-/** Fifteen seats, the table's maximum: three people, the rest bots the host may take over. */
-const DRAWBLUFF_FIFTEEN = { names: ['小雨', '米粒', '大熊'], numberOfPlayers: 15 } as const;
-
-export type DrawbluffScreen =
-  | 'lobby'
-  | 'dealing'
-  | 'deal-failed'
-  | 'word-select'
-  | 'word-select-spectator'
-  | 'word-chosen'
-  | 'drawing'
-  | 'drawn'
-  | 'answer'
-  | 'answer-duplicate'
-  | 'answer-submitted'
-  | 'answer-artist'
-  | 'answer-spectator'
-  | 'vote'
-  | 'vote-long'
-  | 'vote-15'
-  | 'vote-artist'
-  | 'vote-spectator'
-  | 'reveal-host'
-  | 'reveal-player'
-  | 'reveal-15'
-  | 'reveal-long'
-  | 'ended';
-
-/**
- * 画里有话 screens, built through the real engine. The viewer is the
- * page's user: the host (seat 1, a guesser of the first picture, unless the screen says otherwise;
- * seat 0 for the artist's view; no seat for a spectator), or, for `reveal-player` and `reveal-15`,
- * the non-host at seat 1 (`u1`, `RoomFixture.identity.viewerUserId`). The first picture is seat 0's.
- * Reveals where someone was fooled: seat 2 falls for seat 3's fake, everyone else finds the truth
- * (`reveal-15` spreads its votes as the stress sample does). Where the samples draw a sent reaction
- * (answer submitted, voting, the host's reveal, `reveal-15`), the viewer has sent the artist a flower.
- * 画里有话 has no countdown on the stage.
- */
-export function drawbluffScreenFixture(screen: DrawbluffScreen): RoomFixture {
-  const sixAt = (hostSeat: number | null) =>
-    buildDrawbluffTestLobby({ names: DRAWBLUFF_NAMES, numberOfPlayers: 6, hostSeat });
-  const play = (
-    lobby: DrawbluffState,
-    target: Parameters<typeof playDrawbluffTestGameToStage>[1],
-    options?: Parameters<typeof playDrawbluffTestGameToStage>[2],
-  ) => playDrawbluffTestGameToStage(startDrawbluffTestGame(lobby), target, options);
-  const foolSeat2: NonNullable<
-    Parameters<typeof playDrawbluffTestGameToStage>[2]
-  >['chooseVote'] = ({ seat, choices }) => {
-    const pick = choices.find((choice) =>
-      seat === 2 ? choice.authorSeat === 3 : choice.authorSeat === null,
-    );
-    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
-    return pick.id;
-  };
-  /** On seat `a`'s picture, every seat before `a - 1` falls for seat `a - 1`'s fake. */
-  const foolBySeatBeforeArtist: typeof foolSeat2 = ({ seat, artistSeat, choices }) => {
-    const author = seat < artistSeat - 1 ? artistSeat - 1 : null;
-    const pick = choices.find((choice) => choice.authorSeat === author);
-    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
-    return pick.id;
-  };
-  const asHost = (state: DrawbluffState): RoomFixture => ({
-    state,
-    identity: { roomCode: '1234', hostUserId: 'host' },
-    countdownCaptureAtMs: null,
-  });
-  /** Seat 1's view (`u1`, not the host). */
-  const asSeat1 = (state: DrawbluffState): RoomFixture => ({
-    state,
-    identity: { roomCode: '1234', hostUserId: 'host', viewerUserId: 'u1' },
-    countdownCaptureAtMs: null,
-  });
-  const fields = (state: DrawbluffState) => {
-    if (state.match === null) throw new Error('[FAIL-FAST] Drawbluff fixture has no match');
-    return { gameSequence: state.gameSequence, round: state.match.round };
-  };
-  /** The viewer (`userId`) sends the first picture's artist a flower, the sent state the samples draw. */
-  const sendFlower = (state: DrawbluffState, userId: string) =>
-    driveDrawbluffTestCommand(
-      state,
-      { type: 'drawbluff.reaction.submit', ...fields(state), pictureIndex: 0, reaction: 'flower' },
-      userId,
-    );
-  /**
-   * Fifteen seats, seat 0's picture: six find the truth and eight are fooled across four fakes
-   * (3 · 3 · 1 · 1), the spread the stress sample draws, so the score board stays on the first screen.
-   */
-  const FIFTEEN_FOOLED_BY: Readonly<Record<number, number>> = {
-    2: 6,
-    3: 6,
-    5: 6,
-    8: 9,
-    11: 9,
-    13: 9,
-    9: 8,
-    14: 4,
-  };
-  const foolFifteen: typeof foolSeat2 = ({ seat, choices }) => {
-    const author = FIFTEEN_FOOLED_BY[seat] ?? null;
-    const pick = choices.find((choice) => choice.authorSeat === author);
-    if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
-    return pick.id;
-  };
-
-  switch (screen) {
-    case 'lobby':
-      return asHost(sixAt(0));
-    case 'dealing':
-      return asHost(startDrawbluffTestGame(sixAt(1)));
-    case 'deal-failed': {
-      const started = startDrawbluffTestGame(sixAt(1));
-      return asHost(
-        driveDrawbluffSystemCommand(started, {
-          type: 'drawbluff.words.failed',
-          ...fields(started),
-          reason: 'inventory',
-        }),
-      );
-    }
-    case 'word-select':
-      return asHost(play(sixAt(1), 'wordSelect'));
-    case 'word-select-spectator':
-      return asHost(play(sixAt(null), 'wordSelect'));
-    case 'word-chosen': {
-      const dealt = play(sixAt(1), 'wordSelect');
-      return asHost(
-        driveDrawbluffTestCommand(dealt, {
-          type: 'drawbluff.word.choose',
-          ...fields(dealt),
-          word: '第1轮题目1',
-        }),
-      );
-    }
-    case 'drawing':
-      return asHost(play(sixAt(1), 'drawing'));
-    case 'drawn': {
-      const drawing = play(sixAt(1), 'drawing');
-      const reserved = driveDrawbluffTestCommand(drawing, {
-        type: 'drawbluff.drawing.reserve',
-        ...fields(drawing),
-      });
-      const reservation = reserved.match?.artworks.find(
-        (item) => item.artistSeat === 1,
-      )?.reservation;
-      if (reservation == null) throw new Error('[FAIL-FAST] Drawbluff fixture has no reservation');
-      return asHost(
-        driveDrawbluffSystemCommand(reserved, {
-          type: 'drawbluff.drawing.committed',
-          ...fields(reserved),
-          seat: 1,
-          media: {
-            entryId: reservation.entryId,
-            objectKey: 'preview/1/1',
-            byteLength: 1,
-            sha256: 'a'.repeat(64),
-          },
-        }),
-      );
-    }
-    case 'answer':
-      return asHost(play(sixAt(1), 'writing'));
-    case 'answer-duplicate':
-      return {
-        ...asHost(play(sixAt(1), 'writing')),
-        commandRejection: DRAWBLUFF_REASONS.answerDuplicate,
-      };
-    case 'answer-submitted': {
-      const writing = play(sixAt(1), 'writing');
-      const submitted = driveDrawbluffTestCommand(writing, {
-        type: 'drawbluff.answer.submit',
-        ...fields(writing),
-        pictureIndex: 0,
-        text: '一只在跳绳的猫',
-      });
-      return asHost(sendFlower(submitted, 'host'));
-    }
-    case 'answer-artist':
-      return asHost(play(sixAt(0), 'writing'));
-    case 'answer-spectator':
-      return asHost(play(sixAt(null), 'writing'));
-    case 'vote':
-      return asHost(sendFlower(play(sixAt(1), 'voting'), 'host'));
-    case 'vote-long':
-      return asHost(
-        play(
-          buildDrawbluffTestLobby({
-            names: DRAWBLUFF_NAMES.map((name, seat) => (seat === 0 ? DRAWBLUFF_LONG_NAME : name)),
-            numberOfPlayers: 6,
-            hostSeat: 1,
-          }),
-          'voting',
-          { writeAnswer: ({ seat }) => (seat === 2 ? drawbluffLongAnswer(seat) : `假答案${seat}`) },
-        ),
-      );
-    case 'vote-15':
-      return asHost(play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 1 }), 'voting'));
-    case 'vote-artist':
-      return asHost(play(sixAt(0), 'voting'));
-    case 'vote-spectator':
-      return asHost(play(sixAt(null), 'voting'));
-    case 'reveal-host':
-      return asHost(sendFlower(play(sixAt(1), 'reveal', { chooseVote: foolSeat2 }), 'host'));
-    case 'reveal-player':
-      // The host sits at seat 0; seat 1 (u1) is the viewer and has not reacted yet.
-      return asSeat1(play(sixAt(0), 'reveal', { chooseVote: foolSeat2 }));
-    case 'reveal-15':
-      return asSeat1(
-        sendFlower(
-          play(buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: 0 }), 'reveal', {
-            chooseVote: foolFifteen,
-          }),
-          'u1',
-        ),
-      );
-    case 'reveal-long':
-      // Every text at its limit: the prompt, each fake, and the artist's and the fooling author's
-      // names; seat 3's fake fools seat 2, so three long fakes go unpicked; the host has reacted.
-      return asHost(
-        sendFlower(
-          play(
-            buildDrawbluffTestLobby({
-              names: DRAWBLUFF_NAMES.map((name, seat) =>
-                seat === 0 ? DRAWBLUFF_MAX_NAME : seat === 3 ? DRAWBLUFF_MAX_NAME_B : name,
-              ),
-              numberOfPlayers: 6,
-              hostSeat: 1,
-            }),
-            'reveal',
-            {
-              chooseVote: foolSeat2,
-              writeAnswer: ({ seat }) => drawbluffLongAnswer(seat),
-              promptFor: drawbluffLongPrompt,
-            },
-          ),
-          'host',
-        ),
-      );
-    case 'ended':
-      // Distinct totals so the board crowns one champion (6000…11500, no tie).
-      return asHost(play(sixAt(1), 'ended', { chooseVote: foolBySeatBeforeArtist }));
-  }
-}
+export const UNDERCOVER_LONG_WORD_PAIRS = [
+  [4, { id: 'pair-4', wordA: '冰糖葫芦', wordB: '拔丝地瓜' }],
+  [7, { id: 'pair-7', wordA: '西红柿鸡蛋盖饭', wordB: '青椒土豆丝盖饭' }],
+  [
+    10,
+    {
+      id: 'pair-10',
+      wordA: '老北京炸酱面配黄瓜丝',
+      wordB: '上海葱油拌面加荷包蛋',
+    },
+  ],
+  [
+    16,
+    {
+      id: 'pair-16',
+      wordA: '超大号珍珠奶茶加椰果去冰少糖套餐',
+      wordB: '超大号芋泥奶茶加布丁去冰半糖套餐',
+    },
+  ],
+] as const;

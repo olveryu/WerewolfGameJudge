@@ -58,6 +58,7 @@ export interface RoomIdentityBoard {
 
 /** Everything the shell knows about the bar above the seats before it is drawn. */
 export interface RoomBoardStatusInput {
+  readonly isResult?: boolean;
   readonly isOwnSeat?: boolean;
   readonly identityBoard?: RoomIdentityBoard | null;
   readonly scene?: {
@@ -80,7 +81,7 @@ export interface ResolvedRoomBoardStatus {
   readonly paper?: RoomBoardStatusModel['paper'];
   readonly context: string | null;
   readonly contextHeading?: string;
-  readonly message: string | null;
+  readonly message: RoomBoardStatusModel['message'];
   readonly progress: RoomBoardStatusModel['progress'];
   readonly pendingSeats: RoomBoardStatusModel['pendingSeats'];
   readonly icon: IoniconName | null;

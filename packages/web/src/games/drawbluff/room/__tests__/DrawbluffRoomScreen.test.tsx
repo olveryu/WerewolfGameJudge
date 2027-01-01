@@ -399,13 +399,8 @@ it('reveals fake-answer authors only after voting', () => {
     uploadDrawing: vi.fn(),
   });
   const reveal = within(screen.getByTestId(TESTIDS.drawbluffReveal));
-  // Everyone voted for the truth in this fixture, so every fake is unpicked: one line each names
-  // its author by display name, without a seat number.
-  const unpicked = reveal.getByText('假答案1').closest('li');
-  if (unpicked === null) throw new Error('Missing unpicked line');
-  expect(unpicked).toHaveTextContent('假答案1小明');
-  expect(unpicked).not.toHaveTextContent('2号');
-  expect(reveal.getByText('没人选')).toBeInTheDocument();
+  expect(reveal.getByText('3 条假答案没人选')).toBeInTheDocument();
+  expect(reveal.queryByText('假答案1')).not.toBeInTheDocument();
   expect(reveal.getByRole('region', { name: '本张揭晓' })).toHaveAttribute('tabindex', '0');
   expect(reveal.getByText('真正的题目')).toBeInTheDocument();
 });
@@ -461,7 +456,7 @@ it('shows a spectator whose picture it is, without chips or a footer', async () 
   await screen.findByRole('img', { name: '1号 房主的画' });
   const task = within(screen.getByTestId(TESTIDS.drawbluffVoteTask));
   expect(task.getByText('找出真正的题目')).toBeInTheDocument();
-  expect(task.getByText('房主')).toBeInTheDocument();
+  expect(task.getByText('房主的画')).toBeInTheDocument();
   expect(task.queryByRole('group', { name: '本轮互动' })).not.toBeInTheDocument();
   expect(task.queryByRole('button', { name: '确认选择' })).not.toBeInTheDocument();
   // The answers read as a plain list: nothing looks pressable to someone who cannot vote.
@@ -469,7 +464,7 @@ it('shows a spectator whose picture it is, without chips or a footer', async () 
   expect(task.queryByRole('button', { name: /假答案/ })).not.toBeInTheDocument();
 });
 
-it('gives a guesser the reaction chips on the caption and the composer in the footer', async () => {
+it('credits the current artist and keeps the reaction choices and answer count available', async () => {
   state = playDrawbluffTestGameToStage(
     startDrawbluffTestGame(buildDrawbluffTestLobby()),
     'writing',
@@ -478,7 +473,9 @@ it('gives a guesser the reaction chips on the caption and the composer in the fo
   renderRoom(MEDIA());
   await screen.findByRole('img', { name: '1号 房主的画' });
   const task = within(screen.getByTestId(TESTIDS.drawbluffAnswerTask));
-  expect(task.getByText('这画的是什么？')).toBeInTheDocument();
+  expect(task.getByText('编一个假答案')).toBeInTheDocument();
+  expect(task.getByText('房主的画')).toBeInTheDocument();
+  expect(task.getByText('0/32')).toBeInTheDocument();
   const chips = task.getByRole('group', { name: '本轮互动' });
   expect(within(chips).getAllByRole('button')).toHaveLength(3);
   expect(task.getByRole('textbox', { name: '编一个能骗到大家的答案' })).toBeInTheDocument();
@@ -589,7 +586,7 @@ it('names who each picked fake fooled at the reveal', () => {
   const fooledSeat = getDrawbluffViewModel(state, 2).seats[2];
   if (fooledSeat === undefined) throw new Error('Missing seat 2');
   expect(row).toHaveTextContent(fooledSeat.displayName);
-  expect(screen.getByText('没人选').closest('li')).not.toHaveTextContent('假答案3');
+  expect(screen.getByText(/条假答案没人选/)).not.toHaveTextContent('假答案3');
 });
 
 it('gives the host the continue key at the reveal and everyone else the viewer notice', () => {

@@ -17,8 +17,8 @@ export function BoardInfoContent<Id extends string>({
 }: {
   readonly sections: readonly BoardInfoSection<Id>[];
   readonly getPortrait?: (roleId: string) => RolePortraitImage;
-  /** Every role row opens a preview: a role the player cannot inspect is a bug. */
-  readonly onRolePress: (roleId: Id) => void;
+  /** Reviews are read-only; room roles open their preview. */
+  readonly onRolePress: ((roleId: Id) => void) | null;
   /** Game-specific actions under the roles (e.g. werewolf board nominations). */
   readonly footer: ReactNode;
 }) {
@@ -32,16 +32,18 @@ export function BoardInfoContent<Id extends string>({
               <div className="board-info-chips">
                 {section.items.map((item) => {
                   const label =
-                    item.count > 1 ? `${item.displayName}×${item.count}` : item.displayName;
+                    onRolePress === null || item.count > 1
+                      ? `${item.displayName}×${item.count}`
+                      : item.displayName;
                   return (
                     <FactionChip
                       key={item.roleId}
                       label={label}
                       tone={item.tone ?? section.tone}
                       size="md"
-                      onPress={() => onRolePress(item.roleId)}
+                      onPress={onRolePress ? () => onRolePress(item.roleId) : undefined}
                       fill="brush"
-                      showChevron
+                      showChevron={onRolePress !== null}
                       portrait={getPortrait?.(item.roleId)}
                       data-testid={TESTIDS.boardInfoRoleChip(item.roleId)}
                     />

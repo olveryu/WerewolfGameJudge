@@ -152,24 +152,23 @@ describe('Werewolf room configuration', () => {
     [GameStatus.Ongoing, false],
     [GameStatus.Day, false],
     [GameStatus.Ended, false],
-  ] as const)('shows the configuration area only before play in %s', async (status, isPreGame) => {
-    const view = await mountRoomFor({
-      ...actorStep('seerCheck', 'seer', 0),
-      gameStateOverrides: { status },
-    });
-    expect(view.queryByTestId(TESTIDS.roomGameSummaryTitle) !== null).toBe(isPreGame);
-    if (isPreGame) {
-      // The public configuration is collapsed once roles are dealt (docs/room-shell-contract.md).
-      const dealt = status === GameStatus.Assigned || status === GameStatus.Ready;
+  ] as const)(
+    'keeps the inline board and adds the configuration dialog during play in %s',
+    async (status, isPreGame) => {
+      const view = await mountRoomFor({
+        ...actorStep('seerCheck', 'seer', 0),
+        gameStateOverrides: { status },
+      });
+      const dealt = !isPreGame || status === GameStatus.Assigned || status === GameStatus.Ready;
       expect(
         within(view.getByTestId(TESTIDS.roomGameSummaryTitle)).getByRole('button'),
       ).toHaveAttribute('aria-expanded', String(!dealt));
-    }
-    expect(view.queryByTestId(TESTIDS.roomConfigurationButton)).toBeNull();
-    const menu = await openRoomMenu(view);
-    expect(menu.queryByRole('button', { name: '本局配置' }) !== null).toBe(!isPreGame);
-    expect(menu.queryByTestId(TESTIDS.roomShareButton) !== null).toBe(isPreGame);
-  });
+      expect(view.queryByTestId(TESTIDS.roomConfigurationButton)).toBeNull();
+      const menu = await openRoomMenu(view);
+      expect(menu.queryByRole('button', { name: '本局配置' }) !== null).toBe(!isPreGame);
+      expect(menu.queryByTestId(TESTIDS.roomShareButton) !== null).toBe(isPreGame);
+    },
+  );
 
   it.each([true, false])(
     'shows a night result that arrived under an open dialog while it is still pending: %s',
@@ -296,7 +295,7 @@ describe('Werewolf room configuration', () => {
 
   it('opens the read-only board from the menu and keeps it under role details', async () => {
     const view = await mountRoomFor(actorStep('seerCheck', 'seer', 0));
-    expect(view.queryByRole('button', { name: '展开板子' })).not.toBeInTheDocument();
+    expect(view.getByRole('button', { name: '展开板子' })).toBeVisible();
 
     await click((await openRoomMenu(view)).getByRole('button', { name: '本局配置' }));
     const board = within(await view.findByRole('dialog', { name: '本局配置' }));

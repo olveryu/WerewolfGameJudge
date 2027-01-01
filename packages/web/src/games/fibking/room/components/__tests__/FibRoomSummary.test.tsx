@@ -13,7 +13,7 @@ import { FibRoomSummary } from '../FibRoomSummary';
 const lineup = { sections: createFibBoardInfoSections(4), onRolePress: vi.fn() };
 
 describe('FibRoomSummary', () => {
-  it('keeps the public board during identity viewing and removes it when play starts', () => {
+  it('collapses the public board again when play starts and keeps role previews available', () => {
     const props = {
       lineup,
       playerCount: 4,
@@ -31,6 +31,8 @@ describe('FibRoomSummary', () => {
     expect(lineup.onRolePress).toHaveBeenCalledWith('fibber');
     view.rerender(<FibRoomSummary {...props} phase="ongoing" />);
     expect(role).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '展开板子' }));
+    expect(screen.getByRole('button', { name: '瞎掰王×2' })).toBeVisible();
   });
 
   it.each([

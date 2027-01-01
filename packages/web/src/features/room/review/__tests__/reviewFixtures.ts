@@ -157,7 +157,6 @@ export function reviewDocument(overrides: Partial<RoomReviewDocument> = {}): Roo
     roundKey: 'round-1',
     kicker: '第一夜 · 夜报',
     fileStem: 'room-1234-1',
-    footer: '本局复盘由对局记录自动生成',
     pages: [page('only', null, TEXT_BLOCKS)],
     ...overrides,
   };

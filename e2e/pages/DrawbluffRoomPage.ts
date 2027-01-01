@@ -29,7 +29,7 @@ export class DrawbluffRoomPage extends RoomPage {
       }
       if (final) {
         const points = score.total.toLocaleString('zh-CN');
-        await expect(row).toContainText(new RegExp(`(?:^|[^\\d,])${points}\\s*分(?:$|[^\\d])`));
+        await expect(row.getByTestId(TESTIDS.roomRankingValue)).toHaveText(`${points} 分`);
       } else {
         const number = (value: number) => `(?:${value}|${value.toLocaleString('zh-CN')})`;
         await expect(row).toContainText(

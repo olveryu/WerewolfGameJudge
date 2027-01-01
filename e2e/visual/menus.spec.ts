@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 
-import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
+import { roomReference } from '../../packages/web/preview/roomReferences';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { createPlayerContexts } from '../fixtures/app.fixture';
 import { extractRoomCode, startRoomCreation } from '../helpers/home';
@@ -9,21 +9,6 @@ import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { ConfigPage } from '../pages/ConfigPage';
 import { RoomPage } from '../pages/RoomPage';
 import { test } from './capture';
-import {
-  avalonNominationFixture,
-  decryptoRoundTwoFixture,
-  drawGuessAnsweringFixture,
-  fibkingSpectatorEndedFixture,
-  fibkingViewingFixture,
-  secrethitlerViewingFixture,
-  storyRelaySecondStepFixture,
-  toolboxIdentityActiveFixture,
-  undercoverViewingFixture,
-  werewolfNominationFixture,
-  werewolfSheriffEndedFixture,
-  werewolfSheriffVoteFixture,
-  werewolfTwelveSeatNightFixture,
-} from './room-fixtures';
 import {
   enterSessionRoom,
   enterWerewolfFixtureRoom,
@@ -58,68 +43,66 @@ const ROOM_MENU_ROOMS: readonly {
     game: 'werewolf',
     name: 'werewolf-lobby',
     enter: async (page) => {
-      await enterWerewolfFixtureRoom(page, werewolfNominationFixture());
+      await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-nomination'));
     },
   },
   {
     game: 'werewolf',
     name: 'werewolf-night',
-    enter: (page) => enterWerewolfNightFixtureRoom(page, werewolfTwelveSeatNightFixture()),
+    enter: (page) => enterWerewolfNightFixtureRoom(page, roomReference('werewolf', 'ref-night')),
   },
   {
     game: 'werewolf',
     name: 'werewolf-sheriff-vote',
-    enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture()),
+    enter: (page) => enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-sheriff')),
   },
   {
     game: 'werewolf',
     name: 'werewolf-ended',
-    enter: (page) => enterWerewolfFixtureRoom(page, werewolfSheriffEndedFixture()),
+    enter: (page) => enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-sheriffEnded')),
   },
   {
     game: 'avalon',
     name: 'avalon',
-    enter: (page) => enterFixtureRoom(page, 'avalon', avalonNominationFixture()),
+    enter: (page) => enterFixtureRoom(page, 'avalon', roomReference('avalon', 'ref-nomination')),
   },
   {
     game: 'secrethitler',
     name: 'secrethitler',
-    enter: (page) => enterFixtureRoom(page, 'secrethitler', secrethitlerViewingFixture()),
+    enter: (page) =>
+      enterFixtureRoom(page, 'secrethitler', roomReference('secrethitler', 'ref-viewing')),
   },
   {
     game: 'fibking',
     name: 'fibking',
-    enter: (page) => enterFixtureRoom(page, 'fibking', fibkingViewingFixture()),
+    enter: (page) => enterFixtureRoom(page, 'fibking', roomReference('fibking', 'ref-viewing')),
   },
   {
     game: 'fibking',
     name: 'fibking-spectator',
-    enter: (page) => enterFixtureRoom(page, 'fibking', fibkingSpectatorEndedFixture()),
+    enter: (page) => enterFixtureRoom(page, 'fibking', roomReference('fibking', 'ref-observer')),
   },
   {
     game: 'undercover',
     name: 'undercover',
     enter: (page) =>
-      enterFixtureRoom(
-        page,
-        'undercover',
-        undercoverViewingFixture('civilian', UNDERCOVER_TEST_WORD_PAIR),
-      ),
+      enterFixtureRoom(page, 'undercover', roomReference('undercover', 'ref-civilian')),
   },
   {
     game: 'drawguess',
     name: 'drawguess',
-    enter: (page) => enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture()),
+    enter: (page) => enterFixtureRoom(page, 'drawguess', roomReference('drawguess', 'ref-drawing')),
   },
   {
     game: 'decrypto',
     name: 'decrypto',
-    enter: (page) => enterFixtureRoom(page, 'decrypto', decryptoRoundTwoFixture()),
+    enter: (page) => enterFixtureRoom(page, 'decrypto', roomReference('decrypto', 'ref-round2')),
   },
   {
     game: 'storyrelay',
     name: 'storyrelay',
-    enter: (page) => enterFixtureRoom(page, 'storyrelay', storyRelaySecondStepFixture()),
+    enter: (page) =>
+      enterFixtureRoom(page, 'storyrelay', roomReference('storyrelay', 'ref-second')),
   },
   { game: 'pictionary', name: 'pictionary-lobby', enter: (page) => enterLobby(page, 'pictionary') },
   { game: 'spotmatch', name: 'spotmatch-lobby', enter: (page) => enterLobby(page, 'spotmatch') },
@@ -129,7 +112,7 @@ const ROOM_MENU_ROOMS: readonly {
     game: 'toolbox',
     name: 'toolbox-identity',
     enter: async (page) => {
-      await enterFixtureRoom(page, 'toolbox', toolboxIdentityActiveFixture());
+      await enterFixtureRoom(page, 'toolbox', roomReference('toolbox', 'ref-identity'));
     },
   },
 ];
@@ -176,7 +159,7 @@ test.describe('Visual — room menu', () => {
   test('room menu, werewolf ended at 700px', { tag: '@owner:werewolf' }, async ({ app }) => {
     test.setTimeout(120_000);
     await app.page.setViewportSize({ width: 700, height: 844 });
-    await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-sheriffEnded'));
     await expectRoomMenu(app.page, 'werewolf-ended-700');
   });
 });
@@ -184,7 +167,7 @@ test.describe('Visual — room menu', () => {
 test.describe('Visual — room menu, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   test('room menu, werewolf ended, WebKit', { tag: '@owner:werewolf' }, async ({ app }) => {
     test.setTimeout(120_000);
-    await enterWerewolfFixtureRoom(app.page, werewolfSheriffEndedFixture());
+    await enterWerewolfFixtureRoom(app.page, roomReference('werewolf', 'ref-sheriffEnded'));
     await expectRoomMenu(app.page, 'webkit-iphone-werewolf-ended');
   });
 });

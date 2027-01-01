@@ -246,8 +246,11 @@ commands are rejected at the public boundary.
 Every game, including non-identity games, uses the same `RoomGameSummary`
 card wherever its room information is shown. In Werewolf, Avalon, Secret Hitler,
 FibKing and Undercover the `lineup` bookmark reads `板子`; the game name and
-count label its accessible group. `RoomBoardHeader` uses one layout for all
-unstarted lobbies and the viewing phase. Identity lineups use pine ink and
+count label its accessible group. `RoomBanner` carries the public prompt in ordinary
+rooms, including workspace endings and relay playback. Keep the 70px bookmark
+8px from the right, expanded by default only in the lobby. Tracks, results,
+timers and controls remain outside the fold. Dedicated stage HUDs have no bookmark.
+Identity lineups use pine ink and
 other configurations use paper with a `配置` bookmark; only the palette changes.
 Both share the Song tally and title, wordless game panorama, brush edge and
 bookmark placement. The lobby shows

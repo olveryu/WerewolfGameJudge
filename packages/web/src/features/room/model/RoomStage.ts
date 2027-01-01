@@ -7,9 +7,22 @@
 import type { ActionDrawing } from '@/components/ActionArt';
 import type { TeamTone } from '@/theme/colors';
 
+import { rankingAvatarForPlayer, type RoomRankingAvatar } from './rankingAvatar';
 import { isRoomPlayerActionModelEmpty } from './RoomPlayerActions';
 import type { RoomSeatDataSource, RoomSeatStatusBadge } from './RoomSeatDataSource';
 import type { RoomShellModel } from './RoomShellModel';
+
+export function artistChip(seats: RoomSeatDataSource, seat: number): RoomStageChip {
+  const { player } = seats.getSeat(seat);
+  if (!player) throw new Error(`[FAIL-FAST] Missing artist at seat ${seat}`);
+  return {
+    key: 'artist',
+    label: `${player.displayName} 作画`,
+    avatar: rankingAvatarForPlayer(player),
+    tone: 'neutral',
+    detail: null,
+  };
+}
 
 /**
  * A seat's hand-in state on the shared seat board and roster sheet: done reads success, still
@@ -31,6 +44,7 @@ export const ROOM_STAGE_URGENT_SECONDS = 10;
 
 /** A game information chip (step, round, word hint, score), rendered in order. */
 export interface RoomStageChip {
+  readonly avatar?: RoomRankingAvatar;
   readonly key: string;
   readonly label: string;
   /** Secondary text after the label (the word length beside a hint); null when there is none. */

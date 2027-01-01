@@ -16,6 +16,8 @@ import {
 
 import { formatChineseNumeral } from '@/utils/formatChineseNumeral';
 
+import { formatAvalonSeatName } from '../../model/avalonSeatName';
+
 /** One decision per acting view for the task offer, seat picker, keys and board. */
 export function resolveAvalonTask(view: AvalonViewModel | null) {
   if (view === null) return { phase: 'lobby', view } as const;
@@ -37,8 +39,23 @@ export function resolveAvalonTask(view: AvalonViewModel | null) {
       } as const;
     case 'quest':
       return { phase, view, instruction: resolveQuestInstruction(view) } as const;
-    case 'lady':
-      return { phase, view, instruction: resolveLadyInstruction(view) } as const;
+    case 'lady': {
+      const instruction = resolveLadyInstruction(view);
+      if (instruction.kind !== 'watching') return { phase, view, instruction } as const;
+      const holder = formatAvalonSeatName(view, instruction.holderSeat);
+      const message =
+        instruction.targetSeat === null
+          ? [holder, ' ', '正在查验']
+          : [
+              holder,
+              ' ',
+              '已选择查验',
+              ' ',
+              `${formatAvalonSeatName(view, instruction.targetSeat)}，`,
+              '等待持有人确认结果',
+            ];
+      return { phase, view, instruction: { ...instruction, message } } as const;
+    }
     case 'assassin':
       return { phase, view, instruction: resolveAssassinInstruction(view) } as const;
     case 'ended':

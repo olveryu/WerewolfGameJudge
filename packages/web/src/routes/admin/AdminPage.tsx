@@ -4,7 +4,7 @@ import './AdminPage.css';
 import '@/components/PaperboardPanel.css';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { Button } from '@/components/Button';
@@ -36,6 +36,11 @@ export function AdminPage() {
   const client = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const scrollContainer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    // The console scrolls independently of the document. Keep filters in place within a page.
+    if (scrollContainer.current) scrollContainer.current.scrollTop = 0;
+  }, [location.pathname]);
   const [hasEntryHistory] = useState(() => location.key !== 'default');
   const goBack = () => {
     if (hasEntryHistory) void navigate(-1);
@@ -102,7 +107,7 @@ export function AdminPage() {
   const verifying = keys.holds('any');
 
   return (
-    <div className="admin-console">
+    <div className="admin-console" ref={scrollContainer}>
       {authenticated ? (
         <AdminShell onBack={goBack} />
       ) : (

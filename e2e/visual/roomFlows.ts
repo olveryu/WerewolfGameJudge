@@ -1,5 +1,6 @@
 import { type Page } from '@playwright/test';
 
+import { type RoomFixture } from '../../packages/web/preview/room-fixtures';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { pressPromptButton } from '../helpers/prompts';
@@ -7,7 +8,6 @@ import { waitForPageChange } from '../helpers/waits';
 import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
 import { expectPage } from './capture';
-import { type RoomFixture } from './room-fixtures';
 import { enterFixtureRoom } from './roomScene';
 
 type SessionGameType =
@@ -106,7 +106,9 @@ export async function openIdentityReveal(
  * danger key is shot in its real room (the party tool's 结束身份 below).
  */
 export async function expectRoomMenu(page: Page, name: string): Promise<void> {
+  await expect(page.getByTestId(TESTIDS.assistantBubble)).toBeVisible();
   await new RoomPage(page).openMenu();
+  await expect(page.getByTestId(TESTIDS.assistantMenu)).toHaveText('小助手');
   await page.mouse.move(0, 0);
   await expectMenuSheet(page, `room-menu-${name}`, { avatars: true });
 }

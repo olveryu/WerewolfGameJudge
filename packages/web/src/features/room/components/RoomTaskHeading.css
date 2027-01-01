@@ -16,6 +16,33 @@
   color: var(--color-seal);
 }
 
+.room-task-heading[data-artwork] {
+  min-block-size: var(--size-min-touch-target);
+  padding-inline-end: var(--space-small);
+}
+
+.room-task-heading[data-artwork] .room-task-heading-icon {
+  inline-size: var(--size-min-touch-target);
+}
+
+.room-task-heading[data-artwork] .room-task-heading-copy {
+  flex-flow: row-reverse wrap-reverse;
+  justify-content: space-between;
+  align-items: center;
+  column-gap: var(--space-small);
+}
+
+.room-task-heading[data-artwork] .room-task-heading-title {
+  margin-inline-end: auto;
+  font-size: var(--font-body);
+  font-weight: var(--weight-medium);
+}
+
+.room-task-heading[data-artwork] .room-task-heading-source {
+  color: var(--color-text-secondary);
+  text-align: end;
+}
+
 .room-task-heading-icon :is(svg, img) {
   inline-size: 100%;
   block-size: auto;

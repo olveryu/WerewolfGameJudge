@@ -12,7 +12,6 @@ import {
   type __GAME_PASCAL__State,
 } from '@game-judge/game-engine/games/__GAME_ID__/public';
 
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type { ReviewRosterRow, RoomReviewDocument } from '@/features/room/review/types';
 
 const ENDED_HEADLINE = '本局结束';
@@ -49,7 +48,6 @@ export function to__GAME_PASCAL__ReviewDocument(input: {
     // TODO(gameplay): 图标与「局」的叫法换成本游戏自己的。
     kicker: `🎮 第 ${state.gameSequence} 局 · 终局`,
     fileStem: `${__GAME_UPPER___GAME_TYPE}-${roomCode}-${state.gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [
       {
         key: 'result',

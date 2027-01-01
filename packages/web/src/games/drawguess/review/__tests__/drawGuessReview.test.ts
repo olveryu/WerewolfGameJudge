@@ -82,7 +82,7 @@ describe('drawGuessReview', () => {
       .flatMap((page) => page.blocks)
       .find((block) => block.kind === 'image');
     if (image?.kind !== 'image') throw new Error('expected the filed drawing');
-    expect(image.caption).toBe(`${DRAWGUESS_TEST_PLAYER_NAMES[0]}的终稿`);
+    expect(image.caption).toBe(`第 1 轮 · ${DRAWGUESS_TEST_PLAYER_NAMES[0]} 作画`);
     readDrawingDataUri.mockResolvedValue(DATA_URI);
     const signal = new AbortController().signal;
     await expect(image.load(signal)).resolves.toEqual({ kind: 'loaded', dataUri: DATA_URI });

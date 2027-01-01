@@ -16,6 +16,8 @@ interface TextFieldBaseProps extends Omit<
   invalid?: boolean;
   /** Centers short values (page numbers). */
   align?: 'start' | 'center';
+  /** Show the controlled text length inside the field, next to its native limit. */
+  showCount?: boolean;
 }
 
 /** `reveal` exists on a password field only: the types refuse it on any other type. */
@@ -42,6 +44,7 @@ export function TextField({
   invalid = false,
   align = 'start',
   reveal = false,
+  showCount = false,
   ...rest
 }: TextFieldProps) {
   const [isRevealed, setIsRevealed] = useState(false);
@@ -56,6 +59,19 @@ export function TextField({
       aria-invalid={invalid || undefined}
     />
   );
+  if (showCount) {
+    if (type !== 'text' || typeof rest.value !== 'string' || rest.maxLength === undefined) {
+      throw new Error('TextField: a counter requires controlled text and a maximum length');
+    }
+    return (
+      <span className="text-field-counted">
+        {input}
+        <span aria-hidden="true">
+          {rest.value.length}/{rest.maxLength}
+        </span>
+      </span>
+    );
+  }
   if (type === 'search') {
     return (
       <label className="text-field-search">

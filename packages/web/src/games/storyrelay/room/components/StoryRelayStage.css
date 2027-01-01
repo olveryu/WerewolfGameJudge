@@ -7,9 +7,7 @@
   min-height: 0;
 }
 
-/* The previous passage's text, and a gallery entry's (regular body size). */
-.storyrelay-text,
-.storyrelay-entry-text {
+.storyrelay-text {
   font-family: var(--font-family-system);
   margin: 0;
   color: var(--color-text);
@@ -61,10 +59,4 @@
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   pointer-events: none;
-}
-
-.storyrelay-ended-controls {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-small);
 }

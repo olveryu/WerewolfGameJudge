@@ -357,6 +357,30 @@ describe('spec-driven night through production commands', () => {
     expect(context.getGameState().nightState?.slice.deadlineMs).toBe(deadline);
   });
 
+  it('reports only wolves who actually attacked the shared target, in seat order', () => {
+    const game = createGame([
+      'wolf',
+      'wolf',
+      'wolf',
+      'villager',
+      'villager',
+      'villager',
+      'villager',
+    ]);
+    submit(game, 2, { actionKey: 'wolfKill', seats: [4] });
+    submit(game, 1, { actionKey: 'wolfKillAbstain' });
+    submit(game, 0, { actionKey: 'wolfKill', seats: [4] });
+    driveNight(game, {});
+    const line = getWerewolfNightReview(game.getGameState()).lines.find(
+      (entry) => entry.stepId === 'wolfKill',
+    );
+    expect(line).toMatchObject({
+      kind: 'explanation',
+      text: '狼队（1、3号）袭击5号',
+      attack: { voters: [0, 2], target: 4 },
+    });
+  });
+
   it('retains the chosen seat during play and reports the landing after a swap', () => {
     const roles: RoleId[] = [
       'magician',
@@ -386,6 +410,7 @@ describe('spec-driven night through production commands', () => {
       landingSeat: 7,
     });
     const review = getWerewolfNightReview(state);
+    expect(review.lines.find((line) => line.stepId === 'wolfKill')).not.toHaveProperty('attack');
     expect(review.lines).toEqual(
       expect.arrayContaining([
         {

@@ -15,13 +15,18 @@ import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
 import { resolveBgmTrackUrls } from '@/features/product/model/BgmCatalog';
 import { audioSettings } from '@/features/settings/audioSettings';
+import {
+  type BgmObserver,
+  recordRoomEvent,
+  type RoomContext,
+} from '@/platform/diagnostics/roomEvents';
 import type { Logger } from '@/utils/logger';
 
 /** Music and volume operations supplied by a game's AudioService adapter. */
 export interface RoomBgmPlaybackPort {
   readonly prepareBgm: (urls: readonly string[]) => () => void;
   readonly clearPreloaded: () => void;
-  readonly startBgm: (urls: readonly string[]) => void;
+  readonly startBgm: (urls: readonly string[], observe: BgmObserver) => void;
   readonly stopBgm: () => void;
   readonly isBgmPlaying: () => boolean;
   readonly subscribeBgm: (listener: () => void) => () => void;
@@ -47,7 +52,7 @@ interface RoomBgmControlOptions {
   readonly audio: RoomBgmPlaybackPort;
   readonly isHost: boolean;
   readonly lifecycle: RoomBgmLifecycle;
-  readonly roomCode: string;
+  readonly room: RoomContext;
   /** The game's audio logger, shared with its narration logs. */
   readonly logger: Pick<Logger, 'info'>;
 }
@@ -56,7 +61,7 @@ export function useRoomBgmControl({
   audio,
   isHost,
   lifecycle,
-  roomCode,
+  room: { roomCode, roomId, gameType },
   logger,
 }: RoomBgmControlOptions): RoomBgmControlState {
   const isBgmPlaying = useSyncExternalStore(audio.subscribeBgm, audio.isBgmPlaying);
@@ -71,8 +76,10 @@ export function useRoomBgmControl({
   const playBgm = useCallback(() => {
     const settings = audioSettings.getSnapshot();
     audio.setBgmVolume(settings.bgmVolume);
-    audio.startBgm(resolveBgmTrackUrls(settings.bgmTrack));
-  }, [audio]);
+    audio.startBgm(resolveBgmTrackUrls(settings.bgmTrack), (signal) =>
+      recordRoomEvent({ roomCode, roomId, gameType }, { type: 'room.bgm.playback', signal }),
+    );
+  }, [audio, roomCode, roomId, gameType]);
   const startBgmIfEnabled = useCallback(() => {
     if (audioSettings.getSnapshot().bgmEnabled) playBgm();
   }, [playBgm]);

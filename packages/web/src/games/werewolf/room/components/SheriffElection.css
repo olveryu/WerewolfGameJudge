@@ -293,11 +293,6 @@
 
 .sheriff-tally-row .room-tally-bar {
   flex: 1;
-  height: var(--size-badge-dot);
-}
-
-.sheriff-tally-row .room-tally-fill {
-  mask: var(--brush-mask);
 }
 
 .sheriff-tally-group[data-winner='true'] .room-tally-fill {

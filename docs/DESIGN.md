@@ -138,6 +138,17 @@ answers it. Show the existing shell, controls and overlays in the mockup. Mark p
 extensions separately from existing behaviour. A static approximation is not a new
 specification for a shared control.
 
+For an existing screen, start by showing the current product capture. Name the closest
+production reference, what stays and what changes. Build high-fidelity proposals in
+UI Playground with production components, not a standalone HTML imitation. Use the
+actual artwork, avatars and portraits where available, not temporary SVGs, initials
+or other stand-ins. Keep the established typography, palette and decorative language
+unless the user explicitly requests a change.
+
+Show the reference and proposal side by side at the same viewport. First check that
+they belong to the same product. For example, use Avalon's review layout with the
+other game's own art and results, not a newly drawn report or Avalon's characters.
+
 Mockups express design intent, information hierarchy and visual direction. They do not prescribe
 implementation. Judge differences by their effect on the user, not their size. Even a visibly
 different layout can be appropriate when it preserves that intent and respects the design
@@ -561,6 +572,19 @@ framing, and the surrounding paper stays quiet.
   the configuration draft. Keep repeated roles individually accessible. Put Avalon quest
   sizes by round and the applicable Lady note between the board heading and the cards.
   Frame drawing tools and results, not the drawing surface or a symbol's hit target.
+- **Room role lineups:** extend `BoardInfoContent` and `FactionChip` rather than building
+  separate lineups per game. Use compact text labels and counts without portraits in every
+  inline board, including identity reveal, play and settlement. Within the room, only the
+  separate `本局配置` dialog shows lineup portraits. Keep role previews in the room.
+  Reviews and share images retain public role portraits, labels and counts, read-only
+  without chevrons or tap hints.
+- **Ordinary room banners:** reuse the lobby
+  banner across all games, including workspace endings. Keep the 86px minimum height, 70px bookmark
+  and 8px right inset; vary copy, theme and illustration. Use title/bold (20px/700) for
+  the result, otherwise the action or standalone phase. Use secondary/normal (14px/400)
+  for supporting copy. Let long text wrap; never add filler for a missing line. Expand below the banner
+  by default in the lobby only. Keep tracks, results and actions outside the fold.
+  Do not add or replace a dedicated stage HUD.
 - **Marks and records:** use pen strokes for stepper keys, settings entries, notices, waiting
   states and ballot marks. Keep the outcome ink on votes and the team ink on score slips.
   Distinguish selected filters with an inner ink edge. The board index uses a vermilion
@@ -586,7 +610,10 @@ framing, and the surrounding paper stays quiet.
   name, not on the menu icon, seat markers or HUD.
   Keep the existing avatar geometry, scene, pets, name styles and entrance timing. Show ownership
   separately from level and readiness. Mark the viewer with a vermilion seat number and an
-  accessible label, not a separate 「我」 stamp. Keep the host's 「主」 even for the viewer.
+  accessible label, not a separate 「我」 stamp. No host stamp or reserved space.
+  Keep public markers inside the portrait, clear of the seat number, level and check.
+  Reserve only a name line. Show public lineups by seat number above the board, without
+  repeating membership below names. Keep explicit targets, progress and secondary labels.
 - **Configuration:** a checked seal marks a picked role opposite its variant control. Preserve
   faction colours, tap to toggle and long press for details.
 - **Action affordance:** distinguish interactive cards primarily through depth: they should look
@@ -952,19 +979,18 @@ page fades in (`motion-fade-in`) and the leaving page does not move.
   flower/egg/tomato chip group. Every chip shows the gift and is named 「送X」 for assistive
   technology. Use the same watercolor paintings on keys, in flight and beside totals. `compact`
   puts the caption below the painting, `regular` beside it. Neither drops the painting.
-  A chip's text and name stay the same after sending: a sent reaction shows `aria-pressed` and
-  a vermilion circle, and every key is disabled; no rule or feedback sentence goes beside the
+  Only the reveal includes received counts. A sent reaction shows `aria-pressed` and
+  a vermilion check, and every key is disabled; no rule or feedback sentence goes beside the
   chips. Each chip carries its reaction's `Chip` hue (flower success, egg warning,
   tomato error): at rest the chip is neutral; disabled, the sent chip keeps its
   hue at full strength and every other chip lies flat (no fill, edge, shadow or texture, muted),
   which is also how all three look to a viewer who cannot react. The game owns who may react, the command and the
-  recipient. `DrawingReactionPicker` pairs the three paintings with the latest guesses below
-  the canvas, sharing a line only when needed for height and the entry is still readable.
-- **Artist caption.** The row naming who drew the picture on screen (brush, seat dot, name,
-  the game's suffix such as 「的画」, an optional trailing slot for compact reaction chips) is
-  `DrawingArtistCaption` (`features/drawing/components/`). The caption takes its natural height:
-  the name wraps and the trailing slot can move below. It heads a picture card: inset by a small
-  space and ruled off from the picture below. Whether the row shows belongs to the caller.
+  recipient. Gifts share a single strip directly under the picture. The current artist has
+  no sending controls or placeholder, but still receives effects and sees reveal counts.
+  The classic guess log has its own row below the strip, including for the artist.
+- **Picture task.** `RoomTaskHeading` in artwork mode sits against the top of the sheet,
+  12px below the HUD. Its optional source credits the artist at the right. Use
+  `SubmissionControls` with an inline `TextField` for one-line answers and guesses.
 - **Reaction counts.** Read-only reaction totals render through `DrawingReactionCountList`
   (`features/drawing/components/`), in one of two closed looks: `icon` (icon and count, the name
   for assistive technology only) inside a ranking cell, `labeled` (icon, name and count, all

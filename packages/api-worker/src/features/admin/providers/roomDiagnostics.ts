@@ -65,6 +65,7 @@ const clientEvents = new Set([
   'room.audio.completed',
   'room.audio.ackRequested',
   'room.audio.acknowledged',
+  'room.bgm.playback',
 ]);
 const legacyEvents = new Map([
   ['[WerewolfRuntime] Playing narration batch', 'room.audio.started'],
@@ -133,6 +134,29 @@ const fields = z.object({
   audioBatchId: numericAttribute.nullish(),
   durationMs: numericAttribute.nullish(),
 });
+const bgmFields = fields
+  .pick({ roomId: true, positionMs: true, mediaReadyState: true, mediaPaused: true, visible: true })
+  .extend({
+    bgmStage: z.enum([
+      'requested',
+      'started',
+      'progress',
+      'stalled',
+      'recovered',
+      'failed',
+      'paused',
+      'stopped',
+      'context',
+    ]),
+    bgmTrack: z
+      .string()
+      .regex(/^[a-zA-Z0-9]{1,40}$/)
+      .optional(),
+    audioContextState: z.enum(['running', 'suspended', 'interrupted', 'closed', 'unavailable']),
+    volumePercent: numericAttribute.pipe(count.max(100)),
+    trackDurationMs: numericAttribute.optional(),
+  });
+const clientKeys = new Set([...Object.keys(fields.shape), ...Object.keys(bgmFields.shape)]);
 const workerFields = fields.omit({ reason: true }).extend({
   commandKind: z.enum(ROOM_COMMAND_KINDS).optional(),
   rejectionCode: z.enum(ROOM_REJECTION_CODES).optional(),
@@ -150,6 +174,8 @@ const clientBuildSchema = z.string().regex(/^[a-f0-9]{12}$/);
 
 // Bare Sentry columns select strings, even when a numeric or boolean tag has the same name.
 const sentryColumns = new Map([
+  ['volumePercent', 'tags[volumePercent,number]'],
+  ['trackDurationMs', 'tags[trackDurationMs,number]'],
   ...['revision', 'audioBatchId', 'durationMs', 'retryCount', 'positionMs', 'mediaReadyState'].map(
     (key) => [key, `tags[${key},number]`] as const,
   ),
@@ -163,11 +189,12 @@ function sentryColumn(key: string): string {
 /** Sentry returns empty columns for attributes absent on this particular log line. */
 function clientFacts(event: string, row: Record<string, unknown>) {
   const values = Object.fromEntries(
-    Object.keys(fields.shape).flatMap((key) => {
+    [...clientKeys].flatMap((key) => {
       const value = row[sentryColumn(key)];
       return value == null || value === '' ? [] : [[key, value]];
     }),
   );
+  if (event === 'room.bgm.playback') return bgmFields.parse(values);
   const taskId = taskIdSchema.safeParse(row.taskId).data;
   if (event === 'room.interaction.checkpoint') {
     return { ...interactionFields.parse(values), stage: interactionStage.parse(row.stage), taskId };
@@ -295,7 +322,7 @@ async function sentry(env: Env, window: Window, cursor: string | undefined, sign
     'stage',
     'taskId',
     'clientBuild',
-    ...Object.keys(fields.shape).map(sentryColumn),
+    ...[...clientKeys].map(sentryColumn),
   ])
     url.searchParams.append('field', key);
   const response = await fetch(url, {

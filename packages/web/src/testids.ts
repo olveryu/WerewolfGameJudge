@@ -15,6 +15,7 @@ export const TESTIDS = {
   playgroundCatalogue: 'playground-catalogue',
   playgroundFrame: 'playground-frame',
   playgroundViewer: 'playground-viewer',
+  playgroundProjection: 'playground-projection',
   playgroundSettings: 'playground-settings',
   playgroundTile: (group: string, scene: string) => `playground-tile-${group}-${scene}`,
   playgroundDebug: 'playground-debug',
@@ -207,6 +208,7 @@ export const TESTIDS = {
   roomConfigurationButton: 'room-configuration-button',
   roomStrategyButton: 'room-strategy-button',
   roomGameSummaryTitle: 'room-game-summary-title',
+  roomGameSummaryToggle: 'room-game-summary-toggle',
   roomGameSummary: 'room-game-summary',
 
   roomScreenRoot: 'room-screen-root',
@@ -265,6 +267,12 @@ export const TESTIDS = {
   boardInfoRoleChip: (roleId: string) => `board-info-role-chip-${roleId}`,
   assistantBubble: 'assistant-bubble',
   assistantWindow: 'assistant-window',
+  assistantMenu: 'assistant-menu',
+  assistantPlacement: 'assistant-placement',
+  assistantToggle: 'assistant-toggle',
+  assistantClose: 'assistant-close',
+  assistantInput: 'assistant-input',
+  assistantSend: 'assistant-send',
   roomSettingsButton: 'room-settings-button',
   roomFillBotsButton: 'room-fill-bots-button',
   roomClearSeatsButton: 'room-clear-seats-button',
@@ -434,6 +442,8 @@ export const TESTIDS = {
   sheriffResultDialog: 'sheriff-result-dialog',
   werewolfNotepadButton: 'werewolf-notepad-button',
   werewolfNotepadVoteNotes: 'werewolf-notepad-vote-notes',
+  werewolfNotepadAnalyse: 'werewolf-notepad-analyse',
+  werewolfNotepadClear: 'werewolf-notepad-clear',
 
   // ActionMessage / BottomActionPanel
   actionMessage: 'action-message',
@@ -456,11 +466,15 @@ export const TESTIDS = {
   /** The shared ranking's champion banner (final rankings) and each listed row. */
   roomRankingChampion: 'room-ranking-champion',
   roomRankingRow: 'room-ranking-row',
+  roomRankingValue: 'room-ranking-value',
   roomStageTimer: 'room-stage-timer',
   roomTaskHeading: 'room-task-heading',
   roomTaskHeadingTitle: 'room-task-heading-title',
   roomTaskHeadingContent: 'room-task-heading-content',
   roomStageChip: (key: string) => `room-stage-chip-${key}`,
+  roomStageChipFull: 'room-stage-chip-full',
+  roomStageChipCompact: 'room-stage-chip-compact',
+  roomStageChipSpoken: 'room-stage-chip-spoken',
   roomStageRosterChip: 'room-stage-roster-chip',
   roomStageRosterSheet: 'room-stage-roster-sheet',
   roomStageRosterRow: (seat: number) => `room-stage-roster-row-${seat}`,
@@ -479,7 +493,7 @@ export const TESTIDS = {
   fibRetryPreparationButton: 'fib-retry-preparation-button',
   fibRevealRoundButton: 'fib-reveal-round-button',
   fibRedrawRoundButton: 'fib-redraw-round-button',
-  fibViewResultButton: 'fib-view-result-button',
+  fibDictionary: 'fib-dictionary',
 
   // Shared drawing toolbar (features/drawing), used by Pictionary and DrawGuess
   drawingToolbarToolButton: 'drawing-toolbar-tool-button',
@@ -610,7 +624,6 @@ export const TESTIDS = {
   drawGuessDrawingCanvas: 'drawguess-drawing-canvas',
   /** The drawing step's task frame (its `data-arrangement`: canvas beside or above the tools). */
   drawGuessTaskFrame: 'drawguess-task-frame',
-  drawGuessDrawerZeroedNote: 'drawguess-drawer-zeroed-note',
   drawGuessRoundPicture: 'drawguess-round-picture',
   drawGuessGuessPeek: 'drawguess-guess-peek',
   drawingReactionChips: 'drawing-reaction-chips',

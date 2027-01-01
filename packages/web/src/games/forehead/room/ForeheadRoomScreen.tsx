@@ -166,7 +166,7 @@ function toShellContent(
   if (phase.kind === 'ended') {
     return {
       kind: 'workspace',
-      element: <ForeheadResults userId={screen.userId} result={phase.result} />,
+      element: <ForeheadResults config={config} userId={screen.userId} result={phase.result} />,
     };
   }
   if (stage === null || stageHud === null) {

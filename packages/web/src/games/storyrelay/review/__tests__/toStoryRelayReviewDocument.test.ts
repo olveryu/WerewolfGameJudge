@@ -11,7 +11,6 @@ import type {
 } from '@game-judge/game-engine/games/storyrelay/public';
 
 import { assertReviewDocument } from '@/features/room/review/assertReviewDocument';
-import type { ReviewBlock } from '@/features/room/review/types';
 import {
   buildStoryRelayTestState,
   playStoryRelayTestRound,
@@ -32,17 +31,25 @@ function nameOf(seat: number): string {
 }
 
 /** The blocks a story prints as, per the document's rules. */
-function expectedStory(chain: StoryRelayChain): readonly ReviewBlock[] {
-  return chain.entries.map((entry, index): ReviewBlock => {
+function expectedStory(chain: StoryRelayChain) {
+  return chain.entries.map((entry, index) => {
     const caption = `第 ${index + 1} 棒 · ${nameOf(entry.authorSeat)}`;
+    const relay = {
+      step: index + 1,
+      stepTotal: 4,
+      author: nameOf(entry.authorSeat),
+      form: 'passage',
+      label: ['开篇', '续写', '续写', '收笔'][index],
+    };
     return entry.kind === 'text'
       ? {
           kind: 'paragraph',
+          relay,
           caption,
           text: storyRelayTestText(index, entry.authorSeat),
           isMissing: false,
         }
-      : { kind: 'paragraph', caption, text: '（空白）', isMissing: true };
+      : { kind: 'paragraph', relay, caption, text: '（空白）', isMissing: true };
   });
 }
 
@@ -56,7 +63,6 @@ describe('toStoryRelayReviewDocument', () => {
       roundKey: 'round-1',
       kicker: '第 1 轮 · 故事',
       fileStem: 'storyrelay-ABCD-1',
-      footer: '本局复盘由对局记录自动生成',
     });
   });
 
@@ -78,7 +84,7 @@ describe('toStoryRelayReviewDocument', () => {
     const document = build(ended);
     ended.chains.forEach((chain, storyIndex) => {
       expect(chain.entries).toHaveLength(4);
-      expect(document.pages[storyIndex]?.blocks).toEqual(expectedStory(chain));
+      expect(document.pages[storyIndex]?.blocks).toMatchObject(expectedStory(chain));
     });
   });
 
@@ -94,7 +100,7 @@ describe('toStoryRelayReviewDocument', () => {
       [`第 2 棒 · ${nameOf(2)}`, `第 4 棒 · ${nameOf(0)}`, `第 4 棒 · ${nameOf(3)}`].sort(),
     );
     state.chains.forEach((chain, storyIndex) => {
-      expect(document.pages[storyIndex]?.blocks).toEqual(expectedStory(chain));
+      expect(document.pages[storyIndex]?.blocks).toMatchObject(expectedStory(chain));
     });
   });
 
@@ -104,20 +110,28 @@ describe('toStoryRelayReviewDocument', () => {
     const passages = first.entries.filter((entry) => entry.kind === 'text');
     const long: StoryRelayChain = {
       ...first,
-      entries: Array.from({ length: 8 }, (_, index) => {
+      entries: Array.from({ length: 20 }, (_, index) => {
         const entry = passages[index % passages.length];
         if (entry === undefined) throw new Error('expected a passage');
-        return { ...entry, text: '字'.repeat(512) };
+        return { ...entry, text: '字字字字字字\n'.repeat(7) + '完' };
       }),
     };
-    const document = build({ ...ended, chains: [long, ...rest] });
+    const document = build({
+      ...ended,
+      config: { ...ended.config, numberOfPlayers: 20 },
+      chains: [long, ...rest],
+    });
 
     expect(() => assertReviewDocument(document)).not.toThrow();
     expect(document.pages.slice(0, 2).map((page) => [page.key, page.label])).toEqual([
       [storyRelayStoryPageKey(first), '第 1 篇故事（1/2）'],
       [`${storyRelayStoryPageKey(first)}:part-2`, '第 1 篇故事（2/2）'],
     ]);
-    expect(document.pages.slice(0, 2).flatMap((page) => page.blocks)).toHaveLength(8);
+    expect(
+      document.pages
+        .slice(0, 2)
+        .flatMap((page) => page.blocks.map((block) => block.kind === 'paragraph' && block.text)),
+    ).toEqual(long.entries.map((entry) => entry.kind === 'text' && entry.text));
     expect(document.pages[2]?.label).toBe('第 2 篇故事');
   });
 

@@ -5,10 +5,7 @@
  * history per team and the round left open after it (null when the screen is the history's last
  * round: its reveal, its result or the tiebreak it ends in).
  */
-import type {
-  DecryptoRoundsTestData,
-  DecryptoTeam,
-} from '../../packages/web/src/test-utils/decryptoState';
+import type { DecryptoRoundsTestData, DecryptoTeam } from '../src/test-utils/decryptoState';
 
 type Code = readonly [number, number, number];
 type Clues = readonly [string, string, string];

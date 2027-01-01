@@ -2,17 +2,13 @@
  * The werewolf review document: the first night's report, the sheriff
  * election record when one was held, and the identity wall.
  *
- * Every sentence of the night comes from the engine's night review
- * (`getWerewolfNightReview`); this module only lays the sentences out and
- * gives them semantic tones: the actor's seat and role in the body tone,
- * what they did in the actor's faction tone, a dead seat number in that
- * player's faction tone.
+ * Each action has an actor line and an outcome line. Faction checks and
+ * departures use the same tags and seat medals on screen and in print.
  */
 
 import type {
   DeathReason,
   GameState,
-  NightReviewDeath,
   NightReviewIdentityEntry,
   NightReviewSheriffSection,
   RoleId,
@@ -20,14 +16,15 @@ import type {
 } from '@game-judge/game-engine/games/werewolf/public';
 import {
   Faction,
+  findMatchingPresetName,
   getRoleCard,
   getRoleDisplayName,
 } from '@game-judge/game-engine/games/werewolf/public';
-import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 
 import forest from '@/assets/game-art/werewolf.webp';
 import sheriffBadge from '@/assets/journal/sheriff.svg';
-import sunset from '@/assets/journal/sunset.webp';
+import { rosterSeatPlayer } from '@/features/room/model/createRoomSeatDataSource';
+import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
 import type {
   ReviewBlock,
   ReviewInline,
@@ -41,10 +38,10 @@ import { createSheriffElectionPresentationFromSection } from '@/games/werewolf/r
 import { DEATH_REASON_LABELS } from '@/games/werewolf/room/NightReview.helpers';
 
 import { getRolePortrait } from '../assets/roleAvatars';
+import { createWerewolfBoardInfoSections } from '../boardRoles';
 import { nightStepArt } from '../nightStepArt';
 
 const KICKER = '第一夜 · 夜报';
-const FOOTER = '仅供裁判及观战者参考 · 本夜报由对局记录自动生成';
 const TIMELINE_TITLE = '第一夜';
 const SHERIFF_TITLE = '警长竞选';
 const IDENTITIES_TITLE = '全员身份';
@@ -127,30 +124,8 @@ function bottomCardsSentence(roleIds: readonly RoleId[]): readonly TextInline[] 
   ];
 }
 
-function deathsSentence(
-  deaths: readonly NightReviewDeath[],
-  identities: IdentityIndex,
-): readonly TextInline[] {
-  if (deaths.length === 0) return [plain('本夜无人出局。')];
-  const inlines: TextInline[] = [];
-  deaths.forEach((death, index) => {
-    if (index > 0) inlines.push(plain(index === deaths.length - 1 ? '和' : '、'));
-    const { roleId } = identityForSeat(death.seat, identities);
-    inlines.push(
-      roleId === null
-        ? plain(formatSeat(death.seat))
-        : toned(formatSeat(death.seat), factionTone(roleId)),
-    );
-  });
-  inlines.push(plain('出局。'));
-  return inlines;
-}
-
 /** The night as sentences: bottom cards, every engine line in order, then who is out. */
-function nightSteps(
-  review: WerewolfNightReview,
-  identities: IdentityIndex,
-): readonly ReviewTimelineStep[] {
+function nightSteps(review: WerewolfNightReview): readonly ReviewTimelineStep[] {
   const sentence = (
     line: readonly TextInline[],
     drawing: ReviewTimelineStep['drawing'],
@@ -163,29 +138,63 @@ function nightSteps(
       const drawing = line.stepId === null ? 'moon' : nightStepArt(line.stepId).drawing;
       if (line.kind === 'explanation') {
         if (line.summary !== null) {
+          if (!line.attack)
+            return {
+              ...sentence([plain(line.summary.phrase)], drawing),
+              title: line.summary.subject,
+            };
           return {
-            ...sentence([plain(line.summary.phrase)], drawing),
-            title: line.summary.subject,
+            title: null,
+            tone: 'neutral',
+            drawing,
+            lines: [
+              [plain(line.summary.subject)],
+              [
+                ...line.attack.voters.map((seat) => seatInline(seat, 'neutral')),
+                plain('袭击'),
+                seatInline(line.attack.target, 'out'),
+              ],
+            ],
           };
         }
         return sentence([plain(`${line.text}。`)], drawing);
       }
       return {
-        ...sentence(
-          [
-            toned(line.phrase, factionTone(line.roleId)),
-            ...(line.result === null ? [] : [plain(line.result)]),
-          ],
-          drawing,
-        ),
-        title: `${formatSeat(line.seat)}${line.subject}`,
+        title: null,
+        tone: 'neutral',
+        drawing,
+        lines: [
+          [seatInline(line.seat, 'neutral'), plain(line.subject)],
+          line.selection
+            ? [
+                plain(line.selection.verb),
+                ...line.selection.seats.map((seat) => seatInline(seat, 'neutral')),
+                ...(line.selection.faction
+                  ? [
+                      line.selection.faction === 'wolf'
+                        ? tagInline('狼人', 'evil')
+                        : tagInline('好人', 'good'),
+                    ]
+                  : []),
+              ]
+            : [
+                plain(line.phrase),
+                ...(line.result === null ? [] : [tagInline(line.result, 'neutral')]),
+              ],
+        ],
       };
     }),
-    {
-      ...sentence(deathsSentence(review.deaths, identities), 'seal'),
-      title: '天亮',
-      illustration: sunset,
-    },
+    review.deaths.length === 0
+      ? { ...sentence([plain('本夜无人出局。')], 'seal'), title: '天亮' }
+      : {
+          title: null,
+          tone: 'neutral',
+          drawing: 'seal',
+          lines: [
+            [plain('天亮')],
+            [...review.deaths.map(({ seat }) => seatInline(seat, 'out')), plain('出局')],
+          ],
+        },
   ];
 }
 
@@ -341,17 +350,23 @@ function heroBlock(review: WerewolfNightReview, identities: IdentityIndex): Revi
   };
 }
 
-function rosterRows(review: WerewolfNightReview): readonly ReviewRosterRow[] {
+function rosterRows(
+  review: WerewolfNightReview,
+  roster: GameState['roster'],
+): readonly ReviewRosterRow[] {
   return review.identities.map((entry) => {
     const isOut = !entry.isAlive;
     const death = review.deaths.find(({ seat }) => seat === entry.seat);
     if (isOut !== (death !== undefined)) {
       throw new Error(`[FAIL-FAST] Night report death mismatch for seat ${entry.seat}`);
     }
+    const occupant = roster[entry.seat];
+    const player = !entry.isEmptySeat && occupant ? rosterSeatPlayer(occupant, entry.seat) : null;
     return {
       seat: entry.seat,
       seatTone: isOut ? 'out' : medalTone(entry.roleId),
-      name: null,
+      name: player?.displayName ?? null,
+      ...(player && { avatar: rankingAvatarForPlayer(player) }),
       ...(entry.roleId === null ? {} : { portrait: getRolePortrait(entry.roleId) }),
       role: identityRoleText(entry),
       status: death ? deathCause(death.reason) : entry.isEmptySeat ? '' : '存活',
@@ -362,11 +377,12 @@ function rosterRows(review: WerewolfNightReview): readonly ReviewRosterRow[] {
 }
 
 export function toWerewolfReviewDocument(input: {
+  readonly state: Pick<GameState, 'roster' | 'templateRoles'>;
   readonly review: WerewolfNightReview;
   readonly roomCode: string;
   readonly gameSequence: GameState['gameSequence'];
 }): RoomReviewDocument {
-  const { review, roomCode, gameSequence } = input;
+  const { review, roomCode, gameSequence, state } = input;
   const section = (title: string, ordinal: string): ReviewBlock => ({
     kind: 'section',
     title,
@@ -374,24 +390,33 @@ export function toWerewolfReviewDocument(input: {
   });
   const identities: IdentityIndex = new Map(review.identities.map((entry) => [entry.seat, entry]));
   const blocks: ReviewBlock[] = [
-    heroBlock(review, identities),
     section(TIMELINE_TITLE, '壹'),
+    heroBlock(review, identities),
     {
       kind: 'timeline',
-      steps: nightSteps(review, identities),
+      layout: 'action',
+      steps: nightSteps(review),
     },
   ];
   if (review.sheriff !== undefined) {
     blocks.push(section(SHERIFF_TITLE, '贰'), {
       kind: 'timeline',
+      layout: 'record',
       steps: sheriffSteps(review.sheriff),
     });
   }
-  blocks.push({ kind: 'divider' }, section(IDENTITIES_TITLE, review.sheriff ? '叁' : '贰'), {
-    kind: 'roster',
-    columns: 1,
-    rows: rosterRows(review),
-  });
+  const preset = findMatchingPresetName(state.templateRoles);
+  blocks.push(
+    { kind: 'divider' },
+    section(preset ? `本局配置 · ${preset}` : '本局配置', review.sheriff ? '叁' : '贰'),
+    { kind: 'configuration', sections: createWerewolfBoardInfoSections(state.templateRoles) },
+    section(IDENTITIES_TITLE, review.sheriff ? '肆' : '叁'),
+    {
+      kind: 'roster',
+      columns: 1,
+      rows: rosterRows(review, state.roster),
+    },
+  );
   return {
     presentation: 'journal',
     roundKey: `game-${gameSequence}`,
@@ -401,7 +426,6 @@ export function toWerewolfReviewDocument(input: {
       table: `狼人杀 · ${review.identities.length} 人`,
     },
     fileStem: `werewolf-${roomCode}-${gameSequence + 1}`,
-    footer: FOOTER,
     pages: [{ key: 'night-1', label: null, blocks }],
   };
 }

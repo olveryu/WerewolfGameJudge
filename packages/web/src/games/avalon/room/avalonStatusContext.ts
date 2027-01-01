@@ -15,7 +15,7 @@ export const AVALON_PHASE_LABELS: Readonly<Record<AvalonPhaseKind, string>> = {
   voteResult: '投票结果确认中',
   quest: '任务执行中',
   questResult: '任务结果确认中',
-  lady: '湖中仙女查验中',
+  lady: '湖中仙女',
   assassin: '刺杀阶段',
   ended: '本局结束',
 };

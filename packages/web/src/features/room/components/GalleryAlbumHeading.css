@@ -1,18 +1,21 @@
-.gallery-album-heading {
+.gallery-album-heading:has(.gallery-album-timer) {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-medium);
+  gap: var(--space-small);
+}
+
+.gallery-album-timer {
+  flex: none;
 }
 
 .gallery-album-heading-copy {
-  flex: 1;
   min-width: 0;
 }
 
 .gallery-album-heading-eyebrow {
   margin: 0;
-  color: var(--color-text-secondary);
+  color: var(--lobby-accent);
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
 }

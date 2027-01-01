@@ -276,11 +276,9 @@ function Clients({ source, viewer, device, scale, fit }: FrameProps) {
 
 const idle = () => () => undefined;
 /** A stage change discards all old document-local inputs, including portalled dialogs. */
-export function Workbench(props: FrameProps) {
+export function usePreviewRoom() {
   const session = useRef<Session | null>(null);
   const [room, setRoom] = useState<Session | null>(null);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState('');
   useLayoutEffect(() => {
     window.attachPreview = (frame, create) => {
       if (!frame.frameElement?.isConnected) throw new Error('预览已关闭');
@@ -295,6 +293,13 @@ export function Workbench(props: FrameProps) {
     };
   }, []);
   const revision = useSyncExternalStore(room?.subscribe ?? idle, () => room?.read().revision ?? 0);
+  return { room, revision };
+}
+
+export function Workbench(props: FrameProps) {
+  const { room, revision } = usePreviewRoom();
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState('');
   const status = room?.read().status;
   const advance = useCallback(() => {
     try {

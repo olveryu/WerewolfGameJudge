@@ -23,6 +23,7 @@ export function RoomTaskHeading({
   descriptionId,
   content,
   titleId,
+  artwork = false,
 }: {
   readonly icon: ReactNode;
   readonly title: string;
@@ -32,10 +33,13 @@ export function RoomTaskHeading({
   readonly content?: ReactNode;
   /** Id of the title, so an input can take it as its name with `aria-labelledby`. */
   readonly titleId?: string;
+  /** Place the instruction against the picture, with its source at the trailing edge. */
+  readonly artwork?: boolean;
 }) {
   return (
     <div
       className="room-task-heading"
+      data-artwork={artwork || undefined}
       data-has-content={content === undefined ? undefined : true}
       data-testid={TESTIDS.roomTaskHeading}
     >

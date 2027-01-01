@@ -144,14 +144,13 @@ function ToolboxRoomContent(
                   notices: [],
                 }}
               />
-              {isPreparing && (
-                <RoomGameSummary
-                  lineup={lineup}
-                  title="聚会工具"
-                  playerCount={view.memberCount}
-                  settings={settings}
-                />
-              )}
+              <RoomGameSummary
+                collapsed={!isPreparing}
+                lineup={lineup}
+                title="聚会工具"
+                playerCount={view.memberCount}
+                settings={settings}
+              />
             </div>
             {screen.membershipFailed && (
               <div role="alert">

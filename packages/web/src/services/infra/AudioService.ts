@@ -136,11 +136,11 @@ export class AudioService {
   }
 
   /** Starts background music: one URL loops, several play as a shuffled playlist. No-op while playing. */
-  startBgm(urls: readonly string[]): void {
+  startBgm(...args: Parameters<BgmPlayer['start']>): void {
     if (this.#foreground?.owner === this.#previewOwner) this.stop();
     if (this.#bgmOwner === this.#previewOwner) this.#bgm.stop();
     this.#bgmOwner = this.#gameOwner;
-    this.#bgm.start(urls);
+    this.#bgm.start(...args);
   }
 
   /** Stops background music; idempotent. */

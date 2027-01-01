@@ -26,6 +26,8 @@ export interface RoomSeatIndicators {
   readonly selection: {
     readonly kind: 'available' | 'preselected' | 'selected';
     readonly label: string | null;
+    /** Only repeat a selection below the name when the public lineup doesn't identify it. */
+    readonly showLabel?: boolean;
   } | null;
   readonly progressLabel: string | null;
 }

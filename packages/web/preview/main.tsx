@@ -4,8 +4,10 @@ import { createRoot } from 'react-dom/client';
 
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
 import { drawingReplayTransport } from '@/features/drawing/services/drawingArchive';
+import { ReviewOutputContext } from '@/features/room/review/useRoomReview';
 import { drawGuessMediaTransport } from '@/games/drawguess/services/drawGuessMediaTransport';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
+import { assistantTransport } from '@/services/assistant/assistantChatService';
 import { TESTIDS } from '@/testids';
 import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
@@ -15,18 +17,23 @@ import { drawingSample, previewDrawingMedia, previewReplayTransport } from './dr
 import { galleryScenes } from './galleryScenes';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
 import { activateRoomSurface, previewCatalogue } from './previewGames';
+import { publishReviewOutput, RoundComparison } from './RoundComparison';
 
 const fetchAsset = window.fetch.bind(window);
 window.fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
-  if (
-    request.method === 'GET' &&
-    url.origin === location.origin &&
+  // SnapDOM re-reads bundled artwork to embed it in the offline PNG.
+  const image =
+    (url.pathname.startsWith('/assets/') ||
+      (import.meta.env.DEV &&
+        /^\/(?:@fs\/.+\/assets|src\/(?:assets|games\/[^/]+\/assets))\//.test(url.pathname))) &&
+    /\.(?:webp|svg|png|jpe?g)$/i.test(url.pathname);
+  const audio =
     (url.pathname.startsWith('/@fs/') || url.pathname.startsWith('/assets/')) &&
-    /\.(mp3|m4a)$/i.test(url.pathname)
-  ) {
-    return fetchAsset(request);
+    /\.(mp3|m4a)$/i.test(url.pathname);
+  if (request.method === 'GET' && url.origin === location.origin && (audio || image)) {
+    return fetchAsset(request, { redirect: 'error' });
   }
   throw new Error('离线预览禁止网络请求');
 };
@@ -51,6 +58,14 @@ Object.defineProperty(window, 'localStorage', { value: transientStorage });
 Object.assign(pictionaryMediaTransport, previewDrawingMedia);
 Object.assign(drawGuessMediaTransport, { readDrawingDataUri: async () => drawingSample });
 Object.assign(drawingReplayTransport, previewReplayTransport);
+assistantTransport.stream = ({ consume, signal }) =>
+  consume(
+    (async function* () {
+      signal?.throwIfAborted();
+      yield 'data: {"choices":[{"delta":{"content":"离线预览：这是一条模拟回复。"}}]}\n\n';
+      yield 'data: [DONE]\n\n';
+    })(),
+  );
 
 applyColorTokens(document);
 applyAvatarShapeTokens(document.documentElement);
@@ -110,7 +125,11 @@ app.render(
       )}
     </pre>
   ) : embedded ? (
-    <PreviewScreen {...readPreviewScreenParameters(window.location.search)} />
+    <ReviewOutputContext.Provider value={parameters.has('mirror') ? publishReviewOutput : null}>
+      <PreviewScreen {...readPreviewScreenParameters(window.location.search)} />
+    </ReviewOutputContext.Provider>
+  ) : parameters.has('compare') ? (
+    <RoundComparison parameters={parameters} />
   ) : (
     <PreviewApp />
   ),

@@ -2,27 +2,30 @@ import './DrawingReactionPicker.css';
 
 import type { ReactNode } from 'react';
 
+import type { DrawingReactionCounts } from '../model/drawingReactions';
 import { DrawingReactionChips, type DrawingReactionChoice } from './DrawingReactionChips';
+import { DrawingReactionCountList } from './DrawingReactionCountList';
 
-/**
- * The reaction chips with an optional entry sharing their row: with an entry the chips sit at its
- * trailing end as compact chips; without one they fill their own row as regular chips. The game
- * owns availability, submission, and the recipient.
- */
+/** The log is independent of sending permission. Only a reveal supplies counts. */
 export function DrawingReactionPicker({
   choices,
   entry,
+  counts,
 }: {
-  readonly choices: readonly DrawingReactionChoice[];
+  readonly choices: readonly DrawingReactionChoice[] | null;
   readonly entry: ReactNode | null;
+  readonly counts: DrawingReactionCounts | null;
 }) {
-  if (entry === null) {
-    return <DrawingReactionChips choices={choices} size="regular" />;
-  }
+  const gifts = choices ? (
+    <DrawingReactionChips choices={choices} size="regular" counts={counts} />
+  ) : counts ? (
+    <DrawingReactionCountList counts={counts} look="labeled" />
+  ) : null;
+  if (entry === null) return gifts;
   return (
     <div className="drawing-reaction-row">
+      {gifts}
       <div className="drawing-reaction-entry">{entry}</div>
-      <DrawingReactionChips choices={choices} size="compact" />
     </div>
   );
 }

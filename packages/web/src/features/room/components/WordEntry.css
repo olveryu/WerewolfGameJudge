@@ -1,0 +1,38 @@
+.word-entry,
+.word-pair {
+  display: grid;
+  gap: var(--space-small);
+  padding: var(--space-medium);
+  background: var(--color-surface) var(--surface-card-texture);
+  border: var(--border-width) solid var(--color-border-light);
+  border-radius: var(--radius-inset) var(--radius-tight);
+  overflow-wrap: anywhere;
+}
+.word-entry {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.word-entry img {
+  width: var(--size-min-touch-target);
+}
+.word-entry strong,
+.word-pair strong {
+  font-size: var(--font-title);
+}
+.word-entry b,
+.word-entry p {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.word-entry b {
+  color: var(--color-seal);
+}
+.word-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.word-pair > div {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: var(--space-tight);
+}

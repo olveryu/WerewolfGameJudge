@@ -11,6 +11,24 @@ import {
 } from '@game-judge/game-engine/games/forehead/public';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
 
+import type { CardRankingRow } from '@/features/room/components/RoomRanking';
+
+import { getForeheadCardArt } from './cardArt';
+
+/** The public result has no viewer-specific markers. */
+export function foreheadRanking(result: ForeheadResultModel): readonly CardRankingRow[] {
+  return [...result.ranked, ...result.unranked].map((seat) => ({
+    seat: seat.row.seat,
+    rank: seat.row.rank,
+    displayName: seat.displayName,
+    card: seat.cardName,
+    artwork: getForeheadCardArt(seat.row.cardId),
+    ...(seat.row.rank !== null && seat.row.isRemoved ? { tag: '已退出' } : {}),
+    detail: describeForeheadCost(seat.row),
+    penalty: seat.penalty,
+  }));
+}
+
 export interface ForeheadResultSeat {
   readonly row: ForeheadResultRow;
   readonly displayName: string;
@@ -74,6 +92,6 @@ export function countsForForeheadStats(result: ForeheadResult, userId: string): 
 }
 
 /** 「提问 2 · 猜错 1」 */
-export function describeForeheadCost(row: ForeheadResultRow): string {
+function describeForeheadCost(row: ForeheadResultRow): string {
   return `提问 ${row.askCount} · 猜错 ${row.wrongCount}`;
 }

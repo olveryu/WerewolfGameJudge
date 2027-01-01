@@ -1,4 +1,5 @@
 import { reactionArtColors as palette } from '@/theme/colors';
+import { DRAWING_REACTION_TIMING } from '@/theme/motion';
 
 import type { DrawingReaction } from '../model/drawingReactions';
 
@@ -6,6 +7,22 @@ export interface DrawingReactionMessage {
   readonly kind: DrawingReaction;
   readonly sender: string;
 }
+
+const { flight: FLIGHT_MS, impact: IMPACT_MS } = DRAWING_REACTION_TIMING;
+export const REACTION_DURATION_MS = FLIGHT_MS + IMPACT_MS;
+
+const trajectories = {
+  flower: { start: 1 / 6, x: 0.24, y: 0.32, bend: 56, spin: 68, trail: palette.petalParticleLight },
+  egg: { start: 0.5, x: 0.75, y: 0.62, bend: -52, spin: 320, trail: palette.yolkParticle },
+  tomato: {
+    start: 5 / 6,
+    x: 0.28,
+    y: 0.68,
+    bend: -70,
+    spin: -258,
+    trail: palette.tomatoSplatLight,
+  },
+} as const;
 
 interface ReactionParticle {
   readonly index: number;
@@ -60,44 +77,65 @@ function paintImpact(
 ): void {
   const { kind, particles } = animation;
   const bloom = Math.min(1, age / 160);
-  const fade = Math.max(0, Math.min(1, (2400 - age) / 650));
+  const fade = Math.max(0, Math.min(1, (IMPACT_MS - age) / 320));
   context.save();
   context.globalAlpha = fade;
   if (kind === 'flower') {
-    paintGift(context, animation.image, 0, 0, 138 * bloom);
+    for (let index = 0; index < 9; index += 1) {
+      const angle = (index * Math.PI * 2) / 9;
+      const x = Math.cos(angle) * 46 * bloom;
+      const y = Math.sin(angle) * 46 * bloom;
+      ellipse(context, x, y, 2, 8, palette.yolkParticle);
+      ellipse(context, x, y, 6, 2, palette.yolkParticle);
+    }
+    paintGift(context, animation.image, 0, 0, 78 * bloom, -0.23 + age * 0.0004);
   } else {
     context.save();
     context.scale(bloom, bloom);
-    const stain = kind === 'tomato' ? palette.tomatoStain : palette.white;
-    for (let lobe = 0; lobe < 9; lobe += 1) {
-      const angle = (lobe / 9) * Math.PI * 2;
-      ellipse(
-        context,
-        Math.cos(angle) * 23,
-        Math.sin(angle) * 20,
-        23 + (lobe % 3) * 5,
-        16,
-        stain,
-        angle,
-      );
+    const stain = kind === 'tomato' ? palette.tomatoSplatLight : palette.white;
+    for (const outer of [true, false]) {
+      const ink = outer ? (kind === 'tomato' ? palette.tomatoStain : palette.shellParticle) : stain;
+      for (let lobe = 0; lobe < 11; lobe += 1) {
+        const angle = (lobe / 11) * Math.PI * 2;
+        const radius = 21 + ((lobe * 7) % 13) + (outer ? 4 : 0);
+        ellipse(context, Math.cos(angle) * radius, Math.sin(angle) * radius * 0.72, 15, 15, ink);
+      }
     }
-    ellipse(context, 0, 0, 39, 31, stain);
+    ellipse(context, 0, 0, 29, 29, stain);
     if (kind === 'egg') {
-      ellipse(context, 0, 1, 23, 21, palette.yolk);
-      ellipse(context, -6, -6, 10, 6, palette.yolkLight, -0.5);
+      ellipse(context, 0, 3, 21, 18, palette.yolkParticle);
+      ellipse(context, 0, 0, 20, 17, palette.yolk);
+      ellipse(context, -6, -6, 7, 3, palette.yolkLight, -0.5);
     } else {
-      ellipse(context, -10, -9, 17, 9, palette.tomatoSplatLight, -0.5);
-    }
-    for (let drip = 0; drip < 3; drip += 1) {
-      const length = Math.min(36, age / 50) * (1 - drip * 0.18);
-      ellipse(context, drip * 18 - 18, 24 + length / 2, 3.5, 7 + length / 2, stain);
+      for (let seed = 0; seed < 11; seed += 1) {
+        const angle = (seed * Math.PI * 2) / 11;
+        ellipse(context, Math.cos(angle) * 27, Math.sin(angle) * 18, 2, 3, palette.tomatoSeed);
+      }
+      context.fillStyle = palette.tomatoLeaf;
+      context.beginPath();
+      context.moveTo(-16, -6);
+      for (const [x, y] of [
+        [-3, -7],
+        [3, -23],
+        [6, -8],
+        [24, -14],
+        [10, -2],
+        [20, 7],
+        [2, 3],
+        [-9, 15],
+        [-7, 1],
+      ] as const)
+        context.lineTo(x, y);
+      context.closePath();
+      context.fill();
     }
     context.restore();
   }
+  const seconds = age / 1000;
+  const spread = 1 - Math.exp(-seconds * 7);
   for (const particle of particles) {
-    const seconds = age / 1000;
-    const x = particle.velocityX * seconds;
-    const y = particle.velocityY * seconds + 140 * seconds * seconds;
+    const x = particle.velocityX * spread;
+    const y = particle.velocityY * spread + 58 * seconds * seconds;
     context.globalAlpha = fade * Math.max(0, 1 - age / (kind === 'flower' ? 1700 : 1100));
     if (kind === 'egg' && particle.index % 3 === 0) {
       context.save();
@@ -144,24 +182,31 @@ export function paintDrawingReaction(
   reducedMotion: boolean,
 ): void {
   const { kind } = animation;
-  const targetX = width * (kind === 'flower' ? 0.5 : kind === 'egg' ? 0.45 : 0.62);
-  const targetY = height * 0.48;
+  const path = trajectories[kind];
+  const targetX = width * path.x;
+  const targetY = height * path.y;
   if (reducedMotion) {
     paintGift(context, animation.image, targetX, targetY, Math.min(96, width, height));
-  } else if (elapsed < 650) {
-    const progress = elapsed / 650;
-    const startX = width * 0.16;
-    const startY = height + 40;
-    const x = startX + (targetX - startX) * progress;
-    const y =
-      startY +
-      (targetY - startY) * progress -
-      Math.sin(progress * Math.PI) * Math.min(100, height * 0.3);
-    paintGift(context, animation.image, x, y, 52 + progress * 36, progress * 5);
+  } else if (elapsed < FLIGHT_MS) {
+    const progress = elapsed / FLIGHT_MS;
+    const startX = width * path.start;
+    for (let index = 10; index >= 0; index -= 1) {
+      const t = progress - index * 0.029;
+      if (t < 0) continue;
+      const arc = Math.sin(t * Math.PI);
+      const x = startX + (targetX - startX) * t + path.bend * arc;
+      const y = height + (targetY - height) * t - Math.min(90, height * 0.35) * arc;
+      if (index === 0) {
+        paintGift(context, animation.image, x, y, 48 + 26 * arc, (t * path.spin * Math.PI) / 180);
+      } else {
+        const radius = (11 - index) * 0.8;
+        ellipse(context, x + Math.sin(index * 3) * 6, y, radius, radius, path.trail);
+      }
+    }
   } else {
     context.save();
     context.translate(targetX, targetY);
-    paintImpact(context, animation, elapsed - 650);
+    paintImpact(context, animation, elapsed - FLIGHT_MS);
     context.restore();
   }
 }

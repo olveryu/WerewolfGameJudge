@@ -4,7 +4,6 @@
  */
 import { SPOTMATCH_PHASES } from '@game-judge/game-engine/games/spotmatch/public';
 
-import type { ReviewRosterRow } from '@/features/room/review/types';
 import { viewerFor } from '@/test-utils/roomViewer';
 import {
   buildSpotmatchTestLobby,
@@ -17,15 +16,13 @@ import { toSpotmatchReviewDocument } from '../toSpotmatchReviewDocument';
 
 const VIEWERS = ['host', 'seated', 'spectator'] as const;
 
-function participant(seat: number, name: string): ReviewRosterRow {
+function participant(seat: number, name: string) {
   return {
     seat,
-    seatTone: 'neutral',
-    name,
-    role: seat === 0 ? '第 1 名 · 剩余 0 张' : '第 2 名 · 剩余 8 张',
-    status: seat === 0 ? '出对 8 · 误点 0' : '出对 0 · 误点 0',
-    statusTone: 'muted',
-    isOut: false,
+    displayName: name,
+    rank: seat === 0 ? 1 : 2,
+    value: seat === 0 ? '剩余 0 张' : '剩余 8 张',
+    detail: seat === 0 ? '率先出完 · 出对 8 · 误点 0' : '出对 0 · 误点 0',
   };
 }
 
@@ -36,27 +33,18 @@ describe('toSpotmatchReviewDocument', () => {
         state: endSpotmatchTestGame(startSpotmatchTestGame(buildSpotmatchTestLobby())),
         roomCode: '1234',
       }),
-    ).toEqual({
+    ).toMatchObject({
       roundKey: 'game-1',
       kicker: '一眼成对 · 第 1 局',
       fileStem: 'spotmatch-1234-1',
-      footer: '本局复盘由对局记录自动生成',
       pages: [
         {
           key: 'result',
           label: null,
           blocks: [
             {
-              kind: 'hero',
-              headline: [{ kind: 'text', text: '房主 率先出完' }],
-              tone: 'neutral',
-              stamps: [],
-              byline: '按剩余张数排名，同数并列',
-            },
-            { kind: 'section', title: '本局出牌' },
-            {
-              kind: 'roster',
-              columns: 1,
+              kind: 'ranking',
+              variant: 'final',
               rows: [
                 participant(0, '房主'),
                 participant(1, '小明'),
@@ -64,6 +52,7 @@ describe('toSpotmatchReviewDocument', () => {
                 participant(3, '机器人4号'),
               ],
             },
+            { kind: 'paragraph', text: '按剩余张数排名，同数并列' },
           ],
         },
       ],

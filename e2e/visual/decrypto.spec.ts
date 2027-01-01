@@ -1,23 +1,14 @@
 import { type Page } from '@playwright/test';
 
+import {
+  decryptoTakeoverFixture,
+  type RoomFixture,
+} from '../../packages/web/preview/room-fixtures';
+import { roomReference } from '../../packages/web/preview/roomReferences';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { RoomPage } from '../pages/RoomPage';
 import { expectPage, focusFromKeyboard, parkPointer, test } from './capture';
-import {
-  decryptoDecodeFixture,
-  decryptoEncryptFixture,
-  decryptoEndedFixture,
-  decryptoInterceptFixture,
-  decryptoRoundResultFixture,
-  decryptoRoundResultPlayerFixture,
-  decryptoSharedEndedFixture,
-  decryptoSpectatorFixture,
-  decryptoTakeoverFixture,
-  decryptoTiebreakFixture,
-  decryptoWaitingFixture,
-  type RoomFixture,
-} from './room-fixtures';
 import { enterFixtureRoom } from './roomScene';
 
 /** The rules at a foldable's unfolded width (about 700px), the widest the app is laid out for. */
@@ -131,10 +122,11 @@ async function expectBoardKeyStates(
 /** A Decrypto decode screen with `used` number keys already pressed into the guess draft. */
 async function enterDecryptoDecode(
   page: Page,
-  fixture: ReturnType<typeof decryptoDecodeFixture>,
+  fixture: RoomFixture,
+  used: readonly number[] = [],
 ): Promise<void> {
   await enterDecryptoStage(page, fixture);
-  for (const number of fixture.used) {
+  for (const number of used) {
     const key = page.getByTestId(TESTIDS.decryptoNumberOption(number));
     await key.click();
     await expect(key).toHaveAttribute('aria-disabled', 'true');
@@ -151,7 +143,7 @@ async function enterDecryptoDecode(
 test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   test('round 8 fields and history stay above the pinned action on resize', async ({ app }) => {
     const { page } = app;
-    await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'typical' }));
+    await enterDecryptoStage(page, roomReference('decrypto', 'ref-encrypt-typical'));
     for (const [width, height] of [
       [360, 800],
       [390, 844],
@@ -178,7 +170,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   });
 
   test('decrypto encrypt, round 8', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-encrypt-typical'));
     await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
     await expectPage(app.page, 'decrypto-encrypt-round-8', { avatars: true, scrollDriven: true });
   });
@@ -186,7 +178,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   // A keyword wraps to two lines: every head still ends on one team rule (plan §4.6, equal heads).
   test('decrypto encrypt, long keywords', async ({ app }) => {
     const { page } = app;
-    await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'extreme' }));
+    await enterDecryptoStage(page, roomReference('decrypto', 'ref-encrypt-extreme'));
     // Each keyword sits in its column's head; the head's bottom edge carries the team rule.
     const bottoms = await Promise.all(
       [0, 1, 2, 3].map((index) =>
@@ -202,13 +194,13 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   });
 
   test('decrypto encrypt, round 1', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'round1' }));
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-encrypt-round1'));
     await expectPage(app.page, 'decrypto-encrypt-round-1', { avatars: true });
   });
 
   for (const step of ['encrypt', 'guess'] as const) {
     test(`decrypto spectator, ${step}`, async ({ app }) => {
-      await enterDecryptoStage(app.page, decryptoSpectatorFixture({ step }));
+      await enterDecryptoStage(app.page, roomReference('decrypto', `ref-observer-${step}`));
       await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
       await expectPage(app.page, `decrypto-spectator-${step}`, {
         avatars: true,
@@ -219,7 +211,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
 
   test('decrypto spectator, purple', async ({ app }) => {
     const { page } = app;
-    await enterDecryptoStage(page, decryptoSpectatorFixture({ step: 'guess' }));
+    await enterDecryptoStage(page, roomReference('decrypto', 'ref-observer-guess'));
     await page.getByTestId(TESTIDS.decryptoNoteFace('purple')).click();
     await expect(page.getByTestId(TESTIDS.decryptoNoteBoard('purple'))).toBeVisible();
     await parkPointer(page);
@@ -227,14 +219,13 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   });
 
   test('decrypto decode, round 1', async ({ app }) => {
-    await enterDecryptoDecode(app.page, decryptoDecodeFixture({ data: 'round1' }));
+    await enterDecryptoDecode(app.page, roomReference('decrypto', 'ref-decode-round1'));
     await expectPage(app.page, 'decrypto-decode-round-1', { avatars: true });
   });
 
   test('decrypto decode, round 2, a key used', async ({ app }) => {
     const { page } = app;
-    const fixture = decryptoDecodeFixture({ data: 'round2', used: [4] });
-    await enterDecryptoDecode(page, fixture);
+    await enterDecryptoDecode(page, roomReference('decrypto', 'ref-decode-round2'), [4]);
     await expectBoardIsTheScroller(page, 'blue', { scrolls: false });
     await expectPage(page, 'decrypto-decode-round-2', { avatars: true, scrollDriven: true });
     await expectBoardKeyStates(page, { pressed: 2, used: 4 });
@@ -242,7 +233,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   });
 
   test('decrypto intercept, round 2', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoInterceptFixture({ data: 'round2' }));
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-intercept-round2'));
     await expectBoardIsTheScroller(app.page, 'purple', { scrolls: false });
     await expectPage(app.page, 'decrypto-intercept-round-2', { avatars: true, scrollDriven: true });
   });
@@ -250,7 +241,10 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   for (const viewerTeam of ['blue', 'purple'] as const) {
     test(`decrypto decode, round 2, ${viewerTeam} key focused`, async ({ app }) => {
       const { page } = app;
-      await enterDecryptoStage(page, decryptoDecodeFixture({ data: 'round2', viewerTeam }));
+      await enterDecryptoStage(
+        page,
+        roomReference('decrypto', viewerTeam === 'blue' ? 'ref-decode-round2' : 'ref-purple'),
+      );
       await focusFromKeyboard(page, page.getByTestId(TESTIDS.decryptoNumberOption(1)));
       await expectPage(page, `decrypto-decode-round-2-${viewerTeam}-key-focused`, {
         avatars: true,
@@ -261,7 +255,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
 
   test('decrypto encrypt, round 8, board focused', async ({ app }) => {
     const { page } = app;
-    await enterDecryptoStage(page, decryptoEncryptFixture({ data: 'typical' }));
+    await enterDecryptoStage(page, roomReference('decrypto', 'ref-encrypt-typical'));
     await focusFromKeyboard(page, page.getByTestId(TESTIDS.decryptoNoteBoard('blue')));
     await expectPage(page, 'decrypto-encrypt-round-8-board-focused', {
       avatars: true,
@@ -271,7 +265,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
 
   test('decrypto decode, round 8', async ({ app }) => {
     const { page } = app;
-    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+    await enterDecryptoDecode(page, roomReference('decrypto', 'ref-decode-typical'));
     await expectBoardIsTheScroller(page, 'blue', { scrolls: true });
     await expectBoardKeysFillAndPin(page);
     await expectPage(page, 'decrypto-decode-round-8', { avatars: true, scrollDriven: true });
@@ -279,7 +273,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
 
   test('decrypto decode, round 8, board scrolled to its end', async ({ app }) => {
     const { page } = app;
-    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+    await enterDecryptoDecode(page, roomReference('decrypto', 'ref-decode-typical'));
     await page.getByTestId(TESTIDS.decryptoNoteBoard('blue')).evaluate((board) => {
       board.scrollTop = board.scrollHeight;
     });
@@ -291,14 +285,14 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
 
   for (const data of ['long', 'extreme'] as const) {
     test(`decrypto decode, ${data} clues`, async ({ app }) => {
-      await enterDecryptoDecode(app.page, decryptoDecodeFixture({ data }));
+      await enterDecryptoDecode(app.page, roomReference('decrypto', `ref-decode-${data}`));
       await expectBoardIsTheScroller(app.page, 'blue', { scrolls: true });
       await expectPage(app.page, `decrypto-decode-${data}`, { avatars: true, scrollDriven: true });
     });
   }
 
   test('decrypto intercept, round 8', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoInterceptFixture({ data: 'typical' }));
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-intercept-typical'));
     await expectBoardIsTheScroller(app.page, 'purple', { scrolls: true });
     await expectPage(app.page, 'decrypto-intercept-round-8', { avatars: true, scrollDriven: true });
   });
@@ -307,7 +301,7 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   // adds that team's board.
   test('decrypto rounds drawer, both faces', async ({ app }) => {
     const { page } = app;
-    await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+    await enterDecryptoDecode(page, roomReference('decrypto', 'ref-decode-typical'));
     await page.getByTestId(TESTIDS.decryptoNoteDrawerKey).click();
     const own = page.getByTestId(TESTIDS.decryptoNoteDrawerFace('blue'));
     await expect(own).toHaveAttribute('aria-selected', 'true');
@@ -323,37 +317,37 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   });
 
   test('decrypto reveal in progress', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoRoundResultFixture({ stopAt: 'reveal' }));
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-reveal'));
     await expectPage(app.page, 'decrypto-reveal', { avatars: true });
   });
 
   test('decrypto round result, host', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoRoundResultFixture());
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-result'));
     await expect(app.page.getByTestId(TESTIDS.decryptoContinue)).toBeVisible();
     await expectPage(app.page, 'decrypto-round-result-host', { avatars: true });
   });
 
   test('decrypto round result, player', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoRoundResultPlayerFixture());
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-player'));
     await expect(app.page.getByTestId(TESTIDS.decryptoContinue)).toHaveCount(0);
     await expectPage(app.page, 'decrypto-round-result-player', { avatars: true });
   });
 
   // Round 2's result has interception rows; only the decode row marks its wrong cell (N6).
   test('decrypto round 2 result', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoRoundResultFixture({ data: 'roundTwoResult' }));
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-result2'));
     await expectPage(app.page, 'decrypto-round-result-round-2', { avatars: true });
   });
 
   test('decrypto encryptor waiting', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoWaitingFixture());
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-waiting'));
     await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
     await expectPage(app.page, 'decrypto-waiting', { avatars: true, scrollDriven: true });
   });
 
   for (const data of ['tiebreakRound8', 'tiebreakRound2'] as const) {
     test(`decrypto tiebreak, ${data}`, async ({ app }) => {
-      await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data }));
+      await enterDecryptoStage(app.page, roomReference('decrypto', `ref-${data}`));
       await expectBoardIsTheScroller(app.page, 'purple', { scrolls: data === 'tiebreakRound8' });
       await expectPage(
         app.page,
@@ -367,13 +361,13 @@ test.describe('Visual — decrypto stage', { tag: '@owner:decrypto' }, () => {
   }
 
   test('decrypto ended', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoEndedFixture());
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-ended'));
     await expect(app.page.getByTestId(TESTIDS.decryptoOutcome)).toBeVisible();
     await expectPage(app.page, 'decrypto-ended', { avatars: true });
   });
 
   test('decrypto ended, shared', async ({ app }) => {
-    await enterDecryptoStage(app.page, decryptoSharedEndedFixture());
+    await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-shared'));
     await expect(app.page.getByTestId(TESTIDS.decryptoOutcome)).toBeVisible();
     await expectPage(app.page, 'decrypto-ended-shared', { avatars: true });
   });
@@ -414,7 +408,7 @@ test.describe(
   { tag: ['@webkit-iphone', '@owner:decrypto'] },
   () => {
     test('decrypto encrypt, round 8, WebKit', async ({ app }) => {
-      await enterDecryptoStage(app.page, decryptoEncryptFixture({ data: 'typical' }));
+      await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-encrypt-typical'));
       await expectBoardIsTheScroller(app.page, 'blue', { scrolls: false });
       await expectPage(app.page, 'decrypto-webkit-iphone-encrypt-round-8', {
         avatars: true,
@@ -424,7 +418,7 @@ test.describe(
 
     test('decrypto decode, round 8, WebKit', async ({ app }) => {
       const { page } = app;
-      await enterDecryptoDecode(page, decryptoDecodeFixture({ data: 'typical' }));
+      await enterDecryptoDecode(page, roomReference('decrypto', 'ref-decode-typical'));
       await expectBoardIsTheScroller(page, 'blue', { scrolls: true });
       await expectBoardKeysFillAndPin(page);
       await expectPage(page, 'decrypto-webkit-iphone-decode-round-8', {
@@ -434,7 +428,7 @@ test.describe(
     });
 
     test('decrypto tiebreak, round 8, WebKit', async ({ app }) => {
-      await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound8' }));
+      await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-tiebreakRound8'));
       await expectBoardIsTheScroller(app.page, 'purple', { scrolls: true });
       await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-8', {
         avatars: true,
@@ -443,7 +437,7 @@ test.describe(
     });
 
     test('decrypto tiebreak, round 2, WebKit', async ({ app }) => {
-      await enterDecryptoStage(app.page, decryptoTiebreakFixture({ data: 'tiebreakRound2' }));
+      await enterDecryptoStage(app.page, roomReference('decrypto', 'ref-tiebreakRound2'));
       await expectBoardIsTheScroller(app.page, 'purple', { scrolls: false });
       await expectPage(app.page, 'decrypto-webkit-iphone-tiebreak-round-2', {
         avatars: true,

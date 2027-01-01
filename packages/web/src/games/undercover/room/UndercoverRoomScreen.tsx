@@ -24,6 +24,7 @@ import {
   RoomInformationDialog,
 } from '@/features/room/components/RoomInformationDialog';
 import { RoomShell } from '@/features/room/components/RoomShell';
+import { WordEntry } from '@/features/room/components/WordEntry';
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import type { RoomZoneInteraction } from '@/features/room/model/RoomActionZone';
 import {
@@ -46,6 +47,7 @@ import { useUndercoverRoomState } from './hooks/useUndercoverRoomState';
 import { formatUndercoverBlankMode } from './undercoverCopy';
 import { createUndercoverBoardInfoSections } from './undercoverRoomAdapter';
 import { getUndercoverViewingProgress } from './undercoverViewing';
+import { wordPair } from './wordPair';
 
 interface UndercoverRoomScreenProps extends GameRoomScreenProps<'undercover'> {
   readonly session: UndercoverRoomSession;
@@ -136,7 +138,7 @@ function UndercoverRoomContent(
               : state.phase === 'preparationFailed'
                 ? '准备词语'
                 : state.phase === 'ended'
-                  ? '本局结束'
+                  ? `${UNDERCOVER_ROLE_NAMES[state.winner]}获胜`
                   : '游戏进行中'
       }
       round={
@@ -167,30 +169,18 @@ function UndercoverRoomContent(
               }
             : null,
         contextHeader: null,
-        boardStatus:
-          state.phase === 'ended'
-            ? {
-                context: null,
-                message: `${UNDERCOVER_ROLE_NAMES[state.winner]}获胜`,
-                progress: null,
-                pendingSeats: null,
-                icon: null,
-                tracks: [],
-                footnote: null,
-              }
-            : null,
         beforeSeatBoard: (
           <>
-            {isPreGame && (
-              <RoomGameSummary
-                title="谁是卧底"
-                lineup={lineup}
-                playerCount={state.config.numberOfPlayers}
-                settings={settings}
-                collapsed={state.phase === 'viewing'}
-                testId="undercover-room"
-              />
-            )}
+            <RoomGameSummary
+              key={state.phase}
+              title="谁是卧底"
+              lineup={lineup}
+              playerCount={state.config.numberOfPlayers}
+              settings={settings}
+              collapsed={state.phase !== 'lobby'}
+              testId="undercover-room"
+            />
+            {state.phase === 'ended' && <WordEntry entry={wordPair(state.round)} />}
           </>
         ),
       }}

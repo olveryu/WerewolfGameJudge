@@ -35,11 +35,11 @@ export function report(data, comparison, attempt, observedAt, artifact, baseline
     const planned = [],
       actual = [];
     for (const { name, candidateDigest } of part.files) {
-      const { id, project, file, owner } = tests.get(name);
+      const { id, project, file, owner, state, plannedState } = tests.get(name);
       images[name] = { id, project, file, owner };
       const baselineBlob = baselines.get(name) ?? null;
-      planned.push({ name, baselineBlob, state: null });
-      actual.push({ name, candidateDigest, state: null });
+      planned.push({ name, baselineBlob, state: plannedState });
+      actual.push({ name, candidateDigest, state });
       metadata.set(name, { candidateDigest, baselineBlob });
     }
     shards.push({ ...origin, files: planned });

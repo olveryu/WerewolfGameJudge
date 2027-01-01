@@ -15,7 +15,6 @@ import lock from '@/assets/journal/lock.webp';
 import medal from '@/assets/journal/medal.webp';
 import { gameGuideCover } from '@/features/navigation/model/gameBoxArt';
 import { rankingAvatarForPlayer } from '@/features/room/model/rankingAvatar';
-import { REVIEW_GENERATED_FOOTER } from '@/features/room/review/reviewCopy';
 import type {
   ReviewRosterRow,
   ReviewTimelineStep,
@@ -25,6 +24,7 @@ import type {
 import { roundComparison } from '../model/decryptoNotes';
 import { decryptoPortrait } from '../model/decryptoPortrait';
 import { DECRYPTO_TEAM_NAMES, DECRYPTO_TEAM_TONES, otherTeam } from '../model/decryptoTask';
+import { keywordItems, scoreItems } from '../room/DecryptoScoreTable';
 
 function outcomeText(outcome: NonNullable<DecryptoGame['outcome']>): string {
   return outcome === 'shared' ? '平局加赛后共同获胜' : `${DECRYPTO_TEAM_NAMES[outcome]}获胜`;
@@ -91,14 +91,6 @@ function tiebreakTimeline(game: DecryptoGame): ReviewTimelineStep | null {
   return { title: '平局加赛', tone: 'highlight', lines: [], verdicts };
 }
 
-function scoreItems(game: DecryptoGame) {
-  return DECRYPTO_TEAMS.map((team) => ({
-    flag: DECRYPTO_TEAM_TONES[team],
-    label: DECRYPTO_TEAM_NAMES[team],
-    value: `拦截 ${game.interceptions[team]} · 误解 ${game.miscommunications[team]}`,
-  }));
-}
-
 /** Builds the review document after terminal settlement; incomplete state is an error. */
 export function toDecryptoReviewDocument(input: {
   readonly state: DecryptoState;
@@ -120,7 +112,6 @@ export function toDecryptoReviewDocument(input: {
     roundKey: `game-${state.gameSequence}`,
     kicker: `解码战 · 第 ${state.gameSequence} 局`,
     fileStem: `${DECRYPTO_GAME_TYPE}-${roomCode}-${state.gameSequence}`,
-    footer: REVIEW_GENERATED_FOOTER,
     pages: [
       {
         key: 'result',
@@ -135,7 +126,7 @@ export function toDecryptoReviewDocument(input: {
             byline: `共进行 ${game.round} 轮`,
           },
           {
-            kind: 'stats',
+            kind: 'teamScores',
             items: scoreItems(game),
           },
           { kind: 'section', title: '两队关键词', illustration: lock },
@@ -145,14 +136,7 @@ export function toDecryptoReviewDocument(input: {
               columns: keywords.blue.length,
               headings: DECRYPTO_TEAMS.map((team) => DECRYPTO_TEAM_NAMES[team]),
             },
-            items: DECRYPTO_TEAMS.flatMap((team) =>
-              keywords[team].map((word, index) => ({
-                label: `${DECRYPTO_TEAM_NAMES[team]}关键词 ${index + 1}`,
-                number: index + 1,
-                tone: DECRYPTO_TEAM_TONES[team],
-                value: word,
-              })),
-            ),
+            items: DECRYPTO_TEAMS.flatMap((team) => keywordItems(team, keywords[team])),
           },
           { kind: 'section', title: '对局记录', illustration: book },
           { kind: 'timeline', steps: history },

@@ -99,7 +99,8 @@ export interface RoomBoardStatusModel {
   /** Null falls back to the shell's phase label. */
   readonly context: string | null;
   readonly contextHeading?: string;
-  readonly message: string | null;
+  /** Structured messages wrap between runs, preserving explicit spaces. */
+  readonly message: string | readonly string[] | null;
   /** Submission count or its replacement once the reveal is scheduled. */
   readonly progress: string | RoomTally | { readonly deadlineAt: number } | null;
   readonly pendingSeats: PendingSubmissions | null;

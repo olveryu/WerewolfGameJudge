@@ -396,11 +396,12 @@ function AvalonRoomContent(
   };
   const gameConfiguration = (
     <RoomGameSummary
+      key={phase}
       title="阿瓦隆"
       lineup={lineup}
       playerCount={config.numberOfPlayers}
       settings={settings}
-      collapsed={phase === 'viewing'}
+      collapsed={!isLobby}
     />
   );
   return (
@@ -444,7 +445,7 @@ function AvalonRoomContent(
             : null,
         boardStatus: isPreGame ? null : historyStatus,
         contextHeader: null,
-        beforeSeatBoard: <>{(isPreGame || viewModel === null) && gameConfiguration}</>,
+        beforeSeatBoard: gameConfiguration,
       }}
       leadingExtraActions={
         screen.isHost && isNight ? (

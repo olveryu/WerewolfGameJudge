@@ -1,0 +1,50 @@
+.team-results,
+.team-words ol {
+  display: flex;
+  gap: var(--space-tight);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.team-results li,
+.team-words li {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+  padding-block: var(--space-tight);
+}
+.team-results li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-tight);
+  font-size: var(--font-secondary);
+}
+.team-results strong {
+  display: flex;
+  align-items: center;
+  font-size: var(--font-heading);
+  gap: var(--space-tight);
+}
+.team-results strong > :first-child {
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+}
+.team-results li + li {
+  border-inline-start: var(--border-width) solid var(--color-border);
+}
+.team-words {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-small);
+}
+.team-words li {
+  border-bottom: var(--border-width-thick) solid currentColor;
+  background: linear-gradient(var(--tone-swatch-bg), transparent);
+  color: var(--tone-text);
+}
+.team-words strong {
+  display: block;
+  font-size: var(--font-subtitle);
+}

@@ -11,6 +11,11 @@ import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { RolePortrait } from '@/components/RolePortrait';
 import { PlacedHeading } from '@/components/SectionHeading';
+import { DrawingReactionCountList } from '@/features/drawing/components/DrawingReactionCountList';
+import { DrawingResult } from '@/features/drawing/components/DrawingResult';
+import { drawingRow, DrawingStandings } from '@/features/drawing/components/DrawingStandings';
+import { BoardInfoContent } from '@/features/room/components/BoardInfoContent';
+import { GalleryRelayEntry } from '@/features/room/components/GalleryRelayEntry';
 import { JournalComparison } from '@/features/room/components/JournalComparison';
 import { JournalFlag } from '@/features/room/components/JournalFlag';
 import {
@@ -23,6 +28,11 @@ import { JournalVerdict } from '@/features/room/components/JournalVerdict';
 import { RoomTallyBar } from '@/features/room/components/RoomTallyBar';
 import { TESTIDS } from '@/testids';
 
+import { PublicBallots } from '../../components/PublicBallots';
+import { RoomRanking } from '../../components/RoomRanking';
+import { RoomTracks } from '../../components/RoomTracks';
+import { NumberedWords, TeamScores } from '../../components/TeamResults';
+import { WordEntry } from '../../components/WordEntry';
 import type {
   ReviewBlock,
   ReviewGroup,
@@ -35,9 +45,6 @@ import { ReviewInlineLine, ReviewTag, SeatMedal } from './ReviewAtoms';
 import { ReviewImageBlock } from './ReviewImageBlock';
 
 type BlockOf<TKind extends ReviewBlock['kind']> = Extract<ReviewBlock, { readonly kind: TKind }>;
-
-/** The podium: the first three ranks wear the highlight swatch. */
-const PODIUM_RANK_LIMIT = 3;
 
 function Stamp({ stamp }: { readonly stamp: ReviewStamp }) {
   return (
@@ -105,7 +112,10 @@ function Group({ group }: { readonly group: ReviewGroup }) {
         </div>
         {group.rows.map((row, index) =>
           'decision' in row ? (
-            <JournalDecision key={index} decision={row.decision} />
+            <div key={index}>
+              <JournalDecision decision={row.decision} />
+              {row.ballots && <PublicBallots votes={row.ballots} />}
+            </div>
           ) : (
             <div key={index} data-dimmed={row.isDimmed}>
               <ReviewInlineLine inlines={row.cells} />
@@ -143,7 +153,12 @@ function RosterRow({ row }: { readonly row: ReviewRosterRow }) {
       {row.avatar && <Avatar userId={row.avatar.seed} avatarUrl={row.avatar.url} size={39} />}
       {row.portrait ? (
         <>
-          {row.name !== null && <span className="review-roster-primary">{row.name}</span>}
+          {row.name !== null && (
+            <span className="review-roster-primary">
+              {row.name}
+              {row.tag && <ReviewTag text={row.tag.text} tone={row.tag.tone} />}
+            </span>
+          )}
           <span className="review-roster-art">
             <RolePortrait image={row.portrait} size="fill" />
           </span>
@@ -155,13 +170,17 @@ function RosterRow({ row }: { readonly row: ReviewRosterRow }) {
         <span className="review-roster-primary">{row.role}</span>
       ) : (
         <span className="review-roster-identity">
-          <span className="review-roster-primary">{row.name}</span>
+          <span className="review-roster-primary">
+            {row.name}
+            {row.tag && <ReviewTag text={row.tag.text} tone={row.tag.tone} />}
+          </span>
           <span className="review-roster-role">{row.role}</span>
         </span>
       )}
       <span className="review-roster-status review-toned" data-tone={row.statusTone}>
         {row.status}
       </span>
+      {row.detail && <span className="review-roster-detail">{row.detail}</span>}
     </div>
   );
 }
@@ -214,6 +233,7 @@ function TimelineStep({ step }: { readonly step: ReviewTimelineStep }) {
             {step.title}
           </p>
         )}
+        {step.ballots && <PublicBallots votes={step.ballots} />}
         {step.verdicts?.map(({ heading, rows }) => (
           <div key={heading}>
             <strong>{heading}</strong>
@@ -263,6 +283,19 @@ export function ReviewBlockView({
   /** Page-unique block identity, `${pageKey}/${index}`. */
   readonly blockId: string;
 }): React.ReactElement {
+  if ((block.kind === 'paragraph' || block.kind === 'image') && block.relay) {
+    return (
+      <GalleryRelayEntry
+        {...block.relay}
+        isCurrent={false}
+        isLast={block.relay.step === block.relay.stepTotal}
+        isMissing={block.kind === 'paragraph' && block.isMissing}
+        content={
+          block.kind === 'image' ? <ReviewImageBlock block={block} blockId={blockId} /> : block.text
+        }
+      />
+    );
+  }
   switch (block.kind) {
     case 'hero':
       return <HeroBlock block={block} illustrated={illustrated} kicker={kicker} />;
@@ -284,6 +317,8 @@ export function ReviewBlockView({
           <figcaption>{block.caption}</figcaption>
         </figure>
       );
+    case 'teamScores':
+      return <TeamScores items={block.items} />;
     case 'stats':
       return (
         <dl className="review-stats">
@@ -326,6 +361,14 @@ export function ReviewBlockView({
           ))}
         </div>
       );
+    case 'tracks':
+      return <RoomTracks tracks={block.tracks} />;
+    case 'configuration':
+      return (
+        <div className="review-configuration">
+          <BoardInfoContent sections={block.sections} onRolePress={null} footer={null} />
+        </div>
+      );
     case 'roster':
       return (
         <div className="review-roster" data-columns={block.columns}>
@@ -333,6 +376,13 @@ export function ReviewBlockView({
             <RosterRow key={row.seat} row={row} />
           ))}
         </div>
+      );
+    case 'words':
+      return (
+        <>
+          <WordEntry entry={block.entry} />
+          {block.outcome && <p>{block.outcome}</p>}
+        </>
       );
     case 'facts':
       if (block.layout) {
@@ -342,20 +392,11 @@ export function ReviewBlockView({
         return (
           <div className="review-numbered">
             {headings.map((heading, index) => (
-              <div key={heading} className="review-numbered-row">
-                <span>{heading}</span>
-                {block.items.slice(index * columns, (index + 1) * columns).map((item) => (
-                  <span
-                    key={item.label}
-                    className="review-numbered-item review-toned"
-                    data-tone={item.tone}
-                  >
-                    <span className="visually-hidden">{item.label}</span>
-                    <strong aria-hidden>{item.number}</strong>
-                    {item.value}
-                  </span>
-                ))}
-              </div>
+              <NumberedWords
+                key={heading}
+                label={heading}
+                items={block.items.slice(index * columns, (index + 1) * columns)}
+              />
             ))}
           </div>
         );
@@ -396,40 +437,139 @@ export function ReviewBlockView({
           ))}
         </dl>
       );
+    case 'elections':
+      return (
+        <div>
+          <table className="review-comparison-table">
+            <caption>{block.mode}</caption>
+            <thead>
+              <tr>
+                {['提名', '总统', '总理', '赞成 : 反对', '结果'].map((label) => (
+                  <th key={label}>{label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {block.steps.map((row) => (
+                <tr key={row.number}>
+                  <th scope="row">{row.number}</th>
+                  <td>
+                    <JournalSeat participant={{ seat: row.president, tone: 'neutral' }} />
+                  </td>
+                  <td>
+                    <JournalSeat participant={{ seat: row.chancellor, tone: 'neutral' }} />
+                  </td>
+                  <td>{row.counts}</td>
+                  <td>
+                    <ReviewTag text={row.outcome} tone={row.tone} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {block.steps.map(
+            (row) =>
+              row.ballots && (
+                <div key={row.number}>
+                  <strong>第 {row.number} 次提名</strong>
+                  <PublicBallots votes={row.ballots} />
+                </div>
+              ),
+          )}
+        </div>
+      );
+    case 'policies':
+      return (
+        <ol className="review-policy-cards">
+          {block.cards.map((card, index) => (
+            <li key={index}>
+              <InkWash src={card.image} />
+              <span className="visually-hidden">{card.label}</span>
+              {index + 1}
+              <small>{card.source}</small>
+            </li>
+          ))}
+        </ol>
+      );
+    case 'powers':
+      return (
+        <table className="review-comparison-table">
+          <thead>
+            <tr>
+              <th>总统</th>
+              <th>行使权力</th>
+              <th>目标</th>
+            </tr>
+          </thead>
+          <tbody>
+            {block.actions.map((action, index) => (
+              <tr key={index}>
+                <td>
+                  <ReviewInlineLine inlines={action.actor} />
+                </td>
+                <td>
+                  <ActionArt name={action.drawing} className="review-power-art" />
+                  {action.label}
+                </td>
+                <td>{action.target.length ? <ReviewInlineLine inlines={action.target} /> : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
     case 'timeline':
       return (
-        <ol className="review-timeline">
+        <ol className="review-timeline" data-layout={block.layout}>
           {block.steps.map((step, index) => (
             <TimelineStep key={index} step={step} />
           ))}
         </ol>
       );
+    case 'drawingStandings':
+      return (
+        <DrawingStandings
+          rows={block.rows.map((row) => drawingRow(row, false))}
+          counts={block.counts}
+        />
+      );
+    case 'drawingResult':
+      return (
+        <div className="review-drawing-result">
+          <DrawingReactionCountList counts={block.counts} look="labeled" />
+          <DrawingResult result={block.result} />
+        </div>
+      );
+    case 'cardRanking':
+      return (
+        <div>
+          <RoomRanking kind="cards" rows={block.rows} />
+          <p className="ink-aside">{block.note}</p>
+        </div>
+      );
+    case 'ranking':
+      return (
+        <RoomRanking
+          title="最终排名"
+          kind={block.variant}
+          rows={block.rows.map((row) => ({ ...row, isSelf: false }))}
+        />
+      );
     case 'scoreboard':
       return (
-        <div className="review-scoreboard">
-          {block.rows.map((row) => (
-            <div key={row.seat} className="review-score-row" data-winner={row.rank === 1}>
-              <span
-                className="review-rank"
-                data-tone={row.rank <= PODIUM_RANK_LIMIT ? 'highlight' : 'neutral'}
-              >
-                {row.rank}
-              </span>
-              <SeatMedal seat={row.seat} size="inline" tone="neutral" isStamped={false} />
-              {row.avatar && (
-                <Avatar userId={row.avatar.seed} avatarUrl={row.avatar.url} size={40} />
-              )}
-              <span className="review-score-player">
-                <span className="review-score-name">{row.name}</span>
-                {row.detail !== undefined && (
-                  <span className="review-score-detail">{row.detail}</span>
-                )}
-              </span>
-              {row.tag !== null && <ReviewTag text={row.tag.text} tone={row.tag.tone} />}
-              <span className="review-score-value">{row.scoreText}</span>
-            </div>
-          ))}
-        </div>
+        <RoomRanking
+          title="最终排名"
+          kind="standings"
+          rows={block.rows.map((row) => ({
+            seat: row.seat,
+            rank: row.rank,
+            displayName: row.name,
+            isSelf: false,
+            avatar: row.avatar ?? null,
+            detail: row.detail,
+            value: row.scoreText,
+            tag: row.tag?.text,
+          }))}
+        />
       );
     case 'paragraph':
       return (

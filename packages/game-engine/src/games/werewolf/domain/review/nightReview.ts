@@ -19,7 +19,7 @@ import {
 } from '../../roles/nightPlan';
 import { createWerewolfStepRuntime, requireWerewolfNightState } from '../../roles/nightRuntime';
 import { requireNightResolution, type WerewolfNightState } from '../../roles/nightState';
-import type { WerewolfNightFacts } from '../../roles/role';
+import type { WerewolfNightFacts, WerewolfRoleStepResult } from '../../roles/role';
 import { isValidRoleId, type RoleId } from '../models';
 import type { GameState } from '../protocol/types';
 import { deriveSheriffSection, type NightReviewSheriffSection } from './sheriffSection';
@@ -46,10 +46,16 @@ export type NightReviewLine =
       readonly subject: string;
       readonly phrase: string;
       readonly result: string | null;
+      readonly selection?: {
+        readonly verb: string;
+        readonly seats: readonly number[];
+        readonly faction?: Extract<WerewolfRoleStepResult, { kind: 'factionCheck' }>['faction'];
+      };
     }
   | {
       readonly kind: 'explanation';
       readonly summary: { readonly subject: string; readonly phrase: string } | null;
+      readonly attack?: { readonly voters: readonly number[]; readonly target: number };
       /** The step whose outcome the sentence sums up; null when it explains the night as a whole. */
       readonly stepId: string | null;
       readonly text: string;
@@ -236,7 +242,7 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
       slice: { ...night.slice, order: [stepId] },
     };
     const reviewState = { ...state, nightState: reviewNight };
-    const definition = runtime.definitions[stepId];
+    const definition = WEREWOLF_STEP_DEFINITIONS[stepId];
     if (definition === undefined) throw new Error(`[FAIL-FAST] Unknown review step ${stepId}`);
     const record = night.slice.records[stepId] ?? { bySeat: {} };
     const context = runtime.createContext(reviewState, facts, null, record);
@@ -260,9 +266,30 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
           !isConversionApplied &&
           line.seat === conversion.seat &&
           line.isDone &&
-          WEREWOLF_STEP_DEFINITIONS[stepId]?.survivesConversion !== true;
+          definition.survivesConversion !== true;
+        const action = definition.actions.find(({ key }) => key === line.actionKey);
+        const submission = record.bySeat[line.seat]?.submissions.find(
+          ({ actionKey }) => actionKey === line.actionKey,
+        );
+        // Custom phrases, redirected actions and voids carry additional facts. Preserve their copy.
+        const selection =
+          line.isDone &&
+          !isVoidedByConversion &&
+          submission?.seats.length &&
+          (action?.kind === 'pickSeats' || action?.kind === 'direct') &&
+          !action.phrase &&
+          !definition.reviewSuffix?.(actorContext, submission) &&
+          (result == null ||
+            (result.kind === 'factionCheck' && result.chosenSeat === result.landingSeat))
+            ? {
+                verb: action.name,
+                seats: submission.seats,
+                ...(result?.kind === 'factionCheck' && { faction: result.faction }),
+              }
+            : null;
         lines.push({
           kind: 'action',
+          ...(selection && { selection }),
           stepId,
           seat: line.seat,
           roleId: findStepRole(state.templateRoles, stepId),
@@ -273,8 +300,14 @@ function buildActionLines(state: GameState): readonly NightReviewLine[] {
         });
       }
     }
-    for (const summary of definition.reviewSummary?.(context) ?? []) {
-      lines.push({ kind: 'explanation', stepId, summary, text: summary.subject + summary.phrase });
+    for (const { attack, ...summary } of definition.reviewSummary?.(context) ?? []) {
+      lines.push({
+        kind: 'explanation',
+        stepId,
+        summary,
+        text: summary.subject + summary.phrase,
+        ...(attack && { attack }),
+      });
     }
     for (const emission of night.emissions.filter((entry) => entry.stepId === stepId)) {
       roles = applyWerewolfRoleFacts(roles, emission.facts);

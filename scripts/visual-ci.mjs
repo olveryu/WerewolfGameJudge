@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { git } from './lib/preflight.mjs';
 import { planVisual, visualWorkflow, environmentDigest } from './lib/visualPlan.mjs';
 import { digest, fileDigest } from './lib/visualSnapshot.mjs';
+import { evidenceState } from './visual-evidence.mjs';
 
 const env = process.env;
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
@@ -37,6 +38,7 @@ function build() {
   const manual =
     env.GITHUB_EVENT_NAME === 'workflow_dispatch' &&
     env.GITHUB_WORKFLOW_REF?.startsWith(`${env.GITHUB_REPOSITORY}/${visualWorkflow}@`);
+  if (env.UPDATE === 'true') assert(manual, 'Only a direct dispatch may prepare candidates');
   const plan = planVisual({
     manual,
     update: env.UPDATE === 'true',
@@ -90,10 +92,22 @@ export default class VisualReceipt {
     this.names.set(test.id, list);
   }
   onTestEnd(test, result) {
-    this.tests.push({ id: test.id, status: result.status, names: this.names.get(test.id) ?? [] });
+    const intent = result.annotations
+      .filter(({ type }) => type === 'visual-intent')
+      .map(({ description }) => evidenceState.parse(JSON.parse(description)));
+    const states = result.annotations
+      .filter(({ type }) => type === 'visual-checkpoint')
+      .map(({ description }) => evidenceState.parse(JSON.parse(description)));
+    this.tests.push({
+      id: test.id,
+      status: result.status,
+      names: this.names.get(test.id) ?? [],
+      states,
+      intent,
+    });
   }
   onEnd(result) {
-    if (result.status === 'passed') save('visual-execution.json', this.tests);
+    if (result.status === 'passed') save(env.VISUAL_RECEIPT ?? 'visual-execution.json', this.tests);
   }
 }
 
@@ -113,7 +127,7 @@ function prepare() {
     );
 }
 
-function assertScreenshotName(name) {
+export function assertScreenshotName(name) {
   assert.match(
     name,
     /^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*\.png$/,
@@ -140,6 +154,26 @@ function receipt() {
   });
 }
 
+/** Only explicitly observed checkpoints can participate in design evidence reuse. */
+export function checkedStates(states = [], expected, { project, planned }, intent = []) {
+  assert(!planned || !intent.length, 'Conflicting static and runtime capture plans');
+  planned ??= intent;
+  assert.deepEqual(
+    states,
+    planned,
+    `Projection differs from capture plan for ${expected.join(', ')}`,
+  );
+  const checkpoints = new Map();
+  for (const value of states) {
+    const state = evidenceState.parse(value);
+    const name = `${state.checkpoint}.png`;
+    assert.equal(state.project, project);
+    assert(expected.includes(name) && !checkpoints.has(name), `Invalid checkpoint: ${name}`);
+    checkpoints.set(name, state);
+  }
+  return checkpoints;
+}
+
 /** Partition and file integrity are checked independently of the artifact directory listing. */
 export function verifyParts({ source, producer, plan }, parts, attempt) {
   const matrix = matrixFor(plan).include;
@@ -156,13 +190,21 @@ export function verifyParts({ source, producer, plan }, parts, attempt) {
     );
     const allowed = new Map(slice(plan, part).map((t) => [t.id, t]));
     const names = [];
-    for (const { id, status, names: expected } of item.tests) {
+    for (const { id, status, names: expected, states, intent } of item.tests) {
       assert(allowed.has(id) && pending.delete(id), `Unexpected test: ${id}`);
       assert.equal(status, 'passed');
+      const checkpoints = checkedStates(states, expected, allowed.get(id), intent);
       for (const name of expected) {
         assertScreenshotName(name);
         assert(!images.has(name), `Duplicate screenshot: ${name}`);
-        images.set(name, { ...allowed.get(id), shard: item.shard });
+        images.set(name, {
+          ...allowed.get(id),
+          shard: item.shard,
+          state: checkpoints.get(name) ?? null,
+          plannedState:
+            (allowed.get(id).planned ?? intent)?.find((s) => `${s.checkpoint}.png` === name) ??
+            null,
+        });
         names.push(name);
       }
     }

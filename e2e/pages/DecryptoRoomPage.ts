@@ -79,11 +79,19 @@ export class DecryptoRoomPage extends RoomPage {
     return (await this.page.getByTestId(TESTIDS.decryptoClueNumber(0)).count()) > 0;
   }
 
-  /** Both the printed round and its compact equivalent track the current round. */
+  /** The full, compact and spoken labels must each track the same round. */
   private async expectRound(round: number, budgetMs: number) {
     const chip = this.page.getByTestId(TESTIDS.roomStageChip('round'));
-    await expect(chip).toContainText(`第 ${round} 轮 / 8`, { timeout: budgetMs });
-    await expect(chip).toContainText(`${round}/8`, { timeout: budgetMs });
+    const options = { timeout: budgetMs };
+    await expect(chip.getByTestId(TESTIDS.roomStageChipFull)).toHaveText(
+      `第 ${round}/8 轮`,
+      options,
+    );
+    await expect(chip.getByTestId(TESTIDS.roomStageChipCompact)).toHaveText(`${round}/8`, options);
+    await expect(chip.getByTestId(TESTIDS.roomStageChipSpoken)).toHaveText(
+      `第 ${round} 轮，共 8 轮`,
+      options,
+    );
   }
 
   /**

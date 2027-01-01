@@ -5,6 +5,7 @@
  */
 import './review.css';
 
+import { GalleryAlbumHeading } from '../../components/GalleryAlbumHeading';
 import type { RoomReviewDocument } from '../types';
 import { ReviewBlockView } from './ReviewBlockView';
 
@@ -32,6 +33,7 @@ export function ReviewDocumentView(props: ReviewDocumentViewProps) {
     <article
       className="review-page"
       data-mode={props.mode}
+      data-relay={page.relay?.key}
       data-presentation={document.presentation}
       data-night-report={document.nightReport ? true : undefined}
     >
@@ -50,13 +52,24 @@ export function ReviewDocumentView(props: ReviewDocumentViewProps) {
             <p className="review-masthead-title">{props.shareTitle}</p>
           )}
         </div>
-        {isExport && page.label !== null && (
+        {isExport && !page.relay && page.label !== null && (
           <p className="review-page-label">
             {`${page.label} · ${pageIndex + 1}/${document.pages.length}`}
           </p>
         )}
       </div>
       <div className="review-body">
+        {page.relay && (
+          <GalleryAlbumHeading
+            gameType={page.relay.gameType}
+            eyebrow={
+              page.continuation
+                ? `${page.relay.eyebrow}（${page.continuation.part}/${page.continuation.total}）`
+                : page.relay.eyebrow
+            }
+            title={page.relay.title}
+          />
+        )}
         {page.blocks.map((block, index) => (
           <ReviewBlockView
             key={index}
@@ -68,7 +81,7 @@ export function ReviewDocumentView(props: ReviewDocumentViewProps) {
             }
           />
         ))}
-        <p className="review-footer">{document.footer}</p>
+        {document.footer && <p className="review-footer">{document.footer}</p>}
       </div>
     </article>
   );

@@ -20,6 +20,29 @@
   border-block-end-width: var(--border-width-thick);
 }
 
+.text-field-counted {
+  display: grid;
+  min-inline-size: 0;
+  align-items: center;
+}
+
+.text-field-counted > * {
+  grid-area: 1 / 1;
+}
+
+.text-field-counted > .text-field {
+  padding-inline-end: calc(5ch + var(--space-medium));
+}
+
+.text-field-counted > span {
+  justify-self: end;
+  margin-inline-end: var(--space-small);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
 .text-field::placeholder {
   color: var(--color-text-muted);
 }

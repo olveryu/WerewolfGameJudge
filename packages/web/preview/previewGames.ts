@@ -7,6 +7,7 @@ import { foreheadPreview } from './foreheadPreview';
 import { moreScenarios } from './moreScenarios';
 import { scenesForRoom } from './roomScenes';
 import { storyPreview, wolfPreview } from './scenarios';
+import { sceneLink } from './sceneLink';
 import { secrethitlerPreview } from './secrethitlerPreview';
 import { toolboxPreview } from './toolboxPreview';
 import { uiGroups } from './uiScenes';
@@ -36,6 +37,7 @@ export interface PreviewGame {
     ((phase: string, population: PreviewPopulation) => BaseGameState<GameType>) | null;
   readonly label: string;
   readonly phases: readonly PreviewOption[];
+  readonly references?: readonly PreviewOption[];
   readonly viewers: (phase: string) => readonly PreviewOption[];
   /** Whether the scenario honours the simulated room population controls. */
   readonly supportsPopulation: boolean;
@@ -77,21 +79,14 @@ export function getPreviewGame(id: string): PreviewGame {
 /** Enumerate the same links as the workbench without importing React modules in Node. */
 export function previewCatalogue() {
   return previewGames.flatMap((game) =>
-    game.phases.map((phase) => {
+    [...game.phases, ...(game.references ?? [])].map((phase) => {
       const viewer = game.viewers(phase.id)[0];
       if (!viewer) throw new Error(`${game.id}/${phase.id}: missing initial viewer`);
-      const query = new URLSearchParams({
-        game: game.id,
-        phase: phase.id,
-        viewer: viewer.id,
-        page: 'room',
-        embedded: '1',
-      });
       return {
         group: game.id,
         scene: phase.id,
         label: phase.label,
-        link: `/preview/?${query}`,
+        link: sceneLink(game.id, phase.id, viewer.id),
         room: !game.product,
       };
     }),

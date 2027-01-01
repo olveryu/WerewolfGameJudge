@@ -50,11 +50,11 @@
 
 .room-status-scene:has(> .room-status-emblem):has(.room-compact-status-message) {
   padding-block: var(--space-micro);
-  padding-inline-end: var(--space-small);
+  padding-inline-end: var(--bookmark-space, var(--space-small));
 }
 
 .room-status-scene[data-heading-emblem] {
-  padding-inline: var(--border-width);
+  padding-inline: var(--border-width) var(--bookmark-space, var(--border-width));
   padding-block-end: calc(var(--space-tight) - var(--border-width));
   background: color-mix(in srgb, var(--color-background) 70%, var(--color-surface));
   border-block-end: var(--border-width) solid var(--color-border);
@@ -81,7 +81,7 @@
 }
 
 .room-night-step {
-  flex: 0 1 42%;
+  flex: 0 1 34%;
   min-inline-size: max-content;
   color: var(--night-forest-accent);
   text-shadow: 0 1px 3px var(--night-forest);

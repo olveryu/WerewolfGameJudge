@@ -24,7 +24,6 @@
   --size-forehead-card-max: 112px;
   --size-forehead-card-gap: 6px;
   --size-forehead-art: 48px;
-  --size-forehead-champion-min: 144px;
   /* A guessed card's announcement: the band it stands in and the card itself. */
   --size-forehead-solved-hero: 176px;
   --size-forehead-solved-card: 112px;
@@ -64,6 +63,7 @@
   --line-secondary: calc(20 / 14);
   --font-body: 1rem;
   --line-body: calc(24 / 16);
+  --line-bookmark: 1;
   --font-subtitle: 1.125rem;
   --line-subtitle: calc(26 / 18);
   --font-title: 1.25rem;

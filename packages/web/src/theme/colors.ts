@@ -113,15 +113,17 @@ export const colors = {
 
 /** Pigments left by the shared painted gifts, not UI status colors. */
 export const reactionArtColors = {
-  tomatoStain: '#BB503B',
-  tomatoSplatLight: '#D47B58',
-  petalParticle: '#B9534C',
-  petalParticleLight: '#DD9584',
-  shellParticle: '#EAD6B0',
-  white: '#FFF8DF',
-  yolk: '#D79432',
-  yolkLight: '#F1CC75',
-  yolkParticle: '#E2B151',
+  tomatoStain: '#BF2E1E',
+  tomatoSplatLight: '#F04526',
+  tomatoSeed: '#FED285',
+  tomatoLeaf: '#517B35',
+  petalParticle: '#CC3757',
+  petalParticleLight: '#FF91A0',
+  shellParticle: '#E7C58D',
+  white: '#FFFAE2',
+  yolk: '#FFC226',
+  yolkLight: '#FFF6B4',
+  yolkParticle: '#ED820D',
 } as const;
 
 function toCustomPropertyName(prefix: string, token: string): string {

@@ -7,10 +7,10 @@
 
 import { useEffect, useState } from 'react';
 
-import { Button } from '@/components/Button';
 import { KeyGroupProvider, useKeyGroup } from '@/components/keyGroup';
 import type { SubmitKey } from '@/components/keyPress';
 import { TextField } from '@/components/TextField';
+import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { TESTIDS } from '@/testids';
 
 const GUESS_THROTTLE_MS = 2000;
@@ -99,26 +99,28 @@ export function DrawGuessGuessComposer({
           data-shaking={isShaking ? '' : undefined}
           onAnimationEnd={() => setIsShaking(false)}
         >
-          <TextField
-            value={draft}
-            onChange={(event) => onDraftChange(event.target.value)}
-            placeholder="请用简体输入"
-            disabled={isInputDisabled}
-            maxLength={32}
-            enterKeyHint="send"
-            autoComplete="off"
-            aria-label="猜词输入框"
-            data-testid={TESTIDS.drawGuessGuessInput}
-          />
-          <Button
-            type="submit"
-            aria-label="发送猜词"
-            data-testid={TESTIDS.drawGuessGuessSendButton}
-            submit={sendKey}
+          <SubmissionControls
+            editing
+            formAction={{ label: '发送', name: '发送猜词' }}
+            remainingSeconds={null}
+            busy={false}
+            submitTestId={TESTIDS.drawGuessGuessSendButton}
+            submitKey={sendKey}
             disabled={isInputDisabled || trimmedDraft.length === 0}
-          >
-            发送
-          </Button>
+            inlineField={
+              <TextField
+                value={draft}
+                onChange={(event) => onDraftChange(event.target.value)}
+                placeholder="请用简体输入"
+                disabled={isInputDisabled}
+                maxLength={32}
+                enterKeyHint="send"
+                autoComplete="off"
+                aria-label="猜词输入框"
+                data-testid={TESTIDS.drawGuessGuessInput}
+              />
+            }
+          />
         </div>
         {isTooFast && (
           <p className="drawguess-too-fast" role="status">

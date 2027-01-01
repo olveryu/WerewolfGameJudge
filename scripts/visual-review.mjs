@@ -163,7 +163,7 @@ export function renderReview(manifest) {
   return reviewDocument(rows);
 }
 
-function reviewDocument(rows, ciSummary) {
+function reviewDocument(rows, ciSummary, origin = ciSummary ? 'CI 证据' : '本地证据') {
   const template = readFileSync(new URL('./lib/visual-review.html', import.meta.url), 'utf8');
   const script = readFileSync(
     new URL('./lib/visual-review.js', import.meta.url),
@@ -178,7 +178,7 @@ function reviewDocument(rows, ciSummary) {
       ? `裁外变化：未评估（${unassessed} 对未指定裁区）`
       : `裁外变化 ${count('裁外变化')} / 已评估 ${assessed} 对 · 未评估 ${unassessed} 对`;
   const slots = {
-    origin: ciSummary ? 'CI 证据' : '本地证据',
+    origin,
     groupLabel: ciSummary ? '游戏' : '游戏',
     purposeLabel: ciSummary ? '页面 / 组' : '用途',
     actorLabel: ciSummary ? '项目 / 设备' : '视角',
@@ -217,8 +217,11 @@ export function renderCIReview(index, load) {
 <h1>本次比较范围内无差异</h1><p>${escapeText(summary)}</p>
 <p>未选项不计入匹配。完整结果见 summary.md 和 visual-index.json。</p>
 </main></body></html>`;
-  const rows = changes.map(({ name, outcome }, i) => {
+  const rows = changes.map(({ name, outcome, state }, i) => {
     const { owner, project, file, region } = coverage.images[name];
+    const checkpoint = state
+      ? `${state.group} / ${state.scene} / ${state.actor} · ${state.width}×${state.height}`
+      : '未映射视角，按原图核对';
     const page = file.split('/').at(-1).split('.')[0];
     const group = owner ?? '未归属';
     for (const token of [page, group, project, outcome])
@@ -239,10 +242,11 @@ export function renderCIReview(index, load) {
       link: `<a href="#ci-${i}">${escapeText(name)}</a>`,
       article: `<article id="ci-${i}" tabindex="-1" data-purpose="${page}" data-group="${group}" data-actor="${project}" data-tags="${outcome}">
  <h2>${escapeText(name)}</h2><p>${group} · ${page} · ${project} · ${escapeText(region ?? outcome)}</p>
+ <p>${escapeText(checkpoint)}</p>
  <div class="pair">${before}${figure('候选', image('candidate'), { kind: 'candidate' })}</div>${diff}</article>`,
     };
   });
-  return reviewDocument(rows, escapeText(summary));
+  return reviewDocument(rows, escapeText(summary), index.source.tree ? '本地正式候选' : 'CI 证据');
 }
 
 if (import.meta.main) {

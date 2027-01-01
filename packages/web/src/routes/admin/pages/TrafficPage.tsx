@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router';
 
 import { Badge } from '@/components/Badge';
 import { Disclosure } from '@/components/Disclosure';
+import { TabList, TabPanel, Tabs } from '@/components/Tabs';
 import type { AdminRequestTraffic } from '@/features/admin/model/adminContracts';
 import { adminQueryOptions } from '@/features/admin/queries/adminQueryOptions';
 import { fetchRequestTraffic } from '@/features/admin/services/adminApi';
@@ -20,6 +21,7 @@ import {
   StatTile,
 } from '../components/Primitives';
 import { ReportRange, useReportRange } from '../components/ReportRange';
+import { UsageView, useAccountUsage } from './AccountUsagePage';
 
 function bytes(value: number) {
   if (value < 1024) return `${formatNumber(value)} B`;
@@ -30,31 +32,67 @@ function bytes(value: number) {
 
 /** User-driven report reads share the same 24-hour key as the overview. */
 export function TrafficPage() {
+  const [params, setParams] = useSearchParams();
+  const analysis =
+    params.get('view') === 'analysis' ||
+    (!params.has('view') && ['range', 'sort', 'order'].some((key) => params.has(key)));
+  const usage = useAccountUsage('workers', !analysis);
+  function switchView(value: string) {
+    const next = new URLSearchParams(params);
+    next.set('view', value);
+    setParams(next, { replace: true });
+  }
   const range = useReportRange(true);
   const query = useQuery({
     ...adminQueryOptions('traffic', range.key, (signal) => {
       const { from, to } = range.resolve();
       return fetchRequestTraffic(from, to, signal);
     }),
-    enabled: range.valid,
+    enabled: analysis && range.valid,
   });
   return (
     <>
       <PageHeading
         title="请求"
-        description="平台调用量、HTTP 流量与房间实时通信。"
-        query={query}
-        controls={<ReportRange traffic />}
+        description={
+          analysis
+            ? '本站 API 单脚本估算、HTTP 路由样本与房间实时通信。不可相加或用于推算账号额度。'
+            : 'Workers 与 Pages Functions 共享额度。'
+        }
+        query={analysis ? query : usage}
       />
-      <div className="admin-content">
-        {!range.valid ? (
-          <p role="alert" className="admin-error">
-            无效的请求时间范围
-          </p>
-        ) : (
-          <AsyncBoundary query={query}>{(data) => <TrafficReport data={data} />}</AsyncBoundary>
-        )}
-      </div>
+      <Tabs
+        value={analysis ? 'analysis' : 'quota'}
+        onValueChange={switchView}
+        manualActivation
+        lazy
+      >
+        <div className="admin-section-tabs">
+          <TabList
+            label="请求视图"
+            variant="underline"
+            items={[
+              { value: 'quota', label: '账号额度' },
+              { value: 'analysis', label: '路由分析' },
+            ]}
+          />
+        </div>
+        <TabPanel value="quota">
+          <UsageView query={usage} />
+        </TabPanel>
+        <TabPanel value="analysis">
+          <div className="admin-content">
+            <ReportRange traffic />
+            {!range.valid ? (
+              <p role="alert" className="admin-error">
+                无效的请求时间范围
+              </p>
+            ) : (
+              <AsyncBoundary query={query}>{(data) => <TrafficReport data={data} />}</AsyncBoundary>
+            )}
+          </div>
+        </TabPanel>
+      </Tabs>
     </>
   );
 }
@@ -79,19 +117,27 @@ function TrafficReport({ data }: { data: AdminRequestTraffic }) {
       <Panel className="admin-span-12">
         <div className="admin-stats-grid">
           <StatTile
-            label="平台请求"
-            value={formatNumber(data.platform.requests)}
-            hint={`子请求 ${formatNumber(data.platform.subrequests)}`}
+            label="单脚本请求估算"
+            value={data.platform ? formatNumber(data.platform.requests) : '暂无数据'}
+            hint={
+              data.platform
+                ? `子请求 ${formatNumber(data.platform.subrequests)}`
+                : '未返回单脚本样本'
+            }
           />
           <StatTile
             label="已记录 HTTP"
             value={formatNumber(data.http.totalRequests)}
-            hint={`与平台口径差 ${formatNumber(data.requestCountDelta)}`}
+            hint={
+              data.requestCountDelta === null
+                ? '无法计算口径差'
+                : `与单脚本口径差 ${formatNumber(data.requestCountDelta)}`
+            }
           />
           <StatTile
             label="Worker 错误"
-            value={formatNumber(data.platform.errors)}
-            tone={data.platform.errors > 0 ? 'error' : undefined}
+            value={data.platform ? formatNumber(data.platform.errors) : '暂无数据'}
+            tone={data.platform && data.platform.errors > 0 ? 'error' : undefined}
           />
           <StatTile label="HTTP 4xx" value={formatNumber(data.http.clientErrorRequests)} />
           <StatTile

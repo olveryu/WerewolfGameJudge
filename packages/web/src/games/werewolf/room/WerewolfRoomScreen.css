@@ -18,10 +18,6 @@
   line-height: var(--line-secondary);
 }
 
-.room-shell[data-game='werewolf']:not([data-identity-board]) .seat-ready-badge {
-  background: var(--color-seal);
-}
-
 .werewolf-dawn-scene {
   position: absolute;
   inset: 0;
@@ -84,10 +80,8 @@
 }
 
 .room-shell[data-game='werewolf'] .room-status-scene:has(.room-night-step) {
-  --night-caption: var(--font-secondary);
-  --night-label-weight: var(--weight-medium);
-  min-block-size: calc(var(--size-avatar-lg) + var(--space-medium));
-  padding-inline: var(--space-medium);
+  min-block-size: var(--lobby-height);
+  padding-inline: var(--space-small) var(--bookmark-space);
   background: linear-gradient(
     90deg,
     var(--night-forest) 2%,
@@ -109,23 +103,6 @@
   padding: var(--space-seat-grid) var(--space-tight) var(--space-small) var(--space-seat-grid);
 }
 
-.room-shell[data-game='werewolf'] .room-status-scene[data-light='dawn'] .room-status-emblem {
-  margin-inline-end: var(--space-small);
-}
-
-.room-shell[data-game='werewolf']
-  .room-status-scene[data-light='dawn']:not([data-heading-emblem]):not(:has(.room-status-emblem))
-  .room-compact-status {
-  padding: var(--space-small) var(--space-medium);
-}
-
-.room-shell[data-game='werewolf']
-  .room-status-scene[data-light='dawn']:has(.room-status-emblem):not(
-    :has(.room-compact-status-message)
-  ) {
-  padding-block: 0;
-}
-
 .room-shell[data-game='werewolf']
   .room-status-scene[data-light='night']:not(:has(.room-night-step))
   .room-status-gesture {
@@ -141,25 +118,10 @@
   padding: var(--space-medium);
 }
 
-.room-shell[data-game='werewolf'] .room-status-scene[data-light='dawn'] .room-compact-status {
-  padding-block: calc(var(--space-tight) + var(--space-micro));
-}
-
-.room-shell[data-game='werewolf'] .room-status-scene .room-compact-status {
-  padding: var(--space-small);
-}
-
-.room-shell[data-game='werewolf'] .room-status-scene .room-compact-status-tracks {
-  margin-block-start: 0;
-}
-
 .room-shell[data-game='werewolf']
   .room-status-scene:has(.room-night-step)
   .room-compact-status-message {
   margin-block: 0;
-  font-size: var(--font-title);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
   text-shadow: none;
 }
 
@@ -171,9 +133,6 @@
 .room-shell[data-game='werewolf']
   .room-status-scene:has(.room-night-step)
   .room-compact-status-context {
-  font-size: var(--night-caption);
-  line-height: var(--line-body);
-  font-weight: var(--night-label-weight);
   text-shadow: none;
   color: var(--night-forest-accent);
 }
@@ -182,11 +141,6 @@
   flex: none;
   inline-size: var(--size-icon-lg);
   block-size: var(--size-icon-xl);
-}
-
-.room-shell[data-game='werewolf']:where(:not([data-identity-board])) .room-compact-status-message,
-.room-shell[data-game='werewolf'] .room-compact-status-footnote {
-  margin-block: var(--space-micro);
 }
 
 .room-shell[data-game='werewolf']

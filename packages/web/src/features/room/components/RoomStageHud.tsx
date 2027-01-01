@@ -13,6 +13,7 @@ import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settl
 import { type ReactElement, type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
+import { Avatar } from '@/components/avatar/Avatar';
 import { SheetTitle } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { IconButton } from '@/components/IconButton';
@@ -193,13 +194,15 @@ function CompactText({
 }) {
   return (
     <>
-      <span aria-hidden data-full>
+      <span aria-hidden data-full data-testid={TESTIDS.roomStageChipFull}>
         {full}
       </span>
-      <span aria-hidden data-compact>
+      <span aria-hidden data-compact data-testid={TESTIDS.roomStageChipCompact}>
         {compact}
       </span>
-      <span className="visually-hidden">{spoken}</span>
+      <span className="visually-hidden" data-testid={TESTIDS.roomStageChipSpoken}>
+        {spoken}
+      </span>
     </>
   );
 }
@@ -225,6 +228,7 @@ function StageChip({ chip }: { readonly chip: RoomStageChip }) {
       data-detailed={chip.detail !== null || undefined}
       data-testid={TESTIDS.roomStageChip(chip.key)}
     >
+      {chip.avatar && <Avatar userId={chip.avatar.seed} avatarUrl={chip.avatar.url} size={20} />}
       {chip.compact === undefined ? (
         chip.label
       ) : (
@@ -471,7 +475,7 @@ export function RoomStageHud({
           )
         }
         variant={rosterOnPrimaryRow ? 'icon' : 'text'}
-        icon={rosterOnPrimaryRow ? 'people-outline' : undefined}
+        icon="people-outline"
         isOpen={isRosterOpen}
         onOpen={() => setIsRosterOpen(true)}
         ariaLabel={settlement == null && rosterOnPrimaryRow ? roster.chipLabel : undefined}
@@ -525,7 +529,6 @@ export function RoomStageHud({
               </>
             )}
           </div>
-          <TimerBar hud={hud} />
           {hasSecondaryRow && (
             <div className="room-stage-hud-details">
               {!rosterOnPrimaryRow && rosterButton}
@@ -545,6 +548,7 @@ export function RoomStageHud({
             </div>
           )}
         </div>
+        <TimerBar hud={hud} />
       </RoomStagePanel>
       {sheetRoster !== null && (
         <RosterSheet

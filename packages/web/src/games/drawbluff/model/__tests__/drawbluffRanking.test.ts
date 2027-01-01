@@ -55,7 +55,7 @@ describe('drawbluff ranking', () => {
 
   it('formats final totals as points', () => {
     const final = input('ended');
-    const rows = buildDrawbluffFinalRanking(final);
+    const { ranking: rows } = buildDrawbluffFinalRanking(final);
     expect(rows[0]!.rank).toBe(1);
     expect(rows.filter((row) => row.isSelf).map((row) => row.seat)).toEqual([1]);
     for (const row of rows) {

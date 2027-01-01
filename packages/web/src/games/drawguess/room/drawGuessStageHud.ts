@@ -1,5 +1,5 @@
 /**
- * 你画我猜进行中阶段的信息条（docs/room-stage-layout-design.md）：轮次、题目 / 提示、我的分数、
+ * 你画我猜进行中阶段的信息条（docs/room-stage-layout-design.md）：轮次、题目 / 提示、
  * 名单与倒计时。纯投影，座位分组取自共享座位数据源。
  */
 
@@ -14,6 +14,7 @@ import {
 
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import {
+  artistChip,
   groupRoomStageRoster,
   type RoomStageChip,
   type RoomStageHudModel,
@@ -23,7 +24,6 @@ import {
 export interface DrawGuessStageHudInput {
   readonly state: DrawGuessView;
   readonly viewModel: DrawGuessViewModel;
-  readonly effectiveSeat: number | null;
   /**
    * Remaining seconds of the phase deadline. Null only while the server deals the word choices
    * (word select without a deadline); drawing and round end always have one.
@@ -59,13 +59,6 @@ function createWordChip(viewModel: DrawGuessViewModel): RoomStageChip {
   return { key: 'word', label, detail: `${viewModel.wordLength} 字`, tone: 'accent' };
 }
 
-function createScoreChips(input: DrawGuessStageHudInput): RoomStageChip[] {
-  const seat = input.effectiveSeat;
-  if (seat === null) return [];
-  const total = input.viewModel.scores[seat] ?? 0;
-  return [{ key: 'score', label: `我 ${total} 分`, detail: null, tone: 'neutral' }];
-}
-
 /** The countdown of a phase whose engine state carries a deadline. */
 function requireRemainingSeconds(phaseKind: string, remainingSeconds: number | null): number {
   if (remainingSeconds === null) {
@@ -85,7 +78,7 @@ export function createDrawGuessStageHud(input: DrawGuessStageHudInput): RoomStag
   if (phase.kind === 'lobby' || phase.kind === 'ended') return null;
   const turnChip: RoomStageChip = {
     key: 'turn',
-    label: `${state.turnIndex + 1}/${getDrawGuessTotalTurns(state)} 轮`,
+    label: `第 ${state.turnIndex + 1}/${getDrawGuessTotalTurns(state)} 轮`,
     detail: null,
     tone: 'neutral',
   };
@@ -115,12 +108,12 @@ export function createDrawGuessStageHud(input: DrawGuessStageHudInput): RoomStag
           remainingSeconds,
           totalSeconds: DRAWGUESS_DRAWING_DURATION_SECONDS,
         },
-        secondaryChips: createScoreChips(input),
+        secondaryChips: [],
       };
     }
     case 'roundEnd':
       return {
-        chips: [turnChip],
+        chips: [turnChip, artistChip(input.seats, phase.drawerSeat)],
         roster: null,
         timer: {
           label: '结算',

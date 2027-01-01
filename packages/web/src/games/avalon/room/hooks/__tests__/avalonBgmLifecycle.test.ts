@@ -42,7 +42,7 @@ function renderMusic(initialProps: MusicProps) {
         audio,
         isHost: true,
         lifecycle: resolveAvalonBgmLifecycle({ phase, isAudioPlaying }),
-        roomCode: 'ABCD',
+        room: { roomCode: 'ABCD', roomId: 'a'.repeat(64), gameType: 'avalon' },
         logger,
       }),
     { initialProps },
@@ -68,7 +68,7 @@ it('starts at night, keeps a manual pause through the dawn tail, and stops on re
   expect(audio.startBgm).not.toHaveBeenCalled();
   rerender({ phase: 'night', isAudioPlaying: true });
   expect(result.current.isBgmPlaying).toBe(true);
-  expect(audio.startBgm).toHaveBeenCalledWith(allTrackUrls());
+  expect(audio.startBgm).toHaveBeenCalledWith(allTrackUrls(), expect.any(Function));
   expect(audio.setBgmVolume).toHaveBeenCalledWith(0.3);
   act(() => result.current.stopBgm());
   rerender({ phase: 'vote', isAudioPlaying: false });

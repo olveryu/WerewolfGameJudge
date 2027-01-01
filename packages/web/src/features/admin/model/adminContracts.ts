@@ -88,9 +88,9 @@ export interface AdminRequestTraffic {
     requests: number;
     errors: number;
     subrequests: number;
-  };
+  } | null;
   /** Platform request estimate minus application-instrumented HTTP requests. */
-  requestCountDelta: number;
+  requestCountDelta: number | null;
   http: {
     totalRequests: number;
     clientErrorRequests: number;

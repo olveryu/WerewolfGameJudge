@@ -42,7 +42,7 @@ function RankingHarness() {
           chips: [],
           roster: null,
           timer: null,
-          secondaryChips: [{ key: 'score', label: '我 0 分', detail: null, tone: 'neutral' }],
+          secondaryChips: [],
         }}
         seats={seatSource([])}
         action={{ label: '总排名', isOpen, onOpen: () => setIsOpen(true), placement: 'details' }}

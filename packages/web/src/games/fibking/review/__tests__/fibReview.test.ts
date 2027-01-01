@@ -85,10 +85,7 @@ describe('fibReview.resolve', () => {
     });
     expect(found.phase).toBe('ended');
     expect(documentOf(found).pages[0]?.blocks).toEqual([
-      expect.objectContaining({ kind: 'hero', byline: '大聪明选中了老实人' }),
-      expect.objectContaining({ kind: 'facts' }),
-      { kind: 'section', title: '全员身份' },
-      expect.objectContaining({ kind: 'roster' }),
+      expect.objectContaining({ kind: 'words', outcome: '大聪明选中了老实人' }),
       { kind: 'section', title: '点选记录' },
       {
         kind: 'timeline',
@@ -101,6 +98,10 @@ describe('fibReview.resolve', () => {
           }),
         ],
       },
+      { kind: 'section', title: '本局配置' },
+      expect.objectContaining({ kind: 'configuration' }),
+      { kind: 'section', title: '全员身份' },
+      expect.objectContaining({ kind: 'roster' }),
     ]);
 
     const revealed = dispatchFibkingTestCommand(missed, {
@@ -108,7 +109,7 @@ describe('fibReview.resolve', () => {
       roundId: ongoing.round.roundId,
     });
     expect(documentOf(revealed).pages[0]?.blocks[0]).toMatchObject({
-      byline: '大聪明被瞎掰王骗过',
+      outcome: '大聪明被瞎掰王骗过',
     });
   });
 });
@@ -131,7 +132,7 @@ const ROUND: FibRound = {
 
 const INPUT: FibReviewInput = {
   round: ROUND,
-  numberOfPlayers: 4,
+  config: { numberOfPlayers: 4, includesAdultWords: false },
   roster: {
     0: { userId: 'host', seat: 0, profile: { displayName: '房主' } },
     1: { userId: 'u1', seat: 1, profile: { displayName: '小明' } },
@@ -143,30 +144,52 @@ const INPUT: FibReviewInput = {
 
 describe('toFibReviewDocument', () => {
   it('reviews a round 大聪明 closed by picking 老实人', () => {
-    expect(toFibReviewDocument(INPUT)).toEqual({
+    expect(toFibReviewDocument(INPUT)).toMatchObject({
       roundKey: 'fib-round:r1',
       kicker: '本局 · 终局',
       fileStem: 'fibking-4321',
-      footer: '本局复盘由对局记录自动生成',
       pages: [
         {
           key: 'round',
           label: null,
           blocks: [
             {
-              kind: 'hero',
-              headline: [{ kind: 'text', text: '山谷' }],
-              tone: 'neutral',
-              stamps: [],
-              byline: '大聪明选中了老实人',
+              kind: 'words',
+              entry: {
+                word: '山谷',
+                meaning: '两山之间低洼而且狭长的自然地形区域。',
+                usage: '常用于描述山地之间可供河流或道路穿行的低地。',
+              },
+              outcome: '大聪明选中了老实人',
             },
+            { kind: 'section', title: '点选记录' },
             {
-              kind: 'facts',
-              items: [
-                { label: '核心释义', value: '两山之间低洼而且狭长的自然地形区域。' },
-                { label: '使用提示', value: '常用于描述山地之间可供河流或道路穿行的低地。' },
+              kind: 'timeline',
+              steps: [
+                {
+                  title: null,
+                  tone: 'evil',
+                  lines: [
+                    [
+                      { kind: 'seat', seat: 3, tone: 'evil' },
+                      { kind: 'tag', text: '瞎掰王', tone: 'evil' },
+                    ],
+                  ],
+                },
+                {
+                  title: null,
+                  tone: 'good',
+                  lines: [
+                    [
+                      { kind: 'seat', seat: 2, tone: 'good' },
+                      { kind: 'tag', text: '老实人', tone: 'good' },
+                    ],
+                  ],
+                },
               ],
             },
+            { kind: 'section', title: '本局配置' },
+            { kind: 'configuration' },
             { kind: 'section', title: '全员身份' },
             {
               kind: 'roster',
@@ -176,6 +199,7 @@ describe('toFibReviewDocument', () => {
                   seat: 0,
                   seatTone: 'evil',
                   name: '房主',
+                  avatar: { seed: 'host', url: null },
                   role: '瞎掰王',
                   status: '未被选中',
                   statusTone: 'muted',
@@ -210,32 +234,6 @@ describe('toFibReviewDocument', () => {
                 },
               ],
             },
-            { kind: 'section', title: '点选记录' },
-            {
-              kind: 'timeline',
-              steps: [
-                {
-                  title: null,
-                  tone: 'evil',
-                  lines: [
-                    [
-                      { kind: 'seat', seat: 3, tone: 'evil' },
-                      { kind: 'tag', text: '瞎掰王', tone: 'evil' },
-                    ],
-                  ],
-                },
-                {
-                  title: null,
-                  tone: 'good',
-                  lines: [
-                    [
-                      { kind: 'seat', seat: 2, tone: 'good' },
-                      { kind: 'tag', text: '老实人', tone: 'good' },
-                    ],
-                  ],
-                },
-              ],
-            },
           ],
         },
       ],
@@ -248,8 +246,8 @@ describe('toFibReviewDocument', () => {
       round: { ...ROUND, guesses: [{ seat: 3, role: 'fibber', revealedAt: 10 }] },
     });
     const blocks = document.pages[0]?.blocks ?? [];
-    expect(blocks[0]).toMatchObject({ kind: 'hero', byline: '大聪明被瞎掰王骗过' });
-    expect(blocks[3]).toMatchObject({
+    expect(blocks[0]).toMatchObject({ kind: 'words', outcome: '大聪明被瞎掰王骗过' });
+    expect(blocks[6]).toMatchObject({
       kind: 'roster',
       rows: [
         { seat: 0, status: '未被选中' },
@@ -258,18 +256,19 @@ describe('toFibReviewDocument', () => {
         { seat: 3, status: '第 1 个被选中', statusTone: 'evil' },
       ],
     });
-    expect(blocks[5]).toMatchObject({ kind: 'timeline', steps: [{ tone: 'evil' }] });
+    expect(blocks[2]).toMatchObject({ kind: 'timeline', steps: [{ tone: 'evil' }] });
   });
 
   it('leaves out the pick record of a round revealed before any pick', () => {
     const document = toFibReviewDocument({ ...INPUT, round: { ...ROUND, guesses: [] } });
     expect(document.pages[0]?.blocks.map((block) => block.kind)).toEqual([
-      'hero',
-      'facts',
+      'words',
+      'section',
+      'configuration',
       'section',
       'roster',
     ]);
-    expect(document.pages[0]?.blocks[0]).toMatchObject({ byline: '大聪明被瞎掰王骗过' });
+    expect(document.pages[0]?.blocks[0]).toMatchObject({ outcome: '大聪明被瞎掰王骗过' });
   });
 
   it('fails fast on a seat of the round that holds no player', () => {

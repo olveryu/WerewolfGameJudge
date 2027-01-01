@@ -8,6 +8,7 @@ import type { DrawbluffMatchView } from '@game-judge/game-engine/games/drawbluff
 
 import type { RoomSeatDataSource } from '@/features/room/model/RoomSeatDataSource';
 import {
+  artistChip,
   groupRoomStageRoster,
   type RoomStageHudModel,
   type RoomStageRosterGroups,
@@ -41,7 +42,7 @@ const HAND_IN_ART = {
 
 /** Progress only, no phase word: the task heading names the phase. */
 function progressLabel(match: DrawbluffMatchView): string {
-  const picture = `画 ${match.pictureIndex + 1}/${match.pictureCount}`;
+  const picture = `第 ${match.pictureIndex + 1}/${match.pictureCount} 幅`;
   const guessing = isDrawbluffGuessingStage(match.stage);
   if (match.rounds === 1) return guessing ? picture : `第 ${match.round} 轮`;
   return guessing ? `第 ${match.round} 轮 · ${picture}` : `第 ${match.round}/${match.rounds} 轮`;
@@ -100,8 +101,14 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
 
 export function createDrawbluffStageHud(input: DrawbluffStageHudInput): RoomStageHudModel {
   return {
-    chips: [{ key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' }],
+    chips: [
+      { key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' },
+      ...(input.match.stage === 'reveal'
+        ? [artistChip(input.seats, requireDrawbluffArtistSeat(input.match))]
+        : []),
+    ],
     roster: createRoster(input),
+    ...(!isDrawbluffSubmissionStage(input.match.stage) && { rosterPlacement: 'primary' }),
     timer: null,
     secondaryChips: [],
   };

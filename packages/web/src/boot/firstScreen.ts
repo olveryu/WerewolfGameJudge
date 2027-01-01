@@ -3,7 +3,8 @@ import { readWindowSize } from '@/theme/windowClass';
 function visibleImages(): HTMLImageElement[] {
   const { width, height } = readWindowSize();
   return [...document.images].filter((image) => {
-    if (image.closest('#boot-splash')) return false;
+    // A closed disclosure can report in-window boxes without starting its lazy images.
+    if (image.closest('#boot-splash') || !image.checkVisibility()) return false;
     const box = image.getBoundingClientRect();
     return (
       box.width > 0 &&

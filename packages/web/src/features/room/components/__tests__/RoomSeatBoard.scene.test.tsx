@@ -116,7 +116,25 @@ describe('RoomSeatBoard scene layer', () => {
       expect(target).toHaveFocus();
       expect(target).toHaveAccessibleName(/一位昵称很长的玩家.*组队者.*队员.*已提交/);
       expect(target).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByTestId(TESTIDS.seatProgress(0))).toHaveTextContent('队员已提交');
+      expect(screen.getByTestId(TESTIDS.seatProgress(0))).toHaveTextContent(/^已提交$/);
+      view.rerender(
+        <RoomSeatBoard
+          model={board([
+            {
+              ...player,
+              indicators: {
+                markers: [],
+                selection: { kind: 'preselected', label: '预选' },
+                progressLabel: null,
+              },
+            },
+            ...others,
+          ])}
+          arrangement={arrangement}
+        />,
+      );
+      expect(target).toHaveAccessibleName(/预选/);
+      expect(screen.queryByTestId(TESTIDS.seatProgress(0))).toBeNull();
       view.rerender(
         <RoomSeatBoard
           model={board([
@@ -147,7 +165,9 @@ describe('RoomSeatBoard scene layer', () => {
     expect(controlled).toContainElement(screen.getByTestId(TESTIDS.mySeatBadge));
     expect(screen.queryByText('我')).toBeNull();
     expect(controlled).toContainElement(screen.getByText('袭击10号'));
-    expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/代控中/);
+    expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(
+      /袭击10号，代控中/,
+    );
     expect(screen.getByTestId(TESTIDS.seatTilePressable(1))).toHaveAccessibleName(/红框标记/);
   });
 
@@ -159,7 +179,7 @@ describe('RoomSeatBoard scene layer', () => {
       { ...seat(3, null), disabledReason: '座位已锁定' },
     ]);
     expect(screen.getByTestId(TESTIDS.seatTilePressable(0))).toHaveAccessibleName(/房主/);
-    expect(screen.getByTestId(TESTIDS.seatTile(0))).toContainElement(screen.getByText('主'));
+    expect(screen.queryByText('主')).toBeNull();
     expect(screen.getByTestId(TESTIDS.mySeatBadge)).toHaveTextContent('2');
     expect(screen.getByTestId(TESTIDS.seatTilePressable(1))).toHaveAccessibleName(/我的座位/);
     expect(screen.queryByText('我')).toBeNull();

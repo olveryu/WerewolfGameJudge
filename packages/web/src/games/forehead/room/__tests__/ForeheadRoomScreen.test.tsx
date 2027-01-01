@@ -950,26 +950,27 @@ describe('results', () => {
     renderForeheadRoom(ended, 'u1');
     const result = await screen.findByTestId(TESTIDS.foreheadResult);
 
-    const champions = within(within(result).getByRole('list', { name: '冠军' }));
-    expect(champions.getAllByRole('listitem')).toHaveLength(1);
-    const champion = champions.getByTestId(TESTIDS.foreheadChampion(0));
+    const standings = within(within(result).getByRole('list', { name: '最终排名' }));
+    expect(standings.getAllByRole('listitem')).toHaveLength(4);
+    const champion = standings.getByTestId(TESTIDS.foreheadChampion(0));
     expect(champion).toHaveTextContent('1 号 房主');
     expect(champion).toHaveTextContent(cardName(0));
-    expect(champion).toHaveTextContent('累计惩罚 1 次');
+    expect(champion).toHaveTextContent('1 枚罚签');
 
     const ranking = within(result)
       .getAllByTestId(TESTIDS.roomRankingRow)
       .map((row) => within(row));
     const ranks = [
-      ['第 1 名', '房主', `${cardName(0)} · 提问 1 · 猜错 0`, '1 枚罚签'],
-      ['第 2 名', '小明', `${cardName(1)} · 提问 3 · 猜错 0`, '3 枚罚签'],
-      ['第 2 名', '小雨', `${cardName(3)} · 提问 2 · 猜错 1`, '3 枚罚签'],
+      ['第 1 名', '房主', cardName(0), '提问 1 · 猜错 0', '1 枚罚签'],
+      ['第 2 名', '小明', cardName(1), '提问 3 · 猜错 0', '3 枚罚签'],
+      ['第 2 名', '小雨', cardName(3), '提问 2 · 猜错 1', '3 枚罚签'],
     ] as const;
     expect(ranking).toHaveLength(ranks.length);
-    for (const [index, [rank, name, cost, value]] of ranks.entries()) {
+    for (const [index, [rank, name, card, cost, value]] of ranks.entries()) {
       const row = ranking[index];
       expect(row?.getByRole('img', { name: rank })).toBeInTheDocument();
-      for (const text of [name, cost, value]) expect(row?.getByText(text)).toBeInTheDocument();
+      for (const text of [name, card, cost]) expect(row?.getByText(text)).toBeInTheDocument();
+      expect(standings.getAllByRole('listitem')[index]).toHaveTextContent(value);
     }
 
     const unranked = within(result).getByTestId(TESTIDS.foreheadUnranked(2));
@@ -1102,10 +1103,11 @@ describe('results', () => {
     renderForeheadRoom(endForeheadTestGame(humanTable()), 'visitor');
     await user.click(await screen.findByRole('button', { name: /复盘/ }));
     const review = within(await screen.findByTestId(TESTIDS.roomReviewDialog));
-    expect(await review.findByRole('heading', { name: '冠军' })).toBeVisible();
-    const winner = review.getByTestId(TESTIDS.roomReviewRosterRow(0));
+    expect(await review.findByRole('list', { name: '最终排名' })).toBeVisible();
+    const [winner] = review.getAllByTestId(TESTIDS.roomRankingRow);
+    if (!winner) throw new Error('Missing first ranked player');
     expect(winner).toHaveTextContent('房主');
-    expect(winner).toHaveTextContent('第 1 名');
+    expect(within(winner).getByRole('img', { name: '第 1 名' })).toBeVisible();
   });
 });
 

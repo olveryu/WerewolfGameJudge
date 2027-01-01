@@ -18,7 +18,10 @@ import type { ReadyRoomSubmitOptions } from '../../controllers/useReadyRoomSessi
 import { useRoomLinkSnapshot } from '../../controllers/useRoomLinkSnapshot';
 import { type TaskOffer, taskSubmit, useRoomTasks } from '../useRoomTasks';
 
-vi.mock('@/platform/diagnostics/roomEvents', () => ({ recordRoomEvent: vi.fn() }));
+vi.mock(import('@/platform/diagnostics/roomEvents'), async (importOriginal) => ({
+  ...(await importOriginal()),
+  recordRoomEvent: vi.fn(),
+}));
 vi.mock('@/utils/alertPresets', () => ({ showNoticeToast: vi.fn() }));
 
 const context = {

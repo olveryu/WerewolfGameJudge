@@ -9,9 +9,12 @@ function renderEntry(overrides: Partial<Parameters<typeof GalleryRelayEntry>[0]>
       step={2}
       stepTotal={6}
       author="米粒"
+      avatarSeed="author"
+      form="word"
+      label="猜画"
       isCurrent={false}
       isLast={false}
-      tone="normal"
+      isMissing={false}
       content={<p>月球上的猫</p>}
       testId="entry"
       {...overrides}
@@ -38,11 +41,20 @@ describe('GalleryRelayEntry', () => {
   });
 
   it('marks the current, last and blank entry and prints the caption', () => {
-    renderEntry({ isCurrent: true, isLast: true, tone: 'missed', label: '未完成' });
+    renderEntry({ isCurrent: true, isLast: true, isMissing: true, label: '未完成' });
     const entry = screen.getByTestId('entry');
     expect(entry).toHaveAttribute('data-current', 'true');
     expect(entry).toHaveAttribute('data-last', 'true');
     expect(entry).toHaveAttribute('data-tone', 'missed');
     expect(entry.querySelector('.gallery-relay-entry-byline')).toHaveTextContent('米粒未完成');
+    expect(screen.getByText('当前棒')).toBeVisible();
+  });
+
+  it('does not announce the end of a story at the last currently visible leg', () => {
+    const view = renderEntry({ isLast: true, form: 'passage' });
+    expect(screen.queryByText('本篇完')).toBeNull();
+    view.unmount();
+    renderEntry({ step: 6, isLast: true, form: 'passage' });
+    expect(screen.getByText('本篇完')).toBeVisible();
   });
 });

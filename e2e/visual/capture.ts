@@ -5,9 +5,12 @@ import { type Locator, type Page } from '@playwright/test';
 
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect, test as baseAppTest } from '../fixtures/app.fixture';
+import { servePlayground } from '../fixtures/playground.fixture';
+import { PLAYGROUND_BUILD_MS } from '../helpers/budgets';
 import { extractRoomCode, pinHomeHero } from '../helpers/home';
 import { anySeatTestId } from '../helpers/ui';
 import { expectAvatarShapes, expectPageArtDecoded } from './avatarShapeProbe';
+import { plannedProjection, readProjection, registerOrigin } from './previewProjection';
 import { isRoomScene } from './roomScene';
 
 /**
@@ -44,7 +47,20 @@ const pinnedHomeHero = {
   },
 };
 
-export const test = baseAppTest.extend(failOnPageError).extend(pinnedHomeHero);
+export const test = baseAppTest
+  .extend(failOnPageError)
+  .extend(pinnedHomeHero)
+  .extend<object, { playground: string }>({
+    playground: [
+      async ({ browserName: _browserName }, use) => {
+        await servePlayground(async (origin) => {
+          registerOrigin(origin);
+          await use(origin);
+        }, false);
+      },
+      { scope: 'worker', auto: true, timeout: PLAYGROUND_BUILD_MS },
+    ],
+  });
 
 /** Opens every closed fold (`Disclosure`) inside `scope`, one summary press each. */
 export async function openEveryFold(scope: Locator): Promise<void> {
@@ -72,7 +88,8 @@ async function expectRoomTitleFits(page: Page): Promise<void> {
   await expect(title).toBeVisible();
   const roomCode = await extractRoomCode(page);
   await expect(title).toHaveText(`房间 ${roomCode}`);
-  expect(new URL(page.url()).pathname).toBe(`/room/${roomCode}`);
+  const projection = await readProjection(page);
+  expect(projection ? projection.route : new URL(page.url()).pathname).toBe(`/room/${roomCode}`);
   await title.evaluate(async (element) => {
     await element.ownerDocument.fonts.ready;
   });
@@ -80,27 +97,67 @@ async function expectRoomTitleFits(page: Page): Promise<void> {
   await expect(title).toBeInViewport({ ratio: 1 });
 }
 
-/** The one fixed image served for every game's protected drawing media in these fixtures. */
-const DRAWING_FIXTURE = path.join(__dirname, '../fixtures/pictionary-drawing.png');
+/** Check the two printed characters and arrow, including the board beneath open sheets. */
+async function expectBookmarkFits(page: Page) {
+  const title = page.getByTestId(TESTIDS.roomGameSummaryTitle);
+  if (!(await title.isVisible())) return;
+  const bookmark = await title.evaluate((element) => {
+    const button = element.querySelector('button');
+    if (!button) return null;
+    const arrow = button.querySelector('svg');
+    if (!arrow) throw new Error('Missing bookmark arrow');
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    const glyphs = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (arrow.contains(node)) continue;
+      const range = document.createRange();
+      for (let i = 0; i < (node.textContent?.length ?? 0); i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        glyphs.push(range.getBoundingClientRect());
+      }
+    }
+    const [first, second] = glyphs;
+    if (glyphs.length !== 2 || !first || !second) throw new Error('Expected two bookmark glyphs');
+    return {
+      advance: second.top - first.top,
+      font: parseFloat(getComputedStyle(button.firstElementChild ?? button).fontSize),
+      arrowOffset: arrow.getBoundingClientRect().top - second.top,
+      left: button.getBoundingClientRect().left,
+    };
+  });
+  if (!bookmark) return;
+  expect(bookmark.advance).toBeGreaterThanOrEqual(bookmark.font);
+  expect(bookmark.arrowOffset).toBeGreaterThanOrEqual(bookmark.font);
+  const tally = page.getByTestId(TESTIDS.sheriffElectionHud).getByTestId(TESTIDS.actionMessage);
+  if (await tally.isVisible()) {
+    const right = await tally.evaluate((element) => element.getBoundingClientRect().right);
+    expect(right).toBeLessThanOrEqual(bookmark.left);
+  }
+}
 
-/**
- * Answers a drawing game's protected drawing media with the fixed image (the fixtures' drawings
- * have no object in storage), or, with `failed`, with a server error.
- */
-export async function serveDrawings(
-  page: Page,
-  game: 'pictionary' | 'drawbluff' | 'drawguess',
-  { failed = false } = {},
-): Promise<void> {
-  // Answered here without reaching the worker: the fixture room has no stored drawing, and a
-  // round trip would leave the request open long enough for a page lifecycle abort to drop it.
-  await page.route(`**/api/games/${game}/rooms/*/media/*`, (route) =>
-    route.fulfill(
-      failed
-        ? { status: 500, body: '' }
-        : { status: 200, contentType: 'image/png', path: DRAWING_FIXTURE },
-    ),
+/** Check both directions after capture without changing the next checkpoint's state. */
+export async function expectBookmarkToggle(page: Page, expanded: boolean) {
+  const toggle = page.getByTestId(TESTIDS.roomGameSummaryToggle);
+  await expect(toggle).toHaveAttribute('aria-expanded', String(expanded));
+  for (const next of [!expanded, expanded]) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', String(next));
+    await expectBookmarkFits(page);
+  }
+}
+
+/** The first ballot has two candidates and ten eligible voters. */
+export async function expectFirstBallotHeading(page: Page) {
+  const hud = page.getByTestId(TESTIDS.sheriffElectionHud);
+  await expect(hud.getByTestId(TESTIDS.sheriffElectionHudPhase)).toHaveText(
+    /白天\s*·\s*警长竞选\s*首轮投票中/,
   );
+  const tally = hud.getByTestId(TESTIDS.actionMessage);
+  await expect(tally).toBeVisible();
+  await expect(tally).toHaveText(/已投\s*0\s*\/\s*10\s*票/);
+  await expect(page.getByTestId(TESTIDS.roomGameSummaryToggle)).toBeVisible();
+  await expectBookmarkFits(page);
 }
 
 /** Waits until every drawing on the page has decoded its image. */
@@ -189,8 +246,42 @@ export async function expectPage(
     await settleFiniteAnimations(page);
   }
   const hasHeader = await page.getByTestId(TESTIDS.roomHeader).isVisible();
-  if (hasHeader) await expectRoomTitleFits(page);
+  if (hasHeader) {
+    await expectRoomTitleFits(page);
+    await expectBookmarkFits(page);
+  }
   const hideRandomText = !isRoomScene(page) && (hasHeader || randomText === 'hide');
+  const room = await readProjection(page);
+  const viewport = page.viewportSize();
+  if (room && viewport) {
+    const planned = plannedProjection(page);
+    const capture = {
+      provider: 'preview',
+      recipeVersion: 1,
+      checkpoint: name,
+      targetSeat: null,
+      project: test.info().project.name,
+      textPercent: 100,
+    };
+    if (planned) {
+      test.info().annotations.push({
+        type: 'visual-intent',
+        description: JSON.stringify({ ...capture, ...planned }),
+      });
+    }
+    test.info().annotations.push({
+      type: 'visual-checkpoint',
+      description: JSON.stringify({
+        group: room.group,
+        scene: room.scene,
+        actor: room.actor,
+        seat: room.seat,
+        ...viewport,
+        ...capture,
+        recipe: room.recipe,
+      }),
+    });
+  }
   await expect(page).toHaveScreenshot(`${name}.png`, {
     fullPage: extent === 'page',
     mask: [...(randomText === 'mask' ? [page.getByTestId(TESTIDS.settingsEmail)] : []), ...mask],

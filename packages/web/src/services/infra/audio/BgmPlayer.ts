@@ -23,8 +23,9 @@
 
 import { shuffleArray } from '@game-judge/game-engine/platform/random';
 
-import { BGM_VOLUME, playbackSource } from '@/features/product/model/BgmCatalog';
+import { BGM_TRACKS, BGM_VOLUME, playbackSource } from '@/features/product/model/BgmCatalog';
 import { playbackUrl, prepareAudio } from '@/platform/assets/preload';
+import type { BgmObserver, BgmSignal } from '@/platform/diagnostics/roomEvents';
 import { isCaughtError } from '@/utils/caughtError';
 import { handleError } from '@/utils/errorPipeline';
 import { audioLog } from '@/utils/logger';
@@ -34,6 +35,7 @@ import { getUnlockedBgmElement } from './webAudioUnlock';
 
 /** Brief silence between playlist tracks so the listener notices the transition. */
 const PLAYLIST_GAP_MS = 2000;
+const PROGRESS_CHECK_MS = 5000;
 
 /** Use the playback codec for speculation too, without requesting both encodings. */
 function prepareTracks(urls: readonly string[]): () => void {
@@ -78,6 +80,54 @@ export class BgmPlayer {
   #currentIndex = 0;
   #isPlaylist = false;
   #volume = BGM_VOLUME;
+  #observe: BgmObserver | undefined;
+  #stopMonitoring: (() => void) | undefined;
+
+  #report(bgmStage: BgmSignal['bgmStage'], audio = this.#element): void {
+    if (!this.#observe) return;
+    const url = this.#playlist[this.#currentIndex];
+    this.#observe({
+      bgmStage,
+      bgmTrack: BGM_TRACKS.find((track) => track.url === url)?.id,
+      audioContextState: this.#routing?.context.state ?? 'unavailable',
+      volumePercent: Math.round(this.#volume * 100),
+      visible: !document.hidden,
+      ...(audio && {
+        positionMs: Math.round(audio.currentTime * 1000),
+        mediaReadyState: audio.readyState,
+        mediaPaused: audio.paused,
+        ...(Number.isFinite(audio.duration) && {
+          trackDurationMs: Math.round(audio.duration * 1000),
+        }),
+      }),
+    });
+  }
+
+  // Sample independently of timeupdate: a frozen element may never emit another event.
+  #monitor(audio: HTMLAudioElement): void {
+    this.#stopMonitoring?.();
+    const context = this.#routing?.context;
+    if (!this.#observe || !context) return;
+    let position = audio.currentTime;
+    let stalled = false;
+    let progressed = false;
+    const changed = () => this.#report('context');
+    context.addEventListener('statechange', changed);
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      const moving = audio.currentTime !== position && !audio.paused && context.state === 'running';
+      position = audio.currentTime;
+      if (!moving && !stalled) this.#report('stalled');
+      if (moving && (stalled || !progressed)) this.#report(stalled ? 'recovered' : 'progress');
+      stalled = !moving;
+      progressed ||= moving;
+    }, PROGRESS_CHECK_MS);
+    this.#stopMonitoring = () => {
+      clearInterval(timer);
+      context.removeEventListener('statechange', changed);
+      this.#stopMonitoring = undefined;
+    };
+  }
   #gapTimer: ReturnType<typeof setTimeout> | null = null;
 
   #element: HTMLAudioElement | null = null;
@@ -129,7 +179,7 @@ export class BgmPlayer {
    * Start BGM playback; a no-op while already playing.
    * @param urls - One URL = loop mode; several = playlist (shuffle + sequential).
    */
-  start(urls: readonly string[]): void {
+  start(urls: readonly string[], observe?: BgmObserver): void {
     if (this.#active) {
       audioLog.debug('BGM already playing, skipping');
       return;
@@ -138,6 +188,7 @@ export class BgmPlayer {
       throw new Error('[FAIL-FAST] BGM start called without tracks');
     }
 
+    this.#observe = observe;
     this.#isPlaylist = urls.length > 1;
     const plan = this.#plan;
     this.#playingPlan =
@@ -160,6 +211,9 @@ export class BgmPlayer {
 
   /** Stops playback; the shared context and the element↔source binding stay alive for reuse. */
   stop(): void {
+    if (this.#active && !this.#gapTimer) this.#report('stopped');
+    this.#stopMonitoring?.();
+    this.#observe = undefined;
     this.#active = false;
     this.#nextCycle = undefined;
     const plan = this.#playingPlan;
@@ -180,8 +234,10 @@ export class BgmPlayer {
 
   /** Pauses the current track (page hidden). */
   pause(): void {
+    this.#stopMonitoring?.();
     this.#playGeneration += 1;
     this.#element?.pause();
+    if (!this.#gapTimer) this.#report('paused');
   }
 
   /** Resumes the current track (page visible again) if BGM is playing. */
@@ -194,12 +250,15 @@ export class BgmPlayer {
   }
 
   #play(audio: HTMLAudioElement, attempt: string): void {
+    this.#report('requested', audio);
+    this.#monitor(audio);
     const generation = ++this.#playGeneration;
     const trackIndex = this.#currentIndex;
     const track = audio.src;
     audio.play().then(
       () => {
         if (generation !== this.#playGeneration) return;
+        this.#report('started', audio);
         this.#setPlaying(true);
         audioLog.debug('BGM playback started', { trackIndex });
       },
@@ -222,6 +281,7 @@ export class BgmPlayer {
           return;
         }
         audioLog.warn('BGM play request failed; stopping', details, error);
+        this.#report('failed', audio);
         const alertMessage = playbackFailureMessage(error, audio.error);
         this.stop();
         handleError(error, {
@@ -251,6 +311,7 @@ export class BgmPlayer {
     try {
       this.#playTrack(url, !this.#isPlaylist);
     } catch (error) {
+      this.#report('failed');
       this.stop();
       throw error;
     }
@@ -274,6 +335,7 @@ export class BgmPlayer {
   #playTrack(url: string, loop: boolean): void {
     const routing = this.#acquireRouting();
     if (!routing) {
+      this.#report('failed');
       audioLog.error(
         'BgmPlayer: no shared AudioContext available — webAudioUnlock may not have fired',
       );
@@ -347,6 +409,7 @@ export class BgmPlayer {
     if (this.#trackEndFired) return;
     this.#trackEndFired = true;
     if (!this.#active) return;
+    this.#stopMonitoring?.();
 
     this.#playGeneration += 1;
     this.#element?.pause();

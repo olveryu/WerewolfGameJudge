@@ -30,4 +30,14 @@ describe('WholeTermsText', () => {
     );
     expect(container.innerHTML).toBe('<p>天黑请闭眼</p>');
   });
+
+  it('respects supplied groups without inferring name boundaries in plain prose', () => {
+    const parts = ['9 号 · 小雨 晚安', ' ', '查验', ' ', '10 号 · 旅人，', '等待确认'];
+    expect(termsOf(parts.join(''))).toEqual(['9 号', '10 号']);
+    const { container } = render(<WholeTermsText text={parts} />);
+    expect(container.textContent).toBe(parts.join(''));
+    expect([...container.querySelectorAll('.whole-term')].map((term) => term.textContent)).toEqual(
+      parts.filter((part) => part !== ' '),
+    );
+  });
 });

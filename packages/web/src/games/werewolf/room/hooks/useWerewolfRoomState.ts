@@ -297,7 +297,7 @@ export function useWerewolfRoomState(
     audio,
     isHost,
     lifecycle: resolveWerewolfBgmLifecycle(state),
-    roomCode,
+    room,
     logger: werewolfRuntimeLog,
   });
   const orchestration = useWerewolfAudioOrchestration({ session, isHost, audio });

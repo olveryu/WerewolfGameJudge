@@ -45,18 +45,25 @@ function nameOf(seat: number): string {
 /** The plain-data block a leg prints as, per the document's rules. */
 function expectedLeg(entry: PictionaryEntry, index: number) {
   const caption = `第 ${index + 1} 棒 · ${nameOf(entry.authorSeat)}`;
+  const relay = {
+    step: index + 1,
+    stepTotal: 4,
+    author: nameOf(entry.authorSeat),
+    form: index % 2 === 0 ? 'word' : 'drawing',
+  };
   switch (entry.kind) {
     case 'text':
       return {
         kind: 'paragraph',
+        relay,
         caption,
         text: pictionaryTestText(index, entry.authorSeat),
         isMissing: false,
       };
     case 'drawing':
-      return { kind: 'image', assetId: entry.id, caption, aspectRatio: 4 / 3 };
+      return { kind: 'image', assetId: entry.id, relay, caption, aspectRatio: 4 / 3 };
     case 'missed':
-      return { kind: 'paragraph', caption, text: MISSED_LEG_TEXT, isMissing: true };
+      return { kind: 'paragraph', relay, caption, text: MISSED_LEG_TEXT, isMissing: true };
   }
 }
 
@@ -94,7 +101,6 @@ describe('toPictionaryReviewDocument', () => {
       roundKey: 'round-1',
       kicker: '第 1 轮 · 画册',
       fileStem: 'pictionary-ABCD-1',
-      footer: '本局复盘由对局记录自动生成',
     });
   });
 
@@ -105,7 +111,7 @@ describe('toPictionaryReviewDocument', () => {
       ended.chains.map(pictionaryAlbumPageKey),
     );
     expect(document.pages.map((page) => page.label)).toEqual(
-      ended.chains.map((chain, index) => `第 ${index + 1} 篇 · ${nameOf(chain.originSeat)} 的画册`),
+      ended.chains.map((chain, index) => `第 ${index + 1} 册 · ${nameOf(chain.originSeat)} 的画册`),
     );
   });
 
@@ -118,10 +124,11 @@ describe('toPictionaryReviewDocument', () => {
         'text',
         'drawing',
       ]);
-      expect(pages[chainIndex]?.blocks).toEqual(chain.entries.map(expectedLeg));
+      expect(pages[chainIndex]?.blocks).toMatchObject(chain.entries.map(expectedLeg));
     });
     const originSeat = ended.chains[0]!.originSeat;
-    expect(pages[0]?.blocks[0]).toEqual({
+    expect(pages[0]?.blocks[0]).toMatchObject({
+      relay: { label: '出题' },
       kind: 'paragraph',
       caption: `第 1 棒 · ${nameOf(originSeat)}`,
       text: pictionaryTestText(0, originSeat),
@@ -150,10 +157,11 @@ describe('toPictionaryReviewDocument', () => {
     );
     expect(missedLegs.sort()).toEqual([0, 1, 2]);
     state.chains.forEach((chain, chainIndex) => {
-      expect(pages[chainIndex]?.blocks).toEqual(chain.entries.map(expectedLeg));
+      expect(pages[chainIndex]?.blocks).toMatchObject(chain.entries.map(expectedLeg));
     });
     const missedPrompt = state.chains.findIndex((chain) => chain.originSeat === 1);
-    expect(pages[missedPrompt]?.blocks[0]).toEqual({
+    expect(pages[missedPrompt]?.blocks[0]).toMatchObject({
+      relay: { label: '未完成' },
       kind: 'paragraph',
       caption: `第 1 棒 · ${nameOf(1)}`,
       text: MISSED_LEG_TEXT,
@@ -168,9 +176,13 @@ describe('toPictionaryReviewDocument', () => {
     const document = build({ ...ended, chains: [album, ...rest] });
     expect(() => assertReviewDocument(document)).not.toThrow();
 
-    const label = `第 1 篇 · ${nameOf(album.originSeat)} 的画册`;
+    const label = `第 1 册 · ${nameOf(album.originSeat)} 的画册`;
     const parts = document.pages.filter((page) => page.label?.startsWith(label));
     expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((part) => part.relay?.key === album.id)).toBe(true);
+    expect(parts.map((part) => part.continuation)).toEqual(
+      parts.map((_, index) => ({ part: index + 1, total: parts.length })),
+    );
     expect(parts.map((page) => [page.key, page.label])).toEqual(
       parts.map((_, index) => [
         index === 0 ? pictionaryAlbumPageKey(album) : `${album.id}:part-${index + 1}`,

@@ -123,22 +123,27 @@
 
 .room-board-information {
   display: grid;
-  gap: var(--space-small);
-  /* A shadow scroller in the split arrangement (scrollEdge.ts): the gap beside its shadows and the
-     padding above them. */
-  --shadow-scroller-gap: var(--space-small);
+  /* The gapless grid uses the shadow scroller's 0px default for its negative margins. */
   --shadow-scroller-inset-start: var(--space-medium);
   padding: var(--space-medium) var(--space-medium) 0;
 }
 
-.room-board-information:has(> .room-game-summary) {
+.room-workspace-banner {
+  display: grid;
+  min-inline-size: 0;
+  flex: none;
+}
+.room-workspace-banner,
+.room-board-information {
+  --lobby-height: calc(var(--size-avatar-xl) + var(--space-tight) + var(--space-micro));
+  --bookmark-space: calc(var(--size-min-touch-target) + var(--space-small));
   position: relative;
   /* Scroll the expanded board without shrinking the header below its wrapped prompt. */
+  grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
   gap: 0;
-  --shadow-scroller-gap: 0;
 }
-.room-board-information:has(> .room-game-summary) > .room-board-status[data-lobby]::after {
+.room-board-status[data-lobby]::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
@@ -150,7 +155,6 @@
   pointer-events: none;
 }
 .room-board-status[data-lobby] {
-  --lobby-height: calc(var(--size-avatar-xl) + var(--space-tight) + var(--space-micro));
   --room-status-frame-opacity: 0;
   --room-status-paper: transparent;
   --lobby-accent: var(--color-seal);
@@ -181,8 +185,25 @@
   mask-composite: intersect;
   pointer-events: none;
 }
-.room-board-information:has(.room-game-summary-chevron) > .room-board-status[data-lobby] {
-  padding-inline-end: calc(var(--size-min-touch-target) + var(--space-small));
+.room-board-status[data-lobby],
+.room-board-information .room-status-scene {
+  padding-inline-end: var(--bookmark-space);
+  min-block-size: var(--lobby-height);
+}
+.room-banner-copy {
+  color: var(--lobby-accent);
+  font-size: var(--font-secondary);
+  font-weight: var(--weight-normal);
+  line-height: var(--line-secondary);
+  overflow-wrap: anywhere;
+}
+.room-banner-copy :is(h2, h3, h4) {
+  margin: var(--space-tight) 0 0;
+  color: var(--lobby-title);
+  font-size: var(--font-title);
+  font-weight: var(--weight-bold);
+  text-wrap: balance;
+  line-height: var(--line-title);
 }
 .room-workspace {
   flex: 1;

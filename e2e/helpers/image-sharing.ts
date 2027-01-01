@@ -113,9 +113,7 @@ export async function expectWeChatImageShare(
     await open.click();
     const shareButton = page.getByTestId(TESTIDS.roomReviewShareButton);
     await expect(shareButton).toBeEnabled({ timeout: REVIEW_CAPTURE_TIMEOUT_MS });
-    await expect(shareButton).toHaveText(
-      count === 1 ? '保存／分享图片' : `保存／分享全部 ${count} 页`,
-    );
+    await expect(shareButton).toHaveText('分享整局');
     await shareButton.click();
     await expect.poll(() => previews.length, { timeout: REVIEW_UPLOAD_TIMEOUT_MS }).toBe(1);
     await expect(shareButton).toBeEnabled();

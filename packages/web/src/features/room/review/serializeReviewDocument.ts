@@ -4,16 +4,10 @@
  * cross-game contract compare documents through this one projection.
  */
 
-import type { ReviewBlock, RoomReviewDocument, RoomReviewPage } from './types';
+import type { ReviewBlock, ReviewImageBlock, RoomReviewDocument, RoomReviewPage } from './types';
 
 type SerializedBlock =
-  | Exclude<ReviewBlock, { readonly kind: 'image' }>
-  | {
-      readonly kind: 'image';
-      readonly assetId: string;
-      readonly caption: string;
-      readonly aspectRatio: number;
-    };
+  Exclude<ReviewBlock, { readonly kind: 'image' }> | Omit<ReviewImageBlock, 'load'>;
 
 interface SerializedPage extends Omit<RoomReviewPage, 'blocks'> {
   readonly blocks: readonly SerializedBlock[];
@@ -29,6 +23,8 @@ function serializeBlock(block: ReviewBlock): SerializedBlock {
     kind: 'image',
     assetId: block.assetId,
     caption: block.caption,
+    ...(block.relay && { relay: block.relay }),
+    ...(block.credit && { credit: block.credit }),
     aspectRatio: block.aspectRatio,
   };
 }

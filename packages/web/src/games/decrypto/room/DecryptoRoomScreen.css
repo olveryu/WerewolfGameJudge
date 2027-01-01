@@ -1072,7 +1072,6 @@
 }
 
 .decrypto-status-team,
-.decrypto-stage-shell .decrypto-score-team,
 .decrypto-team-title {
   display: flex;
   align-items: center;
@@ -1085,7 +1084,7 @@
   line-height: var(--line-heading);
 }
 
-:is(.decrypto-status-team, .decrypto-score-team, .decrypto-team-title) > :first-child {
+:is(.decrypto-status-team, .decrypto-team-title) > :first-child {
   inline-size: var(--size-avatar-md);
   block-size: var(--size-avatar-md);
 }
@@ -1101,8 +1100,7 @@
   transform: rotate(-2deg);
 }
 
-.decrypto-status-strip > li + li,
-.decrypto-score-column + .decrypto-score-column {
+.decrypto-status-strip > li + li {
   border-inline-start: var(--border-width) solid var(--color-border);
 }
 
@@ -1480,19 +1478,6 @@
   padding: var(--space-medium);
 }
 
-.decrypto-ended-card {
-  isolation: isolate;
-  position: relative;
-  display: grid;
-  align-content: center;
-  min-height: calc(var(--size-avatar-xl) + var(--space-xxlarge));
-  gap: var(--space-tight);
-  padding: var(--space-medium) min(38%, 14rem) var(--space-medium) var(--space-medium);
-  box-shadow: var(--shadow-md);
-  background: var(--surface-card-texture) var(--color-background);
-}
-
-.decrypto-ended-card::before,
 .decrypto-team::before {
   content: '';
   position: absolute;
@@ -1505,26 +1490,6 @@
   pointer-events: none;
 }
 
-.decrypto-outcome-art {
-  position: absolute;
-  z-index: var(--layer-brush);
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
-  object-position: right center;
-  mask-image: linear-gradient(to right, transparent 25%, currentColor 86%);
-  opacity: 0.45;
-}
-
-.decrypto-outcome-emblem {
-  position: absolute;
-  inset-inline-end: var(--space-small);
-  width: 32%;
-  align-self: center;
-  rotate: -8deg;
-}
-
 .decrypto-ended-facts {
   display: flex;
   flex-wrap: wrap;
@@ -1533,50 +1498,8 @@
   font-size: var(--font-secondary);
 }
 
-.decrypto-ended-headline {
+.room-banner-copy[data-tint] .decrypto-ended-headline {
   color: var(--team-accent);
-  font-family: var(--font-family-print);
-  font-size: var(--font-hero);
-  font-weight: var(--weight-normal);
-  line-height: var(--line-heading);
-  text-wrap: balance;
-}
-
-.decrypto-ended-card:not([data-tint]) .decrypto-ended-headline {
-  color: var(--color-text);
-}
-
-.decrypto-stage-shell .decrypto-score-table {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-small);
-  margin: 0;
-  padding: 0 0 var(--space-small);
-  border-block-end: var(--border-width) solid var(--color-border);
-  list-style: none;
-}
-
-.decrypto-stage-shell .decrypto-score-column {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-tight);
-  min-width: 0;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-}
-
-.decrypto-stage-shell .decrypto-score-meters {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-medium);
-}
-
-.decrypto-stage-shell .decrypto-score-tiebreak {
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
 }
 
 .decrypto-stage-shell .decrypto-ended-words {
@@ -1599,50 +1522,6 @@
   height: var(--border-width-highlight);
   background: var(--color-text-secondary);
   mask: var(--ink-rule);
-}
-
-.decrypto-stage-shell .decrypto-ended-team-words {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-small);
-}
-
-.decrypto-stage-shell .decrypto-ended-team-label {
-  color: var(--team-accent);
-  font-size: var(--font-body);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-secondary);
-}
-
-.decrypto-stage-shell .decrypto-keyword-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-tight);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.decrypto-stage-shell .decrypto-keyword-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  padding: var(--space-tight);
-  border-block-end: var(--border-width-highlight) solid var(--team-accent);
-  background: linear-gradient(var(--team-tint), var(--color-surface));
-  box-shadow: var(--shadow-sm);
-  font-size: var(--font-body);
-  font-weight: var(--weight-bold);
-  line-height: var(--line-subtitle);
-  overflow-wrap: anywhere;
-}
-
-.decrypto-ended-number {
-  color: var(--team-accent);
-  font-size: var(--font-title);
 }
 
 .decrypto-stage-hud .room-stage-chip[data-tone='accent'] {

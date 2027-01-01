@@ -110,9 +110,7 @@ for (const viewport of [
         await player.actionZone.getByTestId(TESTIDS.roomReviewOpenButton).click();
         await expect(playerPage.getByTestId(TESTIDS.roomReviewDialog)).toContainText('率先出完');
         await expect(
-          playerPage
-            .getByTestId(TESTIDS.roomReviewDialog)
-            .getByTestId(TESTIDS.roomReviewRosterRow(0)),
+          playerPage.getByTestId(TESTIDS.roomReviewDialog).getByTestId(TESTIDS.roomRankingChampion),
         ).toContainText('出对 5');
         await closeReviewDialog(playerPage);
         // Read once, it stays in the zone as a secondary key (用户 2026-12-05).

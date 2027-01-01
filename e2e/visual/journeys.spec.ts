@@ -22,6 +22,7 @@ import { HomePage } from '../pages/HomePage';
 import { RoomPage } from '../pages/RoomPage';
 import { expectPageArtDecoded } from './avatarShapeProbe';
 import {
+  expectBookmarkToggle,
   expectHeldKeysReadable,
   expectNoInlineOverflow,
   expectPage,
@@ -654,6 +655,7 @@ test.describe('Visual — signed-in pages', () => {
     await room.expectSeatCount(12);
     await room.expectSeatOccupied(11);
     await expectPage(page, 'werewolf-room-lobby-12', { avatars: true });
+    await expectBookmarkToggle(page, true);
   });
 
   // A step of a panel's flow is pushed in the same sheet (docs/DESIGN.md「浮层」): its back key

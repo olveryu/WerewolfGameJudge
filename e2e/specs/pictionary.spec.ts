@@ -359,8 +359,8 @@ test.describe('Pictionary', () => {
           await expect(shareButton).toHaveText('分享本篇画册');
           await shareButton.click();
           const review = page.getByTestId(TESTIDS.roomReviewDialog);
-          await expect(review).toContainText(`第 ${albumIndex + 1} 篇 · `);
-          await expect(review).toContainText('第 4 棒');
+          await expect(review).toContainText(`第 ${albumIndex + 1} 册 · `);
+          await expect(review).toContainText('第 4 / 4 棒，');
           const drawings = review.getByTestId(TESTIDS.roomReviewImage);
           await expect(drawings).toHaveCount(2);
           await expectColorRows(drawings.first());
@@ -379,7 +379,10 @@ test.describe('Pictionary', () => {
               ),
             )
             .toBe(true);
-          // 「仅分享本页」 appears once the background capture of the pages is ready.
+          // 「分享本册」 exports the selected album, including any continuation pages.
+          await expect(review.getByTestId(TESTIDS.roomReviewSharePageButton)).toHaveText(
+            '分享本册',
+          );
           const png = await downloadReviewImage(
             page.getByTestId(TESTIDS.roomReviewSharePageButton),
             `pictionary-${roomCode}-1-p${albumIndex + 1}.png`,
@@ -389,11 +392,11 @@ test.describe('Pictionary', () => {
           await closeReviewDialog(page);
         }
       });
-      await test.step('upload every album PNG for WeChat despite an unrelated pending image', async () => {
+      await test.step('upload all four albums in one WeChat PNG despite an unrelated pending image', async () => {
         await expectWeChatImageShare(
           hostPage,
           { testId: TESTIDS.pictionaryGalleryShareButton, label: '分享本篇画册' },
-          PLAYER_COUNT,
+          1,
         );
       });
     } finally {

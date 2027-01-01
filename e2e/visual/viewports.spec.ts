@@ -1,6 +1,6 @@
 import { type Page } from '@playwright/test';
 
-import { UNDERCOVER_TEST_WORD_PAIR } from '../../packages/web/src/test-utils/undercoverState';
+import { roomReference } from '../../packages/web/preview/roomReferences';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { closeAll, createPlayerContexts, expect } from '../fixtures/app.fixture';
 import { probeTargets } from '../helpers/reachability';
@@ -15,18 +15,7 @@ import {
   stableGeometry,
   test,
 } from './capture';
-import {
-  avalonNominationFixture,
-  avalonVoteFixture,
-  drawbluffScreenFixture,
-  drawGuessAnsweringFixture,
-  fibkingViewingFixture,
-  pictionaryScreenFixture,
-  undercoverViewingFixture,
-  werewolfAvengerViewingFixture,
-  werewolfSeerChoosingFixture,
-  werewolfSheriffVoteFixture,
-} from './room-fixtures';
+import { enterDrawbluffScene } from './previewProjection';
 import { enterWerewolfFixtureRoom, enterWerewolfNightFixtureRoom } from './roomFlows';
 import { enterFixtureRoom } from './roomScene';
 
@@ -34,7 +23,7 @@ interface ViewportScreen {
   readonly name: string;
   readonly avatars: boolean;
   readonly drawing?: { readonly frame: string; readonly canvas: string };
-  readonly open: (page: Page) => Promise<void>;
+  readonly open: (page: Page, playground?: string) => Promise<void>;
 }
 
 /**
@@ -46,13 +35,13 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
   {
     name: 'werewolf-viewing-12',
     avatars: true,
-    open: (page) => enterWerewolfFixtureRoom(page, werewolfAvengerViewingFixture('first')),
+    open: (page) => enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-first')),
   },
   {
     name: 'werewolf-night-seer-choosing',
     avatars: true,
     open: async (page) => {
-      await enterWerewolfNightFixtureRoom(page, werewolfSeerChoosingFixture());
+      await enterWerewolfNightFixtureRoom(page, roomReference('werewolf', 'ref-seer'));
       await expect(page.getByTestId(TESTIDS.roomActionZonePortrait)).toBeVisible();
     },
   },
@@ -61,7 +50,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
     name: 'werewolf-sheriff-vote-seats',
     avatars: true,
     open: async (page) => {
-      await enterWerewolfFixtureRoom(page, werewolfSheriffVoteFixture());
+      await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-sheriff'));
       await expect(
         new RoomPage(page).actionZone.getByTestId(TESTIDS.sheriffOpenVoteButton),
       ).toBeVisible();
@@ -72,7 +61,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
     name: 'avalon-nomination',
     avatars: true,
     open: async (page) => {
-      await enterFixtureRoom(page, 'avalon', avalonNominationFixture());
+      await enterFixtureRoom(page, 'avalon', roomReference('avalon', 'ref-nomination'));
     },
   },
   {
@@ -80,7 +69,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
     drawing: { frame: TESTIDS.drawGuessTaskFrame, canvas: TESTIDS.drawGuessDrawingCanvas },
     avatars: true,
     open: async (page) => {
-      await enterFixtureRoom(page, 'drawguess', drawGuessAnsweringFixture());
+      await enterFixtureRoom(page, 'drawguess', roomReference('drawguess', 'ref-drawing'));
       await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawGuessDrawingCanvas));
     },
   },
@@ -89,7 +78,7 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
     drawing: { frame: TESTIDS.pictionaryStageFrame, canvas: TESTIDS.pictionaryDrawingCanvas },
     avatars: true,
     open: async (page) => {
-      await enterFixtureRoom(page, 'pictionary', pictionaryScreenFixture('draw'));
+      await enterFixtureRoom(page, 'pictionary', roomReference('pictionary', 'ref-draw'));
       await expectDrawingAtFourThree(page.getByTestId(TESTIDS.pictionaryDrawingCanvas));
     },
   },
@@ -97,8 +86,9 @@ const ROOM_ARRANGEMENT_SCREENS: readonly ViewportScreen[] = [
     name: 'drawbluff-drawing',
     drawing: { frame: TESTIDS.drawbluffDrawingTask, canvas: TESTIDS.drawbluffCanvas },
     avatars: true,
-    open: async (page) => {
-      await enterFixtureRoom(page, 'drawbluff', drawbluffScreenFixture('drawing'));
+    open: async (page, playground) => {
+      if (!playground) throw new Error('Missing Playground for drawing geometry');
+      await enterDrawbluffScene(page, playground, 'drawing');
       await expect(page.getByTestId(TESTIDS.drawbluffDrawingTask)).toBeVisible();
       await expectDrawingAtFourThree(page.getByTestId(TESTIDS.drawbluffCanvas));
     },
@@ -111,18 +101,14 @@ const UNIQUE_SCREENS: readonly ViewportScreen[] = [
     name: 'undercover-viewing',
     avatars: true,
     open: async (page) => {
-      await enterFixtureRoom(
-        page,
-        'undercover',
-        undercoverViewingFixture('civilian', UNDERCOVER_TEST_WORD_PAIR),
-      );
+      await enterFixtureRoom(page, 'undercover', roomReference('undercover', 'ref-civilian'));
     },
   },
   {
     name: 'fibking-viewing',
     avatars: true,
     open: async (page) => {
-      await enterFixtureRoom(page, 'fibking', fibkingViewingFixture());
+      await enterFixtureRoom(page, 'fibking', roomReference('fibking', 'ref-viewing'));
     },
   },
   {
@@ -130,7 +116,7 @@ const UNIQUE_SCREENS: readonly ViewportScreen[] = [
     avatars: true,
     open: async (page) => {
       // The ballot opens by itself for a seat that can still vote (AvalonRoomScreen.tsx).
-      await enterFixtureRoom(page, 'avalon', avalonVoteFixture());
+      await enterFixtureRoom(page, 'avalon', roomReference('avalon', 'ref-vote'));
       await expect(page.getByTestId(TESTIDS.avalonVoteModal)).toBeVisible();
     },
   },
@@ -221,9 +207,9 @@ test.describe('Visual — resize a live room', { tag: '@viewports' }, () => {
   });
 
   for (const screen of ROOM_ARRANGEMENT_SCREENS) {
-    test(`${screen.name} keeps content and controls in bounds`, async ({ app }) => {
+    test(`${screen.name} keeps content and controls in bounds`, async ({ app, playground }) => {
       const { page } = app;
-      await screen.open(page);
+      await screen.open(page, playground);
       const representative = [
         'werewolf-viewing-12',
         'avalon-nomination',

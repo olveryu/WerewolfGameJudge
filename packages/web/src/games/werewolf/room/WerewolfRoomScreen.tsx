@@ -337,17 +337,14 @@ function WerewolfRoomContent(
             />
           ),
         beforeSeatBoard: (
-          <>
-            {!useConfigurationDialog && (
-              <RoomGameSummary
-                title="狼人杀"
-                lineup={{ sections: boardSections, onRolePress: openSkillPreview }}
-                playerCount={seatCount}
-                settings={settings}
-                collapsed={viewing}
-              />
-            )}
-          </>
+          <RoomGameSummary
+            key={status}
+            title="狼人杀"
+            lineup={{ sections: boardSections, onRolePress: openSkillPreview }}
+            playerCount={seatCount}
+            settings={settings}
+            collapsed={viewing || useConfigurationDialog}
+          />
         ),
       }}
       leadingExtraActions={

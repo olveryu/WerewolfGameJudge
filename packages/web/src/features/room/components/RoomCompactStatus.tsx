@@ -1,8 +1,7 @@
 import './RoomCompactStatus.css';
 
-import compass from '@/assets/journal/compass.svg';
-import flag from '@/assets/journal/flag.svg';
-import pines from '@/assets/journal/pines.svg';
+import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
+
 import { ActionArt } from '@/components/ActionArt';
 import { IonIcon, type IoniconName } from '@/components/icons/IonIcon';
 import { InkIcon } from '@/components/InkIcon';
@@ -16,6 +15,7 @@ import type {
 } from '@/features/room/model/RoomBoardStatus';
 
 import { PendingSeatsRow } from './PendingSeatsRow';
+import { RoomBanner } from './RoomBanner';
 import { RoomCount } from './RoomCount';
 import { RoomTracks } from './RoomTracks';
 import { StageSettleCountdown } from './StageSettleCountdown';
@@ -28,6 +28,8 @@ import { StageSettleCountdown } from './StageSettleCountdown';
  * progress. Callers never choose which element carries it.
  */
 export function RoomCompactStatus({
+  gameType,
+  ink,
   paper,
   context,
   contextHeading,
@@ -36,6 +38,7 @@ export function RoomCompactStatus({
   stepDeadlineAt = null,
   progress,
   primaryTally,
+  isResult,
   pendingSeats,
   icon,
   notices,
@@ -46,14 +49,17 @@ export function RoomCompactStatus({
   contextTestId,
   footnoteTestId,
 }: {
+  readonly gameType?: GameType;
+  readonly ink?: boolean;
   readonly paper?: RoomBoardStatusModel['paper'];
   readonly context: string | null;
   readonly contextHeading?: string;
   readonly headingEmblem?: string;
-  readonly message: string | null;
+  readonly message: RoomBoardStatusModel['message'];
   readonly stepDeadlineAt?: number | null;
   readonly progress: RoomBoardStatusModel['progress'];
   readonly primaryTally?: boolean;
+  readonly isResult?: boolean;
   readonly pendingSeats: RoomBoardStatusModel['pendingSeats'];
   readonly icon: IoniconName | null;
   readonly notices: readonly RoomStatusNotice[];
@@ -67,6 +73,8 @@ export function RoomCompactStatus({
   const pending =
     pendingSeats && pendingSeats.seats.length > 0 ? <PendingSeatsRow {...pendingSeats} /> : null;
   const hasMessage = (message !== null && message.length > 0) || stepDeadlineAt !== null;
+  const contextIsTitle =
+    context !== null && !primaryTally && (isResult || paper?.verdict !== undefined || !hasMessage);
   const brief = paper?.kind === 'brief';
   const annotateTrack = brief && tracks.some((track) => track.layout === 'cells');
   const tally = progress !== null && (
@@ -88,7 +96,11 @@ export function RoomCompactStatus({
       {(context !== null || (progress !== null && !primaryTally)) && (
         <div className={`room-compact-status-heading ${LEAD_UNIT_CLASS}`}>
           {context !== null && (
-            <span className="room-compact-status-context" data-testid={contextTestId}>
+            <span
+              className="room-compact-status-context"
+              data-testid={contextTestId}
+              data-title={contextIsTitle || undefined}
+            >
               {headingEmblem ? (
                 <InkWash src={headingEmblem} className="room-compact-status-emblem" />
               ) : brief || paper?.verdict ? null : icon === 'checkbox-outline' ? (
@@ -113,10 +125,11 @@ export function RoomCompactStatus({
           {!brief && !primaryTally && tally}
         </div>
       )}
-      {paper?.verdict && <strong>{paper.verdict.reason}</strong>}
+      {paper?.verdict && <span>{paper.verdict.reason}</span>}
       {(primaryTally || hasMessage) && (
         <p
           className={`room-compact-status-message ${LEAD_UNIT_CLASS}`}
+          data-title={!contextIsTitle || undefined}
           aria-live={stepDeadlineAt === null ? 'polite' : 'off'}
           data-testid={primaryTally ? undefined : statusTestId}
         >
@@ -130,6 +143,28 @@ export function RoomCompactStatus({
           )}
         </p>
       )}
+    </>
+  );
+  const art = paper?.illustration ?? paper?.landscape;
+  return (
+    <div className="room-compact-status" data-banner={gameType} data-testid={testId}>
+      {gameType ? (
+        <RoomBanner
+          gameType={gameType}
+          ink={ink}
+          art={
+            paper?.drawing ? (
+              <ActionArt name={paper.drawing} className="room-lobby-art" />
+            ) : art ? (
+              <InkWash src={art} className="room-lobby-art" />
+            ) : undefined
+          }
+        >
+          <div className="room-banner-copy">{header}</div>
+        </RoomBanner>
+      ) : (
+        header
+      )}
       {brief && (paper.hint || progress !== null || pending) && (
         <div className="room-compact-status-detail">
           {paper.hint}
@@ -138,34 +173,6 @@ export function RoomCompactStatus({
         </div>
       )}
       {!brief && pending}
-    </>
-  );
-  return (
-    <div className="room-compact-status" data-paper={paper?.kind} data-testid={testId}>
-      {brief ? (
-        <div className="room-compact-status-brief">
-          {paper.drawing ? (
-            <ActionArt name={paper.drawing} className="room-compact-status-flag" />
-          ) : (
-            <InkWash src={paper.illustration ?? flag} className="room-compact-status-flag" />
-          )}
-          <div>{header}</div>
-          <InkWash
-            src={paper.landscape ?? compass}
-            className={paper.landscape ? 'room-status-landscape' : 'room-compact-status-compass'}
-          />
-        </div>
-      ) : paper?.kind === 'result' ? (
-        <div className="room-compact-status-result ink-scene" data-verdict={paper.verdict?.tone}>
-          <InkWash
-            src={paper.landscape ?? pines}
-            className={paper.landscape ? 'room-status-landscape' : 'ink-landscape'}
-          />
-          {header}
-        </div>
-      ) : (
-        header
-      )}
       {notices.map((notice) => (
         <p className={`room-compact-status-message ${WHOLE_UNIT_CLASS}`} key={notice.key}>
           <WholeTermsText text={notice.text} />

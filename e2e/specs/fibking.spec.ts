@@ -234,7 +234,6 @@ test.describe('FibKing', () => {
       await hostRoom.guessSeat(honestSeat);
       const result = await hostRoom.viewResult();
       expectWordDetails(result, true);
-      await hostRoom.closePublicView();
       // A seated player reviews the ended round （本局复盘）: the word as the
       // headline, with 大聪明 having found 老实人.
       // The guess ended the round on the host; the joiner sees it as a broadcast.

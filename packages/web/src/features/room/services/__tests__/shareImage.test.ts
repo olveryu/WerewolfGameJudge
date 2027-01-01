@@ -73,6 +73,30 @@ describe('shareImagesBase64 in the mini program', () => {
 });
 
 describe('shareImagesBase64 in the browser', () => {
+  it('paces long downloads and waits for the final file in order', async () => {
+    vi.useFakeTimers();
+    try {
+      stubShare(undefined);
+      const saved: string[] = [];
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        saved.push(this.download);
+      });
+      const files = Array.from({ length: 21 }, (_, index) => ({
+        filename: `sheet-${index}.png`,
+        base64: btoa('png'),
+      }));
+      const run = shareImagesBase64(files, 'title');
+      expect(saved).toHaveLength(10);
+      await vi.runAllTimersAsync();
+      await expect(run).resolves.toBe('downloaded');
+      expect(saved).toEqual(files.map((file) => file.filename));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('reports handedOff when the Web Share sheet completes', async () => {
     const share = vi.fn(async () => undefined);
     stubShare(share);

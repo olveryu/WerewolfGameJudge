@@ -3,19 +3,19 @@ import type { Page } from '@playwright/test';
 import type { GameType } from '../../packages/game-engine/src/platform/protocol/gameTypes';
 import { createRoomSnapshot } from '../../packages/game-engine/src/platform/protocol/roomSnapshot';
 import {
-  createCommandDecidedFrame,
   createCommandUnavailableFrame,
   createSyncCurrentFrame,
   createSyncSnapshotFrame,
   parseClientFrame,
 } from '../../packages/game-engine/src/platform/realtime/protocol';
+import type { RoomFixture } from '../../packages/web/preview/room-fixtures';
 import { prefixedStorageKey } from '../../packages/web/src/platform/storage/localStorage';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { expect } from '../fixtures/app.fixture';
 import { gotoWithRetry } from '../helpers/ui';
 import { waitForRoomScreenReady } from '../helpers/waits';
 import { RoomPage } from '../pages/RoomPage';
-import type { RoomFixture } from './room-fixtures';
+import { openReference } from './previewProjection';
 
 const ROOM_CODE = '4827';
 const ROOM_ID = 'visual-room-4827';
@@ -40,7 +40,7 @@ function bindViewer(value: unknown, viewer: string, userId: string): unknown {
 }
 
 async function serveScene(page: Page, fixture: RoomFixture): Promise<void> {
-  const { state, identity, commandRejection } = fixture;
+  const { state, identity } = fixture;
   if (state.hostUserId !== identity.hostUserId || state.roomCode !== identity.roomCode) {
     throw new Error(`Fixture identity disagrees with ${state.gameType} engine state`);
   }
@@ -94,14 +94,7 @@ async function serveScene(page: Page, fixture: RoomFixture): Promise<void> {
         return;
       }
       const { commandId } = frame;
-      const reply =
-        commandRejection === undefined
-          ? createCommandUnavailableFrame(commandId)
-          : createCommandDecidedFrame(commandId, {
-              kind: 'rejected',
-              commandId,
-              reason: commandRejection,
-            });
+      const reply = createCommandUnavailableFrame(commandId);
       ws.send(JSON.stringify(reply));
     });
   });
@@ -119,11 +112,19 @@ export async function enterFixtureRoom(
   expect(fixture.state.gameType).toBe(gameType);
   if (scenes.has(page)) throw new Error('A visual page may host only one room scene');
   scenes.add(page);
+  if ('recipe' in fixture && typeof fixture.recipe === 'string') {
+    await openReference(page, fixture, fixture.recipe);
+    return new RoomPage(page);
+  }
   const captureAt = fixture.countdownCaptureAtMs;
   if (captureAt !== null) await page.clock.install({ time: captureAt - COUNTDOWN_CLOCK_LEAD_MS });
   await serveScene(page, fixture);
   await gotoWithRetry(page, `/room/${ROOM_CODE}`);
   await waitForRoomScreenReady(page, { entry: 'other' });
+  // The room can mount underneath the splash. Let its exit finish before freezing the clock.
+  await expect
+    .poll(() => page.evaluate(() => document.getElementById('boot-splash') === null))
+    .toBe(true);
   await expect(page.getByTestId(TESTIDS.roomHeaderTitle)).toHaveText(`房间 ${ROOM_CODE}`);
   await page.mouse.move(0, 0);
   if (captureAt !== null) await page.clock.pauseAt(captureAt);

@@ -1,96 +1,86 @@
-/** DrawingAnswerBanner: the round's answer, who drew it, who got it, and the drawing to open. */
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { TESTIDS } from '@/testids';
 
-import { DrawingAnswerBanner, type DrawingAnswerBannerGuessed } from '../DrawingAnswerBanner';
+import { DrawingAnswerBanner } from '../DrawingAnswerBanner';
+import { DrawingResult } from '../DrawingResult';
 
-const ARTIST = { seat: 1, displayName: '小雨', avatar: { seed: 'u1', url: null } };
-const PICTURE = 'data:image/png;base64,AAAA';
-
-function renderBanner(
-  guessed: DrawingAnswerBannerGuessed,
-  fullscreen: { src: string; alt: string } | null = { src: PICTURE, alt: '小雨的画' },
-  layout?: 'stamp',
-) {
-  return render(
-    <DrawingAnswerBanner
-      label="本轮答案"
-      answer="大熊猫"
-      artist={ARTIST}
-      guessed={guessed}
-      thumbnail={<img src={PICTURE} alt="小雨的画" />}
-      fullscreen={fullscreen}
-      reactions={{ sceneKey: 0, reactionsBySeat: {}, seats: [] }}
-      layout={layout}
-    />,
-  );
-}
-
-describe('DrawingAnswerBanner', () => {
-  it('tally: names the answer and the artist with the count of guessers who got it', () => {
-    renderBanner({ kind: 'tally', guessed: 2, guessers: 3 });
-    const banner = screen.getByRole('group', { name: '本轮答案：大熊猫' });
-    expect(banner).toHaveTextContent('本轮答案大熊猫小雨 画的 ·2/3人猜中');
-  });
-
-  it('named: lists each guesser who got it, and no 猜中 line when nobody did', () => {
-    const { unmount } = renderBanner({
-      kind: 'named',
-      people: [
-        { seat: 2, displayName: '阿杰', avatar: { seed: 'u2', url: null } },
-        { seat: 3, displayName: '小美', avatar: { seed: 'u3', url: null } },
-      ],
-    });
-    expect(screen.getByTestId(TESTIDS.drawingAnswerBanner)).toHaveTextContent(
-      '小雨 画的猜中阿杰小美',
+const person = (seat: number) => ({
+  seat,
+  displayName: `玩家${seat}`,
+  avatar: { seed: `u${seat}`, url: null },
+});
+const picture = 'data:image/png;base64,AAAA';
+const order = {
+  kind: 'order' as const,
+  word: '大熊猫',
+  artistPoints: 0,
+  zeroed: '画手本轮 0 分',
+  correct: [3, 1, 4, 2, 5].map((seat) => ({ ...person(seat), points: 100 })),
+};
+const ballot = {
+  kind: 'ballot' as const,
+  word: '小猫钓鱼',
+  artistPoints: 1000,
+  base: 1000,
+  perVote: 500,
+  correct: [{ ...person(1), bonus: 250 }],
+  unpicked: 2,
+  picked: [1, 2, 3].map((seat) => ({
+    id: `f${seat}`,
+    text: `假答案${seat}`,
+    author: person(seat),
+    fooled: [person(seat + 3)],
+    points: 500,
+  })),
+};
+describe('drawing results', () => {
+  it('opens the original fullscreen only when available', async () => {
+    const banner = (fullscreen: { src: string; alt: string } | null) => (
+      <DrawingAnswerBanner
+        result={order}
+        gifts={null}
+        ranking={[]}
+        picture={<img src={picture} alt="小雨的画" />}
+        fullscreen={fullscreen}
+        reactions={{ sceneKey: 0, reactionsBySeat: {}, seats: [] }}
+      />
     );
-    unmount();
-    renderBanner({ kind: 'named', people: [] });
-    expect(screen.getByTestId(TESTIDS.drawingAnswerBanner)).not.toHaveTextContent('猜中');
-  });
-
-  it('stamp: the same content, the artist and guesser names truncating apart from 画的, the drawing still opening', async () => {
-    renderBanner(
-      {
-        kind: 'named',
-        people: [{ seat: 2, displayName: '阿杰', avatar: { seed: 'u2', url: null } }],
-      },
-      undefined,
-      'stamp',
-    );
-    const banner = screen.getByRole('group', { name: '本轮答案：大熊猫' });
-    expect(banner).toHaveAttribute('data-layout', 'stamp');
-    expect(banner).toHaveTextContent('本轮答案大熊猫小雨画的猜中阿杰');
-    // Only the name truncates; 「画的」 is its own element.
-    expect(screen.getByText('小雨')).toHaveClass('drawing-answer-banner-by-name');
-    expect(screen.getByText('阿杰')).toHaveClass('drawing-answer-banner-person-name');
+    const { rerender } = render(banner(null));
+    expect(screen.queryByTestId(TESTIDS.drawingAnswerBannerPictureButton)).toBeNull();
+    expect(screen.getByRole('img', { name: '小雨的画' })).toBeInTheDocument();
+    rerender(banner({ src: picture, alt: '小雨的画' }));
     await userEvent.setup().click(screen.getByRole('button', { name: '小雨的画，全屏查看' }));
     expect(await screen.findByTestId(TESTIDS.drawingAnswerBannerFullscreenPreview)).toHaveAttribute(
       'src',
-      PICTURE,
+      picture,
     );
   });
-
-  it('opens the drawing fullscreen when there is an image, and shows the bare thumbnail otherwise', async () => {
+  it('folds only guesses after the third in live play and prints all guesses in order', async () => {
+    const { rerender } = render(<DrawingResult result={order} live />);
+    expect(screen.getByRole('list', { name: '猜中顺序' })).toHaveTextContent(/玩家3.*玩家1.*玩家4/);
+    await userEvent.setup().click(screen.getByText('查看其余 2 人的猜中顺序'));
+    expect(screen.getByRole('list', { name: /第 4 至/ })).toHaveTextContent('4玩家2+1005玩家5+100');
+    rerender(<DrawingResult result={order} />);
+    expect(screen.queryByText(/查看其余/)).toBeNull();
+    expect(screen.getByText('玩家5')).toBeVisible();
+  });
+  it('uses the same complete entries inline, in the sheet and in the read-only report', async () => {
+    const { rerender } = render(<DrawingResult result={ballot} live />);
+    const inline = screen.getByRole('list', { name: '假答案' });
+    expect(within(inline).getAllByRole('listitem')).toHaveLength(2);
     const user = userEvent.setup();
-    const { unmount } = renderBanner({ kind: 'tally', guessed: 0, guessers: 3 });
-    await user.click(screen.getByRole('button', { name: '小雨的画，全屏查看' }));
-    expect(await screen.findByTestId(TESTIDS.drawingAnswerBannerFullscreenPreview)).toHaveAttribute(
-      'src',
-      PICTURE,
-    );
-    unmount();
-    renderBanner({ kind: 'tally', guessed: 0, guessers: 3 }, null);
-    expect(screen.queryByTestId(TESTIDS.drawingAnswerBannerPictureButton)).toBeNull();
-    expect(screen.getByRole('img', { name: '小雨的画' })).toBeInTheDocument();
-  });
-
-  it('fails fast on a count beyond the guessers', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    expect(() => renderBanner({ kind: 'tally', guessed: 4, guessers: 3 })).toThrow(
-      '[FAIL-FAST] DrawingAnswerBanner: tally 4/3',
-    );
+    await user.click(screen.getByText(/查看全部 3 条/));
+    const sheet = within(await screen.findByRole('dialog'));
+    const rows = sheet.getAllByRole('listitem').map((row) => row.textContent);
+    expect(rows).toHaveLength(3);
+    expect(rows[0]).toBe(inline.firstChild?.textContent);
+    expect(rows[2]).toMatch(/假答案3.*1 人上当.*\+500.*玩家3.*玩家6/);
+    await user.click(sheet.getByRole('button', { name: '关闭全部假答案' }));
+    rerender(<DrawingResult result={ballot} />);
+    expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual(rows);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText(/连猜/)).toHaveTextContent('玩家1 猜中 +1,000 · 连猜 +250');
   });
 });

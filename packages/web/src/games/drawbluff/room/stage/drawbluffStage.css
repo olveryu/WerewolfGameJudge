@@ -94,45 +94,18 @@
   --drawbluff-artwork-min-scale: 1.5;
 }
 
-/* Keep the mount proportional to the work. On a short stage the frame yields to the caption. */
 .drawbluff-artwork-card {
+  margin-inline: var(--space-small);
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
-  gap: var(--space-small);
   min-inline-size: 0;
-  padding: var(--space-small);
-  background: var(--color-text-inverse);
-  outline: var(--border-width) solid var(--color-border);
-  outline-offset: calc(-1 * var(--space-tight));
-  box-shadow: var(--surface-drawing-shadow);
 }
 
-/* The reaction effects canvas is absolutely positioned over the frame. */
-.drawbluff-artwork-frame {
+.drawbluff-artwork-card .drawing-fit-box {
   background: var(--color-text-inverse);
-  position: relative;
   flex: 0 1 auto;
-  inline-size: 100%;
-  aspect-ratio: 4 / 3;
   min-block-size: calc(var(--size-avatar-xl) * var(--drawbluff-artwork-min-scale));
-}
-
-.drawbluff-artwork-card[data-layout='vote'] .drawbluff-artwork-frame::after {
-  content: '';
-  position: absolute;
-  inset: calc(-1 * var(--space-tight));
-  border: var(--border-width-thick) solid var(--color-text-muted);
-  mask:
-    conic-gradient(at var(--space-medium) var(--space-medium), transparent 25%, currentColor 0) 0
-      0 / 51% 51% no-repeat,
-    conic-gradient(
-        at calc(100% - var(--space-medium)) calc(100% - var(--space-medium)),
-        currentColor 75%,
-        transparent 0
-      )
-      100% 100% / 51% 51% no-repeat;
-  pointer-events: none;
 }
 
 .drawbluff-answer-paper {
@@ -141,16 +114,6 @@
   flex: 1;
   min-block-size: 0;
   overflow-y: auto;
-}
-
-.drawbluff-artwork-card[data-layout='answer'] {
-  flex: 1 0 auto;
-  gap: 0;
-}
-
-.drawbluff-artwork-card[data-layout='answer'] .drawbluff-artwork-frame {
-  flex: 1;
-  aspect-ratio: auto;
 }
 
 .drawbluff-picture {
@@ -164,10 +127,8 @@
   margin-inline: auto;
 }
 
-.drawbluff-artwork-frame .drawbluff-picture {
-  position: absolute;
-  inset: 0;
-  aspect-ratio: auto;
+.drawbluff-artwork-card .drawbluff-picture {
+  block-size: auto;
 }
 
 .drawbluff-picture img {
@@ -219,9 +180,6 @@
 }
 
 .drawbluff-composer {
-  padding: var(--space-small);
-  background: var(--note-paper);
-  border-inline-start: var(--border-width-thick) solid var(--color-seal);
   flex: none;
   display: flex;
   flex-direction: column;
@@ -242,21 +200,6 @@
   flex-shrink: 0;
   width: var(--size-icon-sm);
   height: var(--size-icon-sm);
-}
-
-.drawbluff-composer-label-row {
-  display: flex;
-  gap: var(--space-small);
-  align-items: baseline;
-  justify-content: space-between;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-.drawbluff-composer-count {
-  flex-shrink: 0;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Programmatic focus target only (tabindex=-1): no ring of its own. */
@@ -369,176 +312,6 @@
 .drawbluff-reveal-scroll:focus-visible {
   outline: var(--border-width-thick) solid var(--color-primary);
   outline-offset: calc(-1 * var(--border-width-thick));
-}
-
-.drawbluff-person {
-  display: inline-flex;
-  gap: var(--space-tight);
-  align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  color: var(--color-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-medium);
-}
-
-.drawbluff-person-avatar {
-  flex-shrink: 0;
-  inline-size: var(--size-avatar-xs);
-  block-size: var(--size-avatar-xs);
-}
-
-.drawbluff-person-name {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/*
- * A picked fake lists its author and fooled players on the same column tracks. The
- * unpicked fakes share one dashed box, one per line: the answer, the author at the top of a column
- * that every line shares (subgrid).
- */
-.drawbluff-fake-list {
-  display: flex;
-  flex-shrink: 0;
-  flex-direction: column;
-  gap: var(--space-medium);
-  margin: 0;
-  padding: var(--space-small) 0 0;
-  list-style: none;
-}
-
-.drawbluff-fake-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-micro);
-  padding: var(--space-tight) var(--space-medium);
-}
-
-.drawbluff-fake-row:not([data-unpicked]) {
-  gap: var(--space-small);
-  padding: var(--space-medium);
-  border-inline-start: var(--border-width-thick) solid var(--color-seal);
-  background: var(--paper-texture) color-mix(in srgb, var(--color-seal) 7%, var(--color-surface));
-  box-shadow: var(--surface-card-shadow);
-}
-
-.drawbluff-fake-people strong {
-  color: var(--color-error-text);
-  font-size: var(--font-secondary);
-}
-
-.drawbluff-fake-text {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-tight);
-  color: var(--color-text);
-  font-size: var(--font-subtitle);
-  line-height: var(--line-subtitle);
-  font-weight: var(--weight-bold);
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-
-.drawbluff-fake-people {
-  display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr) auto;
-  gap: var(--space-tight);
-  align-items: center;
-  justify-content: start;
-}
-
-.drawbluff-verb {
-  color: var(--color-error-text);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-bold);
-  overflow-wrap: anywhere;
-}
-
-.drawbluff-fooled {
-  grid-column: 2 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-tight) var(--space-small);
-  min-width: 0;
-}
-
-.drawbluff-fake-row[data-unpicked] {
-  border: var(--border-width-thick) dashed var(--color-border);
-  border-radius: var(--radius-tight) var(--radius-inset);
-  background: var(--color-surface-hover);
-  background-image: var(--surface-card-texture);
-}
-
-/* Folded, the panel's own label padding lines the label up with the fakes' text. */
-.drawbluff-fake-row[data-unpicked]:has(.drawbluff-unpicked-fold) {
-  padding: 0 var(--space-small);
-}
-
-.drawbluff-unpicked-fold {
-  flex: 1;
-  min-width: 0;
-}
-
-.drawbluff-unpicked-label {
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-  font-weight: var(--weight-semibold);
-}
-
-.drawbluff-unpicked-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) fit-content(50%);
-  gap: var(--space-tight) var(--space-small);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.drawbluff-unpicked-fold .drawbluff-unpicked-list {
-  padding: var(--space-tight) var(--space-small) 0;
-}
-
-.drawbluff-unpicked-list > li {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
-  align-items: start;
-  color: var(--color-text-secondary);
-  font-size: var(--font-secondary);
-  line-height: var(--line-secondary);
-}
-
-/* The answer's first line sits level with the author's avatar. */
-.drawbluff-unpicked-text {
-  font-family: var(--font-family-system);
-  padding-block: calc((var(--size-avatar-xs) - 1lh) / 2);
-  overflow-wrap: anywhere;
-}
-
-.drawbluff-unpicked-list .drawbluff-person {
-  color: var(--color-text-secondary);
-  font-weight: var(--weight-normal);
-}
-
-.drawbluff-cover {
-  display: grid;
-  align-items: center;
-  isolation: isolate;
-  min-block-size: calc(var(--size-avatar-xl) * 1.5);
-  position: relative;
-}
-
-.drawbluff-cover .drawbluff-landscape {
-  position: absolute;
-  inset: 0;
-  z-index: var(--layer-brush);
-  object-position: right center;
-  mask-image: linear-gradient(to right, transparent 25%, currentColor 72%);
 }
 
 /* Laid out as the other ranking games' results: the task frame's inset and spacing. */
