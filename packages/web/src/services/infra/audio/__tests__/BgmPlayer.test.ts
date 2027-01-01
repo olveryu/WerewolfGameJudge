@@ -32,6 +32,8 @@ function makeFakeContext() {
   const gain: FakeGain = { gain: { value: -1 }, connect: vi.fn() };
   return {
     state: 'running',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
     destination: {},
     createGain: vi.fn(() => gain),
     createMediaElementSource: vi.fn((_audio: unknown) => ({ connect: vi.fn() })),
@@ -47,6 +49,8 @@ function makeFakeElement() {
     canPlayType: vi.fn<(type: string) => CanPlayTypeResult>(() => 'probably'),
     loop: false,
     currentTime: 0,
+    paused: false,
+    readyState: 4,
     duration: 100,
     play: vi.fn(() => Promise.resolve()),
     pause: vi.fn(),
@@ -83,6 +87,45 @@ afterEach(() => {
 });
 
 describe('start()', () => {
+  it('distinguishes a resolved play from progress and reports one stall until recovery', async () => {
+    const player = new BgmPlayer();
+    const observe = vi.fn();
+    player.setVolume(0.35);
+    player.start(resolveBgmTrackUrls('gustave'), observe);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(observe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bgmStage: 'started', bgmTrack: 'gustave', volumePercent: 35 }),
+    );
+    ctx.state = 'interrupted';
+    element.currentTime = 2;
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(observe).toHaveBeenCalledTimes(3);
+    expect(observe).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        bgmStage: 'stalled',
+        audioContextState: 'interrupted',
+        positionMs: 2000,
+        mediaPaused: false,
+      }),
+    );
+    ctx.state = 'running';
+    element.currentTime = 3;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(observe).toHaveBeenLastCalledWith(expect.objectContaining({ bgmStage: 'recovered' }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(observe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ bgmStage: 'stalled', audioContextState: 'running' }),
+    );
+    player.pause();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(observe).toHaveBeenLastCalledWith(expect.objectContaining({ bgmStage: 'paused' }));
+    player.resume();
+    player.stop();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(observe).toHaveBeenLastCalledWith(expect.objectContaining({ bgmStage: 'stopped' }));
+    expect(ctx.removeEventListener).toHaveBeenCalledTimes(2);
+    expect(element.play).toHaveBeenCalledTimes(2);
+  });
   it('uses the prepared shuffle and only downloads the supported encoding of two tracks', async () => {
     const tracks = resolveBgmTrackUrls('random');
     element.canPlayType.mockReturnValue('');

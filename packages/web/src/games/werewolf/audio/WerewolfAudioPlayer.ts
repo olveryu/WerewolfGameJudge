@@ -4,6 +4,7 @@ import type { RoleId } from '@game-judge/game-engine/games/werewolf/public';
 import { NIGHT_END_AUDIO_KEY } from '@game-judge/game-engine/platform/audio';
 
 import type { AudioClip, PlaybackObserver } from '@/features/product/model/AudioClip';
+import type { BgmObserver } from '@/platform/diagnostics/roomEvents';
 
 import {
   getWerewolfNightAudio,
@@ -23,7 +24,7 @@ export interface WerewolfAudioRuntime {
   readonly preload: (roles: readonly RoleId[]) => void;
   readonly stopNarration: () => void;
   /** Starts background music: one URL loops, several shuffle; no-op while playing. */
-  readonly startBgm: (urls: readonly string[]) => void;
+  readonly startBgm: (urls: readonly string[], observe?: BgmObserver) => void;
   readonly prepareBgm: (urls: readonly string[]) => () => void;
   readonly stopBgm: () => void;
   /** Actual BGM playback state, for `useSyncExternalStore`. */
@@ -38,7 +39,7 @@ export interface WerewolfAudioPlaybackPort {
   playClip(clip: AudioClip, observe?: PlaybackObserver): Promise<void>;
   preloadClips(clips: readonly AudioClip[]): void;
   stop(): void;
-  startBgm(urls: readonly string[]): void;
+  startBgm(urls: readonly string[], observe?: BgmObserver): void;
   prepareBgm(urls: readonly string[]): () => void;
   stopBgm(): void;
   isBgmPlaying(): boolean;
@@ -76,7 +77,8 @@ export class WerewolfAudioPlayer implements WerewolfAudioRuntime {
 
   readonly stopNarration = (): void => this.#audioService.stop();
 
-  readonly startBgm = (urls: readonly string[]): void => this.#audioService.startBgm(urls);
+  readonly startBgm: WerewolfAudioRuntime['startBgm'] = (...args) =>
+    this.#audioService.startBgm(...args);
   readonly prepareBgm = (urls: readonly string[]) => this.#audioService.prepareBgm(urls);
 
   readonly stopBgm = (): void => this.#audioService.stopBgm();

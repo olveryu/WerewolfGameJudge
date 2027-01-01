@@ -73,6 +73,14 @@ require `enableLogs` in v11. Self-hosted Sentry must be version 26.4.2 or newer.
 
 ### Investigating a stalled room
 
+For host music, expand `room.bgm.playback` in the client timeline. A successful
+play request does not prove audible output. Compare the catalogue track ID,
+position, duration, gain, media readiness, pause flag and audio context state.
+Every five seconds during foreground playback the client checks for position
+changes and a running context. It reports first progress, one anomaly per
+interruption and subsequent recovery, not periodic samples. Background pauses
+and playlist gaps stop the check. Settings previews are not room events.
+
 In **Admin → 房间**, each listed room has a diagnose key that opens its timeline in a
 panel. A listed room is read by its instance ID from the room's creation onward. A
 deleted room is looked up by its four-digit code under the table, over the last

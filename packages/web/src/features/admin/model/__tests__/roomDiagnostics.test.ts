@@ -81,6 +81,18 @@ describe('isAnomaly', () => {
 });
 
 describe('headline', () => {
+  it('flags music failures and stalls, not normal pauses or recovery', () => {
+    const music = row('room.bgm.playback', {
+      bgmStage: 'stalled',
+      audioContextState: 'running',
+      volumePercent: 50,
+    });
+    expect(headline(music)).toBe('背景音乐 · 播放异常');
+    expect(isAnomaly(music)).toBe(true);
+    expect(isAnomaly({ ...music, bgmStage: 'failed' })).toBe(true);
+    expect(isAnomaly({ ...music, bgmStage: 'paused' })).toBe(false);
+    expect(isAnomaly({ ...music, bgmStage: 'recovered' })).toBe(false);
+  });
   it('distinguishes a foreground stall from a visibility pause and a confirmed recovery', () => {
     const stalled = row('room.audio.stalled', { audioBatchId: 7, audioStage: 'starting' });
     expect(headline(stalled)).toBe('播报 #7 启动停滞');
