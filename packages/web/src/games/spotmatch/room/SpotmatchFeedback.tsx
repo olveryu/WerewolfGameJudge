@@ -7,12 +7,13 @@ import { SPOTMATCH_SUCCESS_PAUSE_MS } from '@game-judge/game-engine/games/spotma
 import type { Ref } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
+import { WholeTermsText } from '@/components/WholeTermsText';
 import type { RoomStageHudRenderer } from '@/features/room/components/RoomStageHud';
 import { RoomStagePanel } from '@/features/room/components/RoomStagePanel';
 
 export interface SpotmatchBoardFeedback {
   readonly kind: 'idle' | 'success' | 'wrong' | 'notice';
-  readonly title: string;
+  readonly title: string | { readonly playerName: string };
   readonly detail: string;
   readonly until: number;
 }
@@ -44,7 +45,15 @@ export function SpotmatchFeedbackPanel({
         }
       />
       <div className="spotmatch-feedback-copy" role="status" aria-live="polite" aria-atomic="true">
-        <strong>{feedback.title}</strong>
+        <strong>
+          {typeof feedback.title === 'string' ? (
+            feedback.title
+          ) : (
+            <>
+              {feedback.title.playerName} <WholeTermsText text={['出牌成功']} />
+            </>
+          )}
+        </strong>
         <span className={hud ? 'visually-hidden' : undefined}>{feedback.detail}</span>
       </div>
       {feedback.kind === 'success' && (

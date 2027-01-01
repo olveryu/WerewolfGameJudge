@@ -180,7 +180,7 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
   line-height: var(--line-title);
   font-weight: var(--weight-bold);
 }
-.spotmatch-feedback-copy span {
+.spotmatch-feedback-copy > span {
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   color: var(--color-text-secondary);
@@ -195,6 +195,9 @@ button.spotmatch-symbol:is(:disabled, [aria-busy='true'][aria-disabled='true']) 
   font-size: var(--font-secondary);
   line-height: var(--line-secondary);
   font-weight: var(--weight-bold);
+}
+.spotmatch-feedback:has(> .spotmatch-pause-progress) .spotmatch-feedback-copy {
+  padding-block: var(--space-small);
 }
 .spotmatch-pause-progress {
   position: absolute;

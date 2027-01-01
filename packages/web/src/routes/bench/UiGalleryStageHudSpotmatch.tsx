@@ -19,7 +19,12 @@ const LONGEST_NAME = '张三丰'.repeat(10);
 /** Fixed feedback in the room's wording (SpotmatchRoomScreen's `feedback`), one per state. */
 const FEEDBACK = {
   idle: { kind: 'idle', title: '找到同一个图案', detail: '桌面和手牌都能点', until: 0 },
-  success: { kind: 'success', title: '玩家2 出牌成功', detail: '全桌暂停 · 3 秒后继续', until: 1 },
+  success: {
+    kind: 'success',
+    title: { playerName: '玩家2' },
+    detail: '全桌暂停 · 3 秒后继续',
+    until: 1,
+  },
   wrong: {
     kind: 'wrong',
     title: '误点了，锁定 1 秒',
@@ -28,7 +33,7 @@ const FEEDBACK = {
   },
   longest: {
     kind: 'success',
-    title: `${LONGEST_NAME} 出牌成功`,
+    title: { playerName: LONGEST_NAME },
     detail: '全桌暂停 · 3 秒后继续',
     until: 3,
   },
