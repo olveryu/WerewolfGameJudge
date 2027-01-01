@@ -92,6 +92,6 @@ export function countsForForeheadStats(result: ForeheadResult, userId: string): 
 }
 
 /** 「提问 2 · 猜错 1」 */
-export function describeForeheadCost(row: ForeheadResultRow): string {
+function describeForeheadCost(row: ForeheadResultRow): string {
   return `提问 ${row.askCount} · 猜错 ${row.wrongCount}`;
 }
