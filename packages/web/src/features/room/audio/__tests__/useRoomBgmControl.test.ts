@@ -24,7 +24,13 @@ interface MusicProps {
 function renderMusic(initialProps: MusicProps) {
   return renderHook(
     ({ isHost, lifecycle }: MusicProps) =>
-      useRoomBgmControl({ audio, isHost, lifecycle, roomCode: '1234', logger }),
+      useRoomBgmControl({
+        audio,
+        isHost,
+        lifecycle,
+        room: { roomCode: '1234', roomId: 'a'.repeat(64), gameType: 'werewolf' },
+        logger,
+      }),
     { initialProps },
   );
 }
@@ -69,7 +75,10 @@ describe('lifecycle transitions', () => {
     expect(audio.startBgm).not.toHaveBeenCalled();
     rerender({ isHost: true, lifecycle: 'auto' });
     expect(result.current.isBgmPlaying).toBe(true);
-    expect(audio.startBgm).toHaveBeenCalledWith(BGM_TRACKS.map((entry) => entry.url));
+    expect(audio.startBgm).toHaveBeenCalledWith(
+      BGM_TRACKS.map((entry) => entry.url),
+      expect.any(Function),
+    );
     expect(audio.setBgmVolume).toHaveBeenCalledWith(0.3);
   });
 
@@ -82,7 +91,7 @@ describe('lifecycle transitions', () => {
     rerender({ isHost: true, lifecycle: 'auto' });
     expect(audio.startBgm).not.toHaveBeenCalled();
     act(() => result.current.playBgm());
-    expect(audio.startBgm).toHaveBeenCalledWith([firstTrack.url]);
+    expect(audio.startBgm).toHaveBeenCalledWith([firstTrack.url], expect.any(Function));
     expect(audio.setBgmVolume).toHaveBeenCalledWith(0.3);
   });
 

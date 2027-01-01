@@ -40,6 +40,7 @@ const workflowSchema = z.object({
             id: z.string().optional(),
             if: z.string().optional(),
             run: z.string().optional(),
+            env: z.record(z.string(), z.unknown()).optional(),
             uses: z.string().optional(),
             with: z.record(z.string(), z.unknown()).optional(),
             'continue-on-error': z.boolean().optional(),
@@ -1239,7 +1240,20 @@ describe('CI Playwright shard coverage', () => {
       step.uses?.startsWith('cloudflare/wrangler-action@'),
     );
     expect(frontend.needs).toEqual(['ci-gate', 'deploy-api-worker', 'publish-frontend-assets']);
-    expect(verifyIndex).toBeGreaterThanOrEqual(0);
+    const download = steps.findIndex((step) => step.uses?.startsWith('actions/download-artifact@'));
+    const configure = steps.findIndex(
+      (step) => step.run === 'node scripts/frontend-assets.mjs pages',
+    );
+    expect(download).toBeGreaterThanOrEqual(0);
+    expect(configure).toBeGreaterThan(download);
+    expect(steps[configure]?.env).toEqual({
+      MAIN_SAME_ORIGIN_API: '${{ vars.MAIN_SAME_ORIGIN_API }}',
+      MAIN_PUBLIC_MAINTENANCE: '${{ vars.MAIN_PUBLIC_MAINTENANCE }}',
+    });
+    expect(JSON.stringify(main.jobs['publish-frontend-assets'])).not.toMatch(
+      /MAIN_SAME_ORIGIN_API|MAIN_PUBLIC_MAINTENANCE/,
+    );
+    expect(verifyIndex).toBeGreaterThan(configure);
     expect(deployIndex).toBeGreaterThan(verifyIndex);
     const promote = 'node scripts/frontend-assets.mjs promote';
     expect(steps.findIndex((step) => step.run === promote)).toBeGreaterThan(deployIndex);

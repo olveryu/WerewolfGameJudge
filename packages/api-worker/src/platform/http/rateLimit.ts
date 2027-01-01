@@ -2,7 +2,7 @@
  * Rate limiting through the Cloudflare Workers Rate Limiting binding.
  *
  * Every limited surface calls `takeRateLimitToken(binding, key)` and answers 429
- * `RATE_LIMITED` (HTTP) or closes 4004 (WebSocket) when the token is refused. Limits and
+ * `RATE_LIMITED` (HTTP, per-slot for partially admitted batches) or closes 4004 (WebSocket). Limits and
  * windows live in wrangler.toml (`[[ratelimits]]`), never in code.
  */
 

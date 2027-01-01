@@ -19,6 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { attemptsThatExhaust, ROOM_LOOKUP_LIMIT } from '../../../../test/rateLimitBudget';
 import * as alarm from '../../commands/roomAlarm';
+import * as rateLimit from '../../http/rateLimit';
 import type { GameRoomRuntime as GameRoom } from '../GameRoomRuntime';
 import * as directory from '../roomDirectory';
 import { beginRoomDeletion, findRoomByCreationId } from '../roomDirectory';
@@ -249,6 +250,67 @@ describe('POST /room/create', () => {
       auth.access_token,
     );
     expect(await directory.json()).toEqual({ room: body.room });
+    const codes = {
+      roomCodes: [
+        body.room.roomCode,
+        body.room.roomCode === '1000' ? '1001' : '1000',
+        body.room.roomCode,
+      ],
+    };
+    expect((await postJson('/room/batch', codes)).status).toBe(401);
+    const batch = await postJson('/room/batch', codes, auth.access_token);
+    expect(await batch.json()).toEqual({ rooms: [body.room, null, body.room] });
+    expect(
+      (
+        await postJson(
+          '/room/batch',
+          { roomCodes: [...codes.roomCodes, ...codes.roomCodes] },
+          auth.access_token,
+        )
+      ).status,
+    ).toBe(400);
+  });
+
+  it('looks up only the admitted prefix and distinguishes refusals from misses', async () => {
+    const auth = await createAnonymousUser();
+    const { room } = await createActiveRoom(auth, 'partial-directory');
+    const missing = room.roomCode === '1000' ? '1001' : '1000';
+    const budget = vi
+      .spyOn(rateLimit, 'takeRateLimitToken')
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValue(false);
+    const lookup = vi.spyOn(directory, 'findActiveRooms');
+    try {
+      const roomCodes = [room.roomCode, missing, room.roomCode, '2345', '3456'];
+      const response = await postJson('/room/batch', { roomCodes }, auth.access_token);
+      const refusal = { success: false, reason: 'RATE_LIMITED' };
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ rooms: [room, null, refusal, refusal, refusal] });
+      expect(budget.mock.calls.map(([, key]) => key)).toEqual(Array(3).fill(auth.user.id));
+      expect(lookup.mock.calls.map(([, codes]) => codes)).toEqual([[room.roomCode, missing]]);
+      const denied = await postJson('/room/batch', { roomCodes }, auth.access_token);
+      expect(denied.status).toBe(429);
+      expect(await denied.json()).toEqual(refusal);
+      expect(lookup).toHaveBeenCalledOnce();
+    } finally {
+      budget.mockRestore();
+      lookup.mockRestore();
+    }
+  });
+
+  it('charges each item in a batch to the same lookup budget', async () => {
+    const auth = await createAnonymousUser();
+    for (let i = 0; i < Math.ceil(attemptsThatExhaust(ROOM_LOOKUP_LIMIT) / 5); i++) {
+      const response = await postJson(
+        '/room/batch',
+        { roomCodes: Array(5).fill('1234') },
+        auth.access_token,
+      );
+      if (response.status === 429) return;
+      expect(response.status).toBe(200);
+    }
+    throw new Error('Batch lookups did not exhaust the per-item budget');
   });
 
   it('throttles room lookups per user so 4-digit codes cannot be enumerated', async () => {

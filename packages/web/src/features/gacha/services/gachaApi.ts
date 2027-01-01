@@ -17,6 +17,7 @@ import {
   parseGachaOpenResponse,
   parseGachaStatus,
 } from '@game-judge/game-engine/product/rewards';
+import { z } from 'zod';
 
 import { apiClient } from '@/platform/http/client';
 
@@ -24,14 +25,22 @@ export type { GachaCard, GachaOpenResponse, PackType };
 export type DailyRewardResponse = GachaDailyRewardResponse;
 export type ExchangeResponse = GachaExchangeResponse;
 
-/** Gets the current user's pack balances, shards and collection size. */
-export async function fetchGachaStatus(signal?: AbortSignal): Promise<GachaStatus> {
+const syncResponse = z.strictObject({ status: z.unknown(), waitMs: z.int().nonnegative() });
+type GachaSnapshot = GachaStatus & { readonly waitMs?: number };
+
+/** Old Workers ignore sync and return the original strict four-field status. */
+export async function fetchGachaStatus(signal?: AbortSignal): Promise<GachaSnapshot> {
   return apiClient.json({
     method: 'GET',
-    path: '/api/gacha/status',
+    path: '/api/gacha/status?sync=1',
     auth: 'required',
     idempotent: true,
-    decode: parseGachaStatus,
+    decode: (value) => {
+      if (typeof value !== 'object' || value === null || !('waitMs' in value))
+        return parseGachaStatus(value);
+      const response = syncResponse.parse(value);
+      return { ...parseGachaStatus(response.status), waitMs: response.waitMs };
+    },
     signal,
   });
 }

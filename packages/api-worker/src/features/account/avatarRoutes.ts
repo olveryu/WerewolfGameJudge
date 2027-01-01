@@ -18,6 +18,7 @@ import { Hono } from 'hono';
 
 import { createDb } from '../../db';
 import type { AppEnv } from '../../env';
+import { publicAssetUrl } from '../../platform/http/apiPath';
 import { createLogger } from '../../platform/observability/logger';
 import { requireAuth } from '../auth/tokenAuth';
 import { users } from './dbSchema';
@@ -82,9 +83,7 @@ avatarRoutes.post('/upload', requireAuth, async (c) => {
   });
 
   // Build public URL
-  const publicUrl = new URL(c.req.url);
-  publicUrl.pathname = `/avatar/${key}`;
-  publicUrl.search = '';
+  const publicUrl = publicAssetUrl(c.req.raw, `/avatar/${key}`);
 
   const avatarUrlStr = publicUrl.toString();
 

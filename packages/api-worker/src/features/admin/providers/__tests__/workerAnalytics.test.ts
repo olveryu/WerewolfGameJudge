@@ -6,6 +6,31 @@ import { describe, expect, it } from 'vitest';
 import { queryWorkerInvocationAnalytics } from '../workerAnalytics';
 
 describe('Workers Analytics provider', () => {
+  it('distinguishes an absent script sample from a zero and rejects a capped response', async () => {
+    const read = (size: number) =>
+      queryWorkerInvocationAnalytics(
+        env,
+        '2026-01-01T00:00:00Z',
+        '2026-01-01T01:00:00Z',
+        async () =>
+          Response.json({
+            data: {
+              viewer: {
+                accounts: [
+                  {
+                    workersInvocationsAdaptive: Array.from({ length: size }, () => ({
+                      sum: { requests: 0, errors: 0, subrequests: 0 },
+                    })),
+                  },
+                ],
+              },
+            },
+          }),
+      );
+    await expect(read(0)).resolves.toBeNull();
+    await expect(read(1)).resolves.toMatchObject({ requests: 0 });
+    await expect(read(100)).rejects.toThrow('WORKER_ANALYTICS_QUERY_FAILED');
+  });
   it('sums all invocation groups and sends configured account and script variables', async () => {
     let requestBody: unknown;
     const fetchImpl: typeof fetch = async (_input, init) => {

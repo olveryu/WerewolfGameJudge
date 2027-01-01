@@ -17,6 +17,48 @@ afterEach(async () => {
 });
 
 describe('site maintenance without D1', () => {
+  it('uses only the provisioned status bucket and never silently opens on missing data', async () => {
+    const isolated = { ...env, ENVIRONMENT: 'production', PUBLIC_MAINTENANCE: env.AVATARS };
+    try {
+      await expect(readMaintenance(isolated)).rejects.toThrow('not provisioned');
+      await writeMaintenance(isolated, configuration);
+      expect(await readMaintenance(isolated)).toEqual(configuration);
+      expect(await env.GAME_MEDIA.get('system/maintenance.json')).toBeNull();
+      await writeMaintenance(isolated, { ...configuration, endsAt: '2000-01-01T00:00:00Z' });
+      expect(await readMaintenance(isolated)).toMatchObject({ enabled: false });
+    } finally {
+      await env.AVATARS.delete('system/maintenance.json');
+    }
+  });
+
+  it.each(['development', 'preview', 'test'])(
+    'isolates %s even with a simulated public binding',
+    async (ENVIRONMENT) => {
+      const local = { ...env, ENVIRONMENT, PUBLIC_MAINTENANCE: env.AVATARS };
+      await writeMaintenance(local, configuration);
+      expect(await readMaintenance(env)).toEqual(configuration);
+      expect(await env.AVATARS.get('system/maintenance.json')).toBeNull();
+    },
+  );
+
+  it('never falls back to media when production lacks the binding', async () => {
+    const missing = { ...env, ENVIRONMENT: 'production' };
+    await expect(readMaintenance(missing)).rejects.toThrow('Missing PUBLIC_MAINTENANCE');
+    await expect(writeMaintenance(missing, configuration)).rejects.toThrow(
+      'Missing PUBLIC_MAINTENANCE',
+    );
+    expect(await env.GAME_MEDIA.get('system/maintenance.json')).toBeNull();
+  });
+
+  it('dispatches a single reserved prefix through the same auth and status handlers', async () => {
+    await writeMaintenance(env, configuration);
+    const response = await SELF.fetch('https://test.local/_wwgj/maintenance');
+    expect(await response.json()).toEqual(configuration);
+    expect((await SELF.fetch('https://test.local/_wwgj/admin/maintenance')).status).toBe(401);
+    expect((await SELF.fetch('https://test.local/_wwgjx/maintenance')).status).toBe(404);
+    expect((await SELF.fetch('https://test.local/_wwgj/_wwgj/maintenance')).status).toBe(404);
+  });
+
   it('starts disabled and exposes an uncached public status without authentication', async () => {
     const response = await SELF.fetch('https://test.local/maintenance');
     expect(response.status).toBe(200);

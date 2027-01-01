@@ -37,6 +37,7 @@ import {
 } from './gameWords';
 import { queryGrowthStats } from './growthStats';
 import { maintenanceUpdateSchema, readMaintenance, writeMaintenance } from './maintenance';
+import { queryAccountUsage } from './providers/accountUsage';
 import {
   queryAIUsageAnalytics,
   queryLoadTimingAnalytics,
@@ -111,6 +112,9 @@ adminRoutes.get('/tavily-usage', async (c) => {
   }
 });
 adminRoutes.get('/d1-usage', async (c) => c.json(await queryD1UsageAnalytics(c.env)));
+adminRoutes.get('/account-usage', async (c) =>
+  c.json(await queryAccountUsage(c.env, c.req.query('resource'), c.req.query('day'))),
+);
 adminRoutes.get('/d1-insights', async (c) => {
   const range = c.req.query('range');
   const sort = c.req.query('sort');

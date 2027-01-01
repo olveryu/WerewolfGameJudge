@@ -15,6 +15,7 @@ import type {
   GameWordsStats,
 } from '@/features/admin/model/adminContracts';
 import type { RoomDiagnosticsPage } from '@/features/admin/model/roomDiagnostics';
+import { fetchAccountUsage } from '@/features/admin/services/accountUsageApi';
 import {
   fetchAdminMaintenance,
   fetchAIUsage,
@@ -49,6 +50,7 @@ import { ACKNOWLEDGE_KEYS, showAlert } from '@/utils/alert';
 import { AdminPage } from '../AdminPage';
 import { AreaChart } from '../components/Charts';
 import { StatTile } from '../components/Primitives';
+import { DurableObjectsPage } from '../pages/AccountUsagePage';
 import { D1UsagePage } from '../pages/D1UsagePage';
 import { MaintenanceSettingsPage } from '../pages/MaintenanceSettingsPage';
 import { AiPage, GrowthPage, PerformancePage } from '../pages/MonitoringPages';
@@ -59,6 +61,7 @@ import { UsersPage } from '../pages/UsersPage';
 import { WordsPage } from '../pages/WordsPage';
 import { SubmissionAgentsPage } from '../words/SubmissionAgents';
 
+vi.mock('@/features/admin/services/accountUsageApi', () => ({ fetchAccountUsage: vi.fn() }));
 vi.mock('@/features/admin/services/adminApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/admin/services/adminApi')>()),
   fetchUsers: vi.fn(),
@@ -205,6 +208,7 @@ function mount(path = '/admin/users', previousPath?: string) {
           { path: 'performance', Component: PerformancePage },
           { path: 'ai', Component: AiPage },
           { path: 'traffic', Component: TrafficPage },
+          { path: 'do', Component: DurableObjectsPage },
           { path: 'd1', Component: D1UsagePage },
           { path: 'maintenance', Component: MaintenanceSettingsPage },
           { path: 'words', element: <Navigate to="/admin/words/fibking" replace /> },
@@ -710,7 +714,11 @@ describe('admin workspace', () => {
     const menu = await screen.findByRole('dialog', { name: '切换页面' });
     expect(within(menu).getByRole('heading', { name: '管理' })).toBeVisible();
     expect(within(menu).getByRole('heading', { name: '分析' })).toBeVisible();
-    expect(within(menu).getAllByRole('link')).toHaveLength(10);
+    expect(within(menu).getAllByRole('link')).toHaveLength(11);
+    expect(within(menu).getByRole('link', { name: 'DO 用量' })).toHaveAttribute(
+      'href',
+      '/admin/do',
+    );
     expect(within(menu).getByRole('link', { name: '用户' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -952,9 +960,58 @@ describe('admin workspace', () => {
     expect(screen.getByText('最高 0 次')).toBeVisible();
   });
 
-  it('starts request-route sorting in ascending order on the first click', async () => {
+  it('keeps missing account totals distinct from zero and loads DO history by UTC day', async () => {
+    const generatedAt = '2026-01-01T00:01:00.000Z';
+    vi.mocked(fetchAccountUsage).mockImplementation(async (resource, day) =>
+      resource === 'workers'
+        ? {
+            resource,
+            generatedAt,
+            day: '2026-01-01',
+            requests: null,
+            workerRequests: 0,
+            pageRequests: null,
+            scriptRequests: 0,
+            overlap: false,
+          }
+        : {
+            resource,
+            generatedAt,
+            day: day ?? '2026-01-01',
+            requests: 0,
+            invocations: 0,
+            alarms: 0,
+            inbound: 0,
+            hibernation: 0,
+            unknownType: false,
+            rowsRead: 0,
+            rowsWritten: 100005,
+          },
+    );
     const view = mount('/admin/traffic', '/');
+    await screen.findByText(/无法估算用量/);
+    expect(screen.queryByText('剩余估算')).not.toBeInTheDocument();
+    expect(fetchRequestTraffic).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('link', { name: 'DO 用量' }));
+    await screen.findByText('超出估算');
+    expect(screen.getByRole('button', { name: '后一天' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: '前一天' }));
+    await screen.findByText('2025-12-31 · UTC');
+    expect(view.router.state.location.search).toContain('day=2025-12-31');
+    view.unmount();
+    view.client.clear();
+  });
+
+  it('starts request-route sorting in ascending order on the first click', async () => {
+    vi.mocked(fetchRequestTraffic).mockResolvedValueOnce({
+      ...traffic,
+      platform: null,
+      requestCountDelta: null,
+    });
+    const view = mount('/admin/traffic', '/');
+    await userEvent.click(await screen.findByRole('tab', { name: '路由分析' }));
     await screen.findByText('/higher');
+    expect(screen.getByText('无法计算口径差')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: '请求数' }));
     await waitFor(() => expect(view.router.state.location.search).toContain('order=asc'));
     await userEvent.click(screen.getByRole('button', { name: '返回' }));

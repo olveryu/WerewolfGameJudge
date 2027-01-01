@@ -1,7 +1,7 @@
 /** Home: create / join entries, the hero picture, the recent room, guide entry, announcements and badges. */
 import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTypes';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from 'react-router';
 
@@ -403,6 +403,33 @@ describe('HomePage', () => {
       expect(failed).toBeDisabled();
       expect(failed).toHaveAccessibleName(/狼人杀.*2345/);
       expect(within(failed).getByAltText('')).toHaveAttribute('src', '/cover-werewolf.webp');
+    });
+
+    it('disables only the refused entry when a foreground recheck replaces an online result', async () => {
+      addRecentRoom(OWNER, room('2345'));
+      addRecentRoom(OWNER, room('1234'));
+      mocks.getRoom.mockImplementation(async (code) => liveRoom(code));
+      renderHome();
+      await userEvent.click(screen.getByTestId(TESTIDS.homeRecentAllButton));
+      const admitted = await screen.findByTestId(TESTIDS.recentRoomJoin('1234'));
+      const refused = screen.getByTestId(TESTIDS.recentRoomJoin('2345'));
+      await waitFor(() => expect(refused).toBeEnabled());
+      mocks.getRoom.mockImplementation(async (code) => {
+        if (code === '2345') throw new Error('RATE_LIMITED');
+        return liveRoom(code);
+      });
+      try {
+        act(() => {
+          focusManager.setFocused(false);
+          focusManager.setFocused(true);
+        });
+        await within(refused).findByText('网络异常');
+        expect(refused).toBeDisabled();
+        expect(admitted).toBeEnabled();
+        expect(getRecentRooms(OWNER)).toHaveLength(2);
+      } finally {
+        focusManager.setFocused(undefined);
+      }
     });
 
     it('shows no all-rooms key for a single room', () => {

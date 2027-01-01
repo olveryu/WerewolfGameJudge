@@ -36,6 +36,10 @@ binding = "GAME_MEDIA"
 bucket_name = "werewolf-game-media"
 # Lifecycle rule managed with Wrangler: pictionary/ objects expire after 2 days.
 
+[[r2_buckets]]
+binding = "PUBLIC_MAINTENANCE"
+bucket_name = "werewolf-public-maintenance"
+
 # ── Durable Objects (Phase 2: realtime) ──────────────────────────────────────
 # ── Rate limiting (capability model: knowing a room code is the authorization,
 #    so the code must not be enumerable; see docs/realtime-link-redesign.md §5.2) ──
@@ -91,6 +95,10 @@ dataset = "request_traffic"
 [[routes]]
 pattern = "api.werewolfjudge.eu.org"
 custom_domain = true
+
+[[routes]]
+pattern = "werewolfgamer.com/_wwgj/*"
+zone_name = "werewolfgamer.com"
 
 # ── Version Metadata (Sentry release auto-detection) ────────────────────────────
 [version_metadata]

@@ -679,7 +679,12 @@ function RowDetails({
         if (row.audioBatchId != null) facts.push(['语音批次', String(row.audioBatchId)]);
         if (row.retryCount != null && row.retryCount > 0)
           facts.push(['重试次数', String(row.retryCount)]);
+        if (row.bgmTrack) facts.push(['背景曲目', row.bgmTrack]);
+        if (row.audioContextState) facts.push(['音频通道', row.audioContextState]);
+        if (row.volumePercent != null) facts.push(['音乐音量', `${row.volumePercent}%`]);
         if (row.positionMs != null) facts.push(['播放位置', formatDuration(row.positionMs)]);
+        if (row.trackDurationMs != null)
+          facts.push(['曲目时长', formatDuration(row.trackDurationMs)]);
         if (row.mediaReadyState != null) facts.push(['媒体就绪状态', String(row.mediaReadyState)]);
         if (row.mediaPaused != null) facts.push(['媒体暂停', row.mediaPaused ? '是' : '否']);
         if (row.durationMs != null)

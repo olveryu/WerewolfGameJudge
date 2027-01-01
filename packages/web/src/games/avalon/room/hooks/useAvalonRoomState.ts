@@ -244,7 +244,7 @@ export function useAvalonRoomState(
     audio,
     isHost,
     lifecycle: resolveAvalonBgmLifecycle(state),
-    roomCode: room.roomCode,
+    room,
     logger: avalonAudioLog,
   });
   // 第一晚播报：房主按序播放服务端队列，播完 ack；重连后经续播门重放。

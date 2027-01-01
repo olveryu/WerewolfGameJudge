@@ -37,6 +37,7 @@ const NAVIGATION = [
   { path: '/admin/growth', label: '增长', icon: 'stats' },
   { path: '/admin/performance', label: '性能', icon: 'gauge' },
   { path: '/admin/traffic', label: '请求', icon: 'pulse' },
+  { path: '/admin/do', label: 'DO 用量', icon: 'server' },
   { path: '/admin/d1', label: 'D1 用量', icon: 'server' },
   { path: '/admin/ai', label: 'AI', icon: 'spark' },
 ] as const;

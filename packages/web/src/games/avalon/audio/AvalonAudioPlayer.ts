@@ -4,6 +4,7 @@
  */
 
 import type { AudioClip, PlaybackObserver } from '@/features/product/model/AudioClip';
+import type { BgmObserver } from '@/platform/diagnostics/roomEvents';
 
 import {
   getAvalonPreloadAudio,
@@ -21,7 +22,7 @@ export interface AvalonAudioRuntime {
   readonly preload: () => void;
   readonly stopNarration: () => void;
   /** Starts background music: one URL loops, several shuffle; no-op while playing. */
-  readonly startBgm: (urls: readonly string[]) => void;
+  readonly startBgm: (urls: readonly string[], observe?: BgmObserver) => void;
   readonly prepareBgm: (urls: readonly string[]) => () => void;
   readonly clearPreloaded: () => void;
   /** Stops host BGM; the shared audio core calls it right before the dawn narration. */
@@ -38,7 +39,7 @@ export interface AvalonAudioPlaybackPort {
   playClip(clip: AudioClip, observe?: PlaybackObserver): Promise<void>;
   preloadClips(clips: readonly AudioClip[]): void;
   stop(): void;
-  startBgm(urls: readonly string[]): void;
+  startBgm(urls: readonly string[], observe?: BgmObserver): void;
   prepareBgm(urls: readonly string[]): () => void;
   clearPreloaded(): void;
   stopBgm(): void;
@@ -70,7 +71,8 @@ export class AvalonAudioPlayer implements AvalonAudioRuntime {
 
   readonly stopNarration = (): void => this.#audioService.stop();
 
-  readonly startBgm = (urls: readonly string[]): void => this.#audioService.startBgm(urls);
+  readonly startBgm: AvalonAudioRuntime['startBgm'] = (...args) =>
+    this.#audioService.startBgm(...args);
   readonly prepareBgm = (urls: readonly string[]) => this.#audioService.prepareBgm(urls);
   readonly clearPreloaded = () => this.#audioService.clearPreloaded();
 

@@ -142,6 +142,7 @@ export function StatTile({
   hint,
   tone,
   partial = false,
+  compact = true,
 }: {
   label: string;
   value: string | number;
@@ -150,6 +151,8 @@ export function StatTile({
   tone?: 'error' | 'pending' | undefined;
   /** The value is a lower bound: more exists than was counted (drawn as a trailing「+」). */
   partial?: boolean;
+  /** Keep quota amounts readable without opening the full-value dialog. */
+  compact?: boolean;
 }) {
   const shown = partial ? `${value}+` : `${value}`;
   return (
@@ -163,7 +166,7 @@ export function StatTile({
           className={tone ? 'admin-stat-value ink-circle' : 'admin-stat-value'}
           data-figure={typeof value === 'number' || undefined}
         >
-          {compactMetric(value)}
+          {compact ? compactMetric(value) : value}
           {partial && <small className="admin-stat-partial">+</small>}
         </strong>
       </Pressable>

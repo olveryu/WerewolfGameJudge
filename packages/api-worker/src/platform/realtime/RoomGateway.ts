@@ -22,6 +22,7 @@ import {
   isKeepaliveStale,
   KEEPALIVE_REQUEST,
   KEEPALIVE_RESPONSE,
+  KEEPALIVE_STALE_AFTER_MS,
 } from '@game-judge/game-engine/platform/realtime/keepalive';
 import {
   type CommandFrame,
@@ -153,7 +154,7 @@ export class RoomGateway {
     this.#ctx.acceptWebSocket(socket, [userSocketTag(userId)]);
     const attachment: SocketAttachment = { userId, connectedAtMs: nowMs };
     socket.serializeAttachment(attachment);
-    await requestWakeNoLaterThan(this.#ctx.storage, nowMs + STALE_SOCKET_SWEEP_INTERVAL_MS);
+    await requestWakeNoLaterThan(this.#ctx.storage, this.#sweepDeadline(nowMs, nowMs));
   }
 
   /** Handle one inbound frame. Any protocol violation closes the socket with 1002. */
@@ -350,7 +351,29 @@ export class RoomGateway {
 
   /** When the next sweep should run, or null once no open socket is attached. */
   nextSweepAt(nowMs: number): number | null {
-    return this.#openSockets().length === 0 ? null : nowMs + STALE_SOCKET_SWEEP_INTERVAL_MS;
+    const sockets = this.#openSockets();
+    if (!sockets.length) return null;
+    let oldest = nowMs;
+    for (const socket of sockets) {
+      oldest = Math.min(oldest, this.#lastSeen(socket));
+    }
+    return this.#sweepDeadline(nowMs, oldest);
+  }
+
+  #lastSeen(socket: WebSocket): number {
+    return (
+      this.#ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ??
+      readAttachment(socket).connectedAtMs
+    );
+  }
+
+  #sweepDeadline(nowMs: number, lastSeenMs: number): number {
+    const staleAfter = lastSeenMs + KEEPALIVE_STALE_AFTER_MS;
+    // Delivery can finish much later than the sweep. Don't add another interval then.
+    if (nowMs > staleAfter) return nowMs;
+    const next = nowMs + STALE_SOCKET_SWEEP_INTERVAL_MS;
+    // Keep the original cadence at the exact threshold, including a one-ms late wake.
+    return next < staleAfter ? next + STALE_SOCKET_SWEEP_INTERVAL_MS : next;
   }
 
   broadcastState(
@@ -386,8 +409,8 @@ export class RoomGateway {
   #closeStaleSockets(nowMs: number): void {
     for (const socket of this.#openSockets()) {
       const isStale = isKeepaliveStale({
-        connectedAtMs: readAttachment(socket).connectedAtMs,
-        lastKeepaliveAtMs: this.#ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? null,
+        connectedAtMs: this.#lastSeen(socket),
+        lastKeepaliveAtMs: null,
         nowMs,
       });
       if (isStale) socket.close(1001, 'keepalive_timeout');

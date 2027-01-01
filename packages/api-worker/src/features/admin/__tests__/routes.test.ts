@@ -416,6 +416,22 @@ describe('room diagnostics', () => {
               'tags[retryCount,number]': 0,
               'tags[audioBatchId,number]': 1,
             },
+            {
+              roomCode: '4722',
+              roomId,
+              timestamp_precise: String(Date.now() - 2000) + '000000',
+              module: 'RoomDiagnostics',
+              message: 'private',
+              event: 'room.bgm.playback',
+              bgmStage: 'stalled',
+              bgmTrack: 'gustave',
+              audioContextState: 'interrupted',
+              track: 'private',
+              'tags[positionMs,number]': 0,
+              'tags[volumePercent,number]': '35',
+              'tags[trackDurationMs,number]': 92000,
+              'tags[mediaPaused,boolean]': false,
+            },
           ],
         });
       }),
@@ -434,6 +450,17 @@ describe('room diagnostics', () => {
           mediaPaused: false,
           mediaReadyState: 4,
           retryCount: 0,
+        },
+        {
+          event: 'room.bgm.playback',
+          roomId,
+          bgmStage: 'stalled',
+          bgmTrack: 'gustave',
+          audioContextState: 'interrupted',
+          positionMs: 0,
+          volumePercent: 35,
+          trackDurationMs: 92000,
+          mediaPaused: false,
         },
       ],
     });
@@ -752,6 +779,18 @@ describe('GET /admin/rooms game-start visibility', () => {
 
     const res = await SELF.fetch('https://test.local/admin/rooms');
     expect(res.status).toBe(401);
+  });
+});
+
+describe('GET /admin/account-usage', () => {
+  it.each(['workers', 'do'])('protects %s usage before contacting Analytics', async (resource) => {
+    const url = `https://test.local/admin/account-usage?resource=${resource}`;
+    expect((await SELF.fetch(url)).status).toBe(401);
+    expect((await SELF.fetch(url, { headers: { 'X-Admin-Token': 'invalid' } })).status).toBe(403);
+    expect(
+      (await SELF.fetch(`${url}&day=2026-02-31`, { headers: { 'X-Admin-Token': ADMIN_TOKEN } }))
+        .status,
+    ).toBe(400);
   });
 });
 

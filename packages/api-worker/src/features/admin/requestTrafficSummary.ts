@@ -29,8 +29,8 @@ export interface RequestTrafficQueryPlan {
 
 export interface AdminRequestTrafficSummary {
   readonly generatedAt: string;
-  readonly platform: WorkerInvocationAnalytics;
-  readonly requestCountDelta: number;
+  readonly platform: WorkerInvocationAnalytics | null;
+  readonly requestCountDelta: number | null;
   readonly http: {
     readonly totalRequests: number;
     readonly clientErrorRequests: number;
@@ -151,7 +151,7 @@ function createTrafficSeries(
 
 /** Aggregate strict provider rows into the Admin request-traffic response contract. */
 export function createAdminRequestTrafficSummary(
-  platform: WorkerInvocationAnalytics,
+  platform: WorkerInvocationAnalytics | null,
   httpRows: readonly RequestTrafficAnalyticsRow[],
   realtimeRows: readonly RealtimeTrafficAnalyticsRow[],
   range: SummaryRange,
@@ -254,7 +254,7 @@ export function createAdminRequestTrafficSummary(
   return {
     generatedAt,
     platform,
-    requestCountDelta: platform.requests - totalRequests,
+    requestCountDelta: platform === null ? null : platform.requests - totalRequests,
     http: {
       totalRequests,
       clientErrorRequests,

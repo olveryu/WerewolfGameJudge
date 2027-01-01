@@ -10,7 +10,9 @@ import type {
   RoomRecord,
 } from '@/features/room/model/RoomDirectory';
 import { UnsupportedRoomGameTypeError } from '@/features/room/model/RoomDirectory';
-import { apiClient } from '@/platform/http/client';
+import type { AuthSession } from '@/platform/auth/AuthSession';
+import { ApiError } from '@/platform/http/ApiError';
+import { apiClient, authTokenStore } from '@/platform/http/client';
 
 import { assertExactRoomResponseKeys, isRoomResponseRecord } from './roomResponseValidation';
 
@@ -51,6 +53,12 @@ function parseRoomRecord(value: unknown, expectedGameType?: GameType): RoomRecor
 
 /** Operates only on room-directory endpoints and exact directory envelopes. */
 export class CFRoomDirectoryService implements RoomDirectory {
+  #pending?: {
+    session: AuthSession | null;
+    codes: string[];
+    result: Promise<unknown[]>;
+  };
+
   async createRoom(request: RoomCreationTransportRequest): Promise<RoomRecord> {
     if (request.expectedHostUserId.length === 0) {
       throw new Error('createRoom.expectedHostUserId must be non-empty');
@@ -85,22 +93,62 @@ export class CFRoomDirectoryService implements RoomDirectory {
 
   async getRoom(roomCode: string): Promise<RoomRecord | null> {
     parseRoomCode(roomCode);
-    return apiClient.json({
-      method: 'POST',
-      path: '/room/get',
-      auth: 'required',
-      idempotent: true,
-      body: { roomCode },
-      decode: (value) => this.#parseFetchedRoom(value, roomCode),
-    });
+    // Collect only the synchronous fan-out of a list. Never reuse an in-flight
+    // result for a later visit or for another lookup of the same room.
+    const session = authTokenStore.session;
+    let batch = this.#pending;
+    if (
+      !batch ||
+      batch.session !== session ||
+      batch.codes.length === 5 ||
+      batch.codes.includes(roomCode)
+    ) {
+      const codes: string[] = [];
+      const result = Promise.resolve().then(() => {
+        if (this.#pending?.codes === codes) this.#pending = undefined;
+        if (session !== authTokenStore.session)
+          throw new DOMException('Authentication changed', 'AbortError');
+        return this.#lookup(codes);
+      });
+      batch = { session, codes, result };
+      this.#pending = batch;
+    }
+    const index = batch.codes.push(roomCode) - 1;
+    const value = (await batch.result)[index];
+    if (session !== authTokenStore.session)
+      throw new DOMException('Authentication changed', 'AbortError');
+    if (value === null) return null;
+    if (
+      batch.codes.length > 1 &&
+      isRoomResponseRecord(value) &&
+      value.success === false &&
+      value.reason === 'RATE_LIMITED'
+    ) {
+      assertExactRoomResponseKeys(value, ['success', 'reason'], 'Directory refusal');
+      throw new ApiError({ kind: 'http', path: '/room/batch', status: 429, reason: value.reason });
+    }
+    const room = parseRoomRecord(value);
+    if (room.roomCode !== roomCode) throw new Error('Directory returned another room code');
+    return room;
   }
 
-  #parseFetchedRoom(value: unknown, expectedRoomCode: string): RoomRecord | null {
-    if (!isRoomResponseRecord(value)) throw new Error('Invalid /room/get response envelope');
-    assertExactRoomResponseKeys(value, ['room'], '/room/get response');
-    if (value.room === null) return null;
-    const room = parseRoomRecord(value.room);
-    if (room.roomCode !== expectedRoomCode) throw new Error('/room/get returned another room code');
-    return room;
+  #lookup(codes: string[]): Promise<unknown[]> {
+    const single = codes.length === 1;
+    return apiClient.json({
+      method: 'POST',
+      path: single ? '/room/get' : '/room/batch',
+      auth: 'required',
+      idempotent: true,
+      body: single ? { roomCode: codes[0] } : { roomCodes: codes },
+      decode: (value) => {
+        if (!isRoomResponseRecord(value)) throw new Error('Invalid directory response envelope');
+        assertExactRoomResponseKeys(value, [single ? 'room' : 'rooms'], 'Directory response');
+        if (single) return [value.room];
+        if (!Array.isArray(value.rooms) || value.rooms.length !== codes.length)
+          throw new Error('Directory batch length mismatch');
+        const rooms: unknown[] = value.rooms;
+        return rooms;
+      },
+    });
   }
 }

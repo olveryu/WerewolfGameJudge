@@ -11,7 +11,10 @@ import { Hono } from 'hono';
 
 import type { AppEnv } from '../../env';
 import { readCloudflareRequestMetadata } from '../http/requestMetadata';
+import { createLogger } from '../observability/logger';
 import { loadTimingSchema } from './schemas';
+
+const log = createLogger('LoadTiming');
 
 /** Telemetry data reporting routes. */
 export const telemetryRoutes = new Hono<AppEnv>();
@@ -19,8 +22,23 @@ export const telemetryRoutes = new Hono<AppEnv>();
 telemetryRoutes.post('/load-timing', async (c) => {
   // sendBeacon sends text/plain to avoid CORS preflight — parse manually
   const raw = await c.req.text();
-  const parsed = loadTimingSchema.safeParse(JSON.parse(raw));
+  let input: unknown;
+  try {
+    input = JSON.parse(raw);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    log.warn('invalid load timing', { field: 'body', code: 'syntax' });
+    return c.json({ success: false, reason: 'INVALID_JSON' }, 400);
+  }
+  const parsed = loadTimingSchema.safeParse(input);
   if (!parsed.success) {
+    // Strict object issues contain arbitrary keys; never log the issue or its message.
+    const issue = parsed.error.issues[0];
+    if (!issue) throw new Error('Load timing rejected without a validation issue');
+    const [root, , child] = issue.path;
+    const field =
+      root === 'resources' && typeof child === 'string' ? `resources.${child}` : (root ?? 'body');
+    log.warn('invalid load timing', { field, code: issue.code });
     return c.json({ success: false, reason: 'VALIDATION_ERROR' }, 400);
   }
   const payload = parsed.data;

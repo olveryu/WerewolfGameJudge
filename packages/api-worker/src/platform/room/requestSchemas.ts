@@ -33,6 +33,11 @@ export const roomCodeBodySchema = z.strictObject({
   roomCode: roomCodeSchema,
 });
 
+/** One recent-room sheet, charged per lookup including missing rooms. */
+export const roomBatchSchema = z.strictObject({
+  roomCodes: z.array(roomCodeSchema).min(1).max(5),
+});
+
 /** POST /room/delete */
 export const roomLocatorBodySchema = z.strictObject({
   roomCode: roomCodeSchema,

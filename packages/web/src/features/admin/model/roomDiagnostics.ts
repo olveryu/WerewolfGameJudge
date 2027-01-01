@@ -4,6 +4,8 @@ import { ROOM_REJECTION_CODES } from '@game-judge/game-engine/platform/protocol/
 import { ROOM_CODE_PATTERN } from '@game-judge/game-engine/platform/protocol/roomCode';
 import * as z from 'zod/mini';
 
+import { BGM_STAGES } from '@/platform/diagnostics/roomEvents';
+
 const EVENTS = [
   'room.link.changed',
   'room.visibility.changed',
@@ -25,6 +27,7 @@ const EVENTS = [
   'room.audio.ackRequested',
   'room.audio.acknowledged',
   'room.bgm.changed',
+  'room.bgm.playback',
   'room.bgm.released',
   'room.socket.closed',
   'room.protocol.mismatch',
@@ -36,6 +39,17 @@ const EVENTS = [
 ] as const;
 
 const integer = z.int().check(z.nonnegative());
+const bgmLabels = {
+  requested: '请求播放',
+  started: '播放请求成功',
+  progress: '进度推进',
+  stalled: '播放异常',
+  recovered: '进度恢复',
+  failed: '播放失败',
+  paused: '切到后台暂停',
+  stopped: '停止播放',
+  context: '音频通道变化',
+};
 const ROOM_ID_PATTERN = /^[0-9a-f]{64}$/i;
 const STAGES = ['mounted', 'confirm', 'guarded', 'armed', 'reading', 'resume'] as const;
 const checkpoint = z
@@ -90,6 +104,13 @@ const checkpoint = z
     positionMs: z.nullish(integer),
     mediaReadyState: z.nullish(integer.check(z.maximum(4))),
     mediaPaused: z.nullish(z.boolean()),
+    bgmStage: z.optional(z.enum(BGM_STAGES)),
+    bgmTrack: z.optional(z.string().check(z.regex(/^[a-zA-Z0-9]{1,40}$/))),
+    audioContextState: z.optional(
+      z.enum(['running', 'suspended', 'interrupted', 'closed', 'unavailable']),
+    ),
+    volumePercent: z.optional(integer.check(z.maximum(100))),
+    trackDurationMs: z.optional(integer),
     durationMs: z.nullish(integer),
     code: z.optional(integer),
     isReplay: z.optional(z.boolean()),
@@ -100,6 +121,9 @@ const checkpoint = z
   .check(
     z.refine((row) => {
       const interaction = row.event === 'room.interaction.checkpoint';
+      if (row.event === 'room.bgm.playback') {
+        if (!row.bgmStage || !row.audioContextState || row.volumePercent == null) return false;
+      } else if (row.bgmStage !== undefined) return false;
       if (interaction !== (row.stage !== undefined)) return false;
       if (row.reason != null && row.event !== 'room.action.blocked') return false;
       if (interaction && (row.audioStage != null || row.commandId !== undefined)) return false;
@@ -287,6 +311,8 @@ const ABNORMAL_CLOSURE_CODE = 1006;
  */
 export function isAnomaly(row: RoomCheckpoint): boolean {
   switch (row.event) {
+    case 'room.bgm.playback':
+      return row.bgmStage === 'stalled' || row.bgmStage === 'failed';
     case 'room.socket.closed':
       return row.code === ABNORMAL_CLOSURE_CODE;
     case 'room.command.throttled':
@@ -359,6 +385,8 @@ export function headline(row: RoomCheckpoint): string {
       return `${batch} 请求确认`;
     case 'room.audio.acknowledged':
       return `${batch} 已确认`;
+    case 'room.bgm.playback':
+      return `背景音乐 · ${row.bgmStage && bgmLabels[row.bgmStage]}`;
     case 'room.bgm.changed':
       return '背景音乐变化';
     case 'room.bgm.released':
