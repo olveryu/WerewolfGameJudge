@@ -123,10 +123,7 @@
 
 .room-board-information {
   display: grid;
-  gap: var(--space-small);
-  /* A shadow scroller in the split arrangement (scrollEdge.ts): the gap beside its shadows and the
-     padding above them. */
-  --shadow-scroller-gap: var(--space-small);
+  /* The gapless grid uses the shadow scroller's 0px default for its negative margins. */
   --shadow-scroller-inset-start: var(--space-medium);
   padding: var(--space-medium) var(--space-medium) 0;
 }
@@ -145,7 +142,6 @@
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: max-content;
   gap: 0;
-  --shadow-scroller-gap: 0;
 }
 .room-board-status[data-lobby]::after {
   content: '';
