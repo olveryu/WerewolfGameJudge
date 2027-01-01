@@ -274,12 +274,9 @@ jobs:
           name: frontend-release-dist
           path: dist/
 
-      - name: Configure primary site in Pages HTML and recheck boot assets
+      - name: Recheck downloaded boot assets
         if: steps.main-head.outputs.current == 'true'
-        env:
-          MAIN_SAME_ORIGIN_API: ${{ vars.MAIN_SAME_ORIGIN_API }}
-          MAIN_PUBLIC_MAINTENANCE: ${{ vars.MAIN_PUBLIC_MAINTENANCE }}
-        run: node scripts/frontend-assets.mjs pages
+        run: node packages/web/scripts/check-boot-assets.mjs dist
 
       # timeout-minutes is the one wall-clock budget for this check; the script
       # gives each GET its own deadline and retries transient failures at most twice.

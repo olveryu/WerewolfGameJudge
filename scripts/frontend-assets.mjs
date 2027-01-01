@@ -1,13 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import {
-  appendFileSync,
-  cpSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { appendFileSync, cpSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { awaitNpmVersion, versionUrl } from './await-npm-version.mjs';
@@ -100,28 +92,9 @@ function restoreAssets({ spec }) {
     rmSync('dist/assets', { recursive: true });
     cpSync(`${work}/package/assets`, 'dist/assets', { recursive: true });
   });
-  checkBootAssets();
-}
-
-function checkBootAssets() {
   execFileSync(process.execPath, ['packages/web/scripts/check-boot-assets.mjs', 'dist'], {
     stdio: 'inherit',
   });
-}
-
-/** Only the downloaded Pages HTML varies between deployments of one immutable release. */
-export function configurePages(html, env) {
-  function flag(name) {
-    const value = env[name];
-    if (value === undefined || value === '' || value === 'false') return false;
-    if (value === 'true') return true;
-    throw new Error(`${name} must be true or false`);
-  }
-  const defaults = 'data-main-api="false" data-public-maintenance="false"';
-  if (html.split(defaults).length !== 2) throw new Error('Expected one default Pages switch pair');
-  const api = flag('MAIN_SAME_ORIGIN_API');
-  const status = flag('MAIN_PUBLIC_MAINTENANCE');
-  return html.replace(defaults, `data-main-api="${api}" data-public-maintenance="${status}"`);
 }
 
 export async function syncMirror(
@@ -182,16 +155,10 @@ if (import.meta.main) {
     case 'restore':
       restoreAssets(release);
       break;
-    case 'pages': {
-      const path = 'dist/index.html';
-      writeFileSync(path, configurePages(readFileSync(path, 'utf8'), process.env));
-      checkBootAssets();
-      break;
-    }
     case 'promote':
       promoteAssets(release);
       break;
     default:
-      throw new Error('Expected resolve, stage, sync, restore, pages or promote');
+      throw new Error('Expected resolve, stage, sync, restore or promote');
   }
 }
