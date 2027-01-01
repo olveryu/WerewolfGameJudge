@@ -88,6 +88,14 @@ describe('reviewImageFilename', () => {
     expect(reviewImageFilename(reviewDocument(), 0)).toBe('room-1234-1.png');
     expect(reviewImageFilename(twoPageDocument(), 1)).toBe('room-1234-1-p2.png');
   });
+  it('keeps single works in reading order beyond nine pages', () => {
+    const document = twoPageDocument({
+      pages: Array.from({ length: 6 }, () => twoPageDocument().pages).flat(),
+    });
+    const names = document.pages.map((_, index) => reviewImageFilename(document, index));
+    expect(names).toEqual(names.toSorted());
+    expect(new Set(names).size).toBe(12);
+  });
 });
 
 describe('review entry builders', () => {

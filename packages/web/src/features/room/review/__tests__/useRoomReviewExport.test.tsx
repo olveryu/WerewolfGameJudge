@@ -225,8 +225,8 @@ describe('useRoomReviewExport share runs', () => {
     expect(mockCapture).toHaveBeenCalledTimes(2);
     expect(mockShare).toHaveBeenCalledWith(
       [
-        { base64: 'png-1', filename: 'room-1234-1-p1.png' },
-        { base64: 'png-2', filename: 'room-1234-1-p2.png' },
+        { base64: 'png-1', filename: 'room-1234-1-all1.png' },
+        { base64: 'png-2', filename: 'room-1234-1-all2.png' },
       ],
       '房间 1234 战报',
     );
@@ -321,8 +321,8 @@ describe('useRoomReviewExport mini program', () => {
       await run;
     });
     expect(mockUpload).toHaveBeenCalledWith([
-      { base64: 'one', filename: 'room-1234-1-p1.png' },
-      { base64: 'two', filename: 'room-1234-1-p2.png' },
+      { base64: 'one', filename: 'room-1234-1-all1.png' },
+      { base64: 'two', filename: 'room-1234-1-all2.png' },
     ]);
   });
 
@@ -477,8 +477,8 @@ describe('useRoomReviewExport failures', () => {
     ]);
     expect(mockShare).toHaveBeenCalledWith(
       [
-        { base64: 'front', filename: 'room-1234-1-p1.png' },
-        { base64: 'back', filename: 'room-1234-1-p2.png' },
+        { base64: 'front', filename: 'room-1234-1-all1.png' },
+        { base64: 'back', filename: 'room-1234-1-all2.png' },
       ],
       '房间 1234 战报',
     );
@@ -508,8 +508,8 @@ describe('useRoomReviewExport failures', () => {
     );
     expect(mockShare).toHaveBeenCalledWith(
       [
-        { base64: 'first', filename: 'room-1234-1-p1.png' },
-        { base64: 'second', filename: 'room-1234-1-p2.png' },
+        { base64: 'first', filename: 'room-1234-1-all1.png' },
+        { base64: 'second', filename: 'room-1234-1-all2.png' },
       ],
       '房间 1234 战报',
     );

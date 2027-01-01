@@ -133,15 +133,18 @@ function shareFiles(
     filename:
       images.length === 1
         ? filename
-        : filename.replace(/\.png$/, `-${whole ? 'p' : 'part'}${index + 1}.png`),
+        : filename.replace(
+            /\.png$/,
+            `-${whole ? 'all' : 'part'}${String(index + 1).padStart(String(images.length).length, '0')}.png`,
+          ),
   }));
 }
 
 /** `${fileStem}.png` for a single page; `${fileStem}-p<n>.png` per page of a longer document. */
 export function reviewImageFilename(document: RoomReviewDocument, pageIndex: number): string {
-  return document.pages.length === 1
-    ? `${document.fileStem}.png`
-    : `${document.fileStem}-p${pageIndex + 1}.png`;
+  if (document.pages.length === 1) return `${document.fileStem}.png`;
+  const ordinal = String(pageIndex + 1).padStart(String(document.pages.length).length, '0');
+  return `${document.fileStem}-p${ordinal}.png`;
 }
 
 function createAbortError(): Error {

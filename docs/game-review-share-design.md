@@ -188,7 +188,7 @@ export type ReviewInline =
 | 取消     | 只断开 UI：截图继续并入缓存；已发出的上传照常完成，但不再打开预览                                                                                                                                                   |
 | 分发     | 非小程序 `shareImagesBase64(images, shareTitle)`；小程序 `uploadShareImages` → `previewUploadedImages`                                                                                                              |
 | 结果     | `ShareImageOutcome = 'handedOff' \| 'downloaded' \| 'previewed' \| 'cancelled'`；失败抛错（§7）                                                                                                                     |
-| 文件名   | 整局单图 `${fileStem}.png`；多图 `${fileStem}-p<n>.png`；单件沿用起始阅读页号，超长单件追加 `-part<n>`。                                                                                                            |
+| 文件名   | 整局单图 `${fileStem}.png`；整局分图 `${fileStem}-all<n>.png`；单件按起始阅读页号 `-p<n>`，超长单件追加 `-part<n>`。序号按对应总数位数补零，确保按名称排序与阅读顺序一致。                                          |
 
 `shareImagesBase64` 返回 `ShareImageOutcome`；取消只认 Web Share 的 `AbortError`（`isShareCancelled`），不再按错误消息字符串判断。浏览器回退下载分批发起，避免 Chromium 丢弃同秒内超过 10 个的下载。小程序在上传前检查 Base64 长度（最多 4 MiB）；高倍率图超限先按 CSS 原尺寸重绘，仍超限按完整作品、棒次或历史记录拆分，不上传超限数据。
 
