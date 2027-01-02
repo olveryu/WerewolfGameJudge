@@ -10,9 +10,8 @@
  * nothing on any client, and get just the hold; finishing clears it too. Pausing never pauses the animation: it freezes only the
  * hold time that remains after the animation would end, and resuming
  * waits for any still-running animation before restoring that hold.
- * Playback pauses at chain boundaries. Manual-paging galleries (no
- * per-item duration) still anchor reveals but reject resume — paging is
- * the host's job there. Position is linear (chainIndex * players +
+ * Playback pauses at chain boundaries until the host continues.
+ * Position is linear (chainIndex * players +
  * entryIndex); games that persist a two-dimensional position convert at
  * their own boundary.
  */
@@ -39,7 +38,7 @@ export function relayTextRevealDuration(text: string): number {
   return Math.min(8000, Math.max(400, graphemeCount(text) * 80));
 }
 
-export function relayRevealDuration<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
+function relayRevealDuration<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
   kit: RelayEventKit<TEntry, TEvent, TEffect>,
   state: RelayRoundSlice<TEntry>,
   position: number,
@@ -50,6 +49,34 @@ export function relayRevealDuration<TEntry, TEvent extends GameEvent, TEffect ex
     ];
   if (entry === undefined) throw new Error('Missing relay gallery entry');
   return kit.revealDuration(entry);
+}
+
+/** Start playback and pin the first hold to the post-transition revision. */
+export function openRelayGallery<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
+  kit: RelayEventKit<TEntry, TEvent, TEffect>,
+  state: RelayRoundSlice<TEntry>,
+  nowMs: number,
+  completion: TEffect | null,
+): Decision<TEvent, TEffect> {
+  const revealDurationMs = relayRevealDuration(kit, state, 0);
+  const deadlineAt = relayDeadline(nowMs + revealDurationMs, kit.shape.galleryItemDurationSeconds);
+  const settle = relaySettleDueEffect(kit, state, state.stepIndex, deadlineAt);
+  const effects: TEffect[] = [];
+  if (settle !== null) effects.push(settle);
+  if (completion !== null) effects.push(completion);
+  return kit.commit(
+    [
+      kit.phaseChanged('gallery', deadlineAt, state.stepIndex, {
+        position: 0,
+        revealedPosition: 0,
+        isPlaying: true,
+        remainingMs: null,
+        revealStartedAt: nowMs,
+        revealDurationMs,
+      }),
+    ],
+    effects,
+  );
 }
 
 /** The instant the current item's reveal animation ends, or now when it has none left. */
@@ -75,10 +102,7 @@ export function moveRelayGallery<TEntry, TEvent extends GameEvent, TEffect exten
   const isNewStory =
     Math.floor(position / kit.shape.numberOfPlayers) !==
     Math.floor(state.gallery.position / kit.shape.numberOfPlayers);
-  const isPlaying =
-    kit.shape.galleryItemDurationSeconds !== null &&
-    !isStoryBoundary &&
-    (isNewStory || state.gallery.isPlaying);
+  const isPlaying = !isStoryBoundary && (isNewStory || state.gallery.isPlaying);
   const gallery = {
     position,
     revealedPosition: Math.max(position, state.gallery.revealedPosition),
@@ -136,7 +160,6 @@ export function controlRelayGallery<TEntry, TEvent extends GameEvent, TEffect ex
       }),
     ]);
   }
-  if (kit.shape.galleryItemDurationSeconds === null) return reject(kit.reasons.manual);
   if (state.gallery.position % kit.shape.numberOfPlayers === kit.shape.numberOfPlayers - 1)
     return moveRelayGallery(kit, state, 1, nowMs);
   const duration = state.gallery.remainingMs ?? kit.shape.galleryItemDurationSeconds * 1000;

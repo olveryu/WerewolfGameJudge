@@ -64,6 +64,8 @@ function StoryRelayRoomContent(
   const settings = createStoryRelayRoomSummarySettings(config);
   const stage = (
     <StoryRelayStage
+      live={screen.shellModel.connection.status.kind === 'live'}
+      roomId={props.room.roomId}
       state={screen.state}
       effectiveSeat={screen.effectiveSeat}
       controlledSeat={screen.controlledSeat}

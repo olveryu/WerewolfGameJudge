@@ -94,18 +94,14 @@ export class DrawbluffRoomPage extends RoomPage {
     await expect(canvas).toBeVisible();
     await drawColorRows(this.page, canvas, seat % 2 === 1);
     await expect(submit).toBeEnabled();
-    const [reserved, response] = await Promise.all([
-      awaitCommit(this.page, 'drawbluff.drawing.reserve', submit),
+    const [, response] = await Promise.all([
+      awaitCommit(this.page, 'drawbluff.task.ready', submit),
       this.page.waitForResponse(
         (result) =>
           result.request().method() === 'PUT' && /\/submissions\/[^/?]+$/.test(result.url()),
       ),
     ]);
     expect(response.ok()).toBe(true);
-    await expect(
-      this.page.getByTestId(TESTIDS.drawbluffWaitingCard),
-      reserved.uiMessage('uploaded drawing'),
-    ).toContainText('画好了');
     const receipt: unknown = await response.json();
     return receipt;
   }
@@ -123,15 +119,11 @@ export class DrawbluffRoomPage extends RoomPage {
 
   async bluff(text: string) {
     await this.answerInput.fill(text);
-    const sent = await awaitCommit(
+    await awaitCommit(
       this.page,
-      'drawbluff.answer.submit',
+      'drawbluff.task.ready',
       this.page.getByTestId(TESTIDS.drawbluffAnswerSubmit),
     );
-    await expect(
-      this.page.getByTestId(TESTIDS.drawbluffAnswerSubmitted),
-      sent.uiMessage('submitted bluff'),
-    ).toContainText(text);
   }
 
   async restoreBluff(text: string) {

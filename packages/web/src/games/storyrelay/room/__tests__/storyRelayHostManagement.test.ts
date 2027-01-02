@@ -115,6 +115,17 @@ function session() {
       send({ type: 'storyrelay.game.begin' });
     },
     finishStep() {
+      for (let seat = 0; seat < 4; seat++)
+        send(
+          {
+            type: 'storyrelay.task.ready',
+            roundId: state.roundId!,
+            stepIndex: state.stepIndex,
+            ready: true,
+          },
+          seat === 0 ? null : seat,
+        );
+      expect(state.collecting).toBe(true);
       for (let seat = 0; seat < 4; seat += 1) {
         const task = getStoryRelayTaskForSeat(state, seat);
         if (task === null) throw new Error('Missing task');
@@ -129,7 +140,6 @@ function session() {
           seat === 0 ? null : seat,
         );
       }
-      this.settle();
     },
     settle() {
       if (state.deadlineAt === null) throw new Error('Missing deadline');

@@ -81,6 +81,7 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
       tools={toolbar}
       footer={
         <SubmissionControls
+          local
           remainingSeconds={props.remainingSeconds}
           editing
           busy={drawingInFlight}

@@ -50,7 +50,9 @@ describe('Drawbluff private match projection', () => {
         }),
       );
     }
-    match = accepted(settleDrawbluffStage(match, 'seed'));
+    match = accepted(
+      settleDrawbluffStage({ ...match, collecting: true, readySeats: match.seats }, 'seed'),
+    );
     match = accepted(submitDrawbluffAnswer(match, 1, '答案1'));
     match = accepted(submitDrawbluffAnswer(match, 2, '答案2'));
     const writing = projectDrawbluffMatch(match, [1]);
@@ -69,11 +71,16 @@ describe('Drawbluff private match projection', () => {
     expect(JSON.stringify(writing)).not.toContain('真题2');
 
     match = accepted(submitDrawbluffAnswer(match, 3, '答案3'));
-    match = accepted(settleDrawbluffStage(match, 'seed'));
+    match = accepted(
+      settleDrawbluffStage(
+        { ...match, collecting: true, readySeats: match.answers.map((answer) => answer.seat) },
+        'seed',
+      ),
+    );
     const voting = projectDrawbluffMatch(match, [1]);
     expect(voting.choices).toHaveLength(4);
     expect(
-      voting.choices.every((choice) => choice.authorSeat === null && choice.isTruth === null),
+      voting.choices.every((choice) => !choice.authorSeats.length && choice.isTruth === null),
     ).toBe(true);
     expect(voting.choices.find((choice) => choice.text === '答案1')?.ownSeats).toEqual([1]);
     expect(voting.choices.find((choice) => choice.text === '答案2')?.ownSeats).toEqual([]);

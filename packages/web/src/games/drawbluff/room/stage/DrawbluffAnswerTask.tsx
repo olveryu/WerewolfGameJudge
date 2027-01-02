@@ -52,7 +52,7 @@ export type DrawbluffAnswerTaskProps = {
         | {
             readonly kind: 'submitted';
             readonly line: DrawbluffSubmittedLine;
-            readonly onEdit: () => void;
+            readonly editKey: SubmitKey;
           };
     }
   | { readonly viewer: 'artist'; readonly prompt: string }
@@ -87,7 +87,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
     props.viewer !== 'guesser' ? null : props.answer.kind === 'submitted' ? (
       <>
         <DrawbluffSubmittedFooter
-          title={`答案已交：${props.answer.line.text}`}
+          title={`已准备：${props.answer.line.text}`}
           testId={TESTIDS.drawbluffAnswerSubmitted}
           focus={props.answer.line.focus}
           onFocused={props.answer.line.onFocused}
@@ -97,7 +97,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
           editing={false}
           busy={false}
           editTestId={TESTIDS.drawbluffAnswerEdit}
-          onEdit={props.answer.onEdit}
+          editKey={props.answer.editKey}
         />
       </>
     ) : (
@@ -165,6 +165,7 @@ function AnswerComposer({
         </p>
       )}
       <SubmissionControls
+        local
         remainingSeconds={remainingSeconds}
         editing
         busy={submitting}

@@ -11,4 +11,3 @@ export const REASON_PICTIONARY_TASK_INVALID = 'pictionary_task_invalid' as const
 export const REASON_PICTIONARY_TEXT_INVALID = 'pictionary_text_invalid' as const;
 export const REASON_PICTIONARY_UPLOAD_INVALID = 'pictionary_upload_invalid' as const;
 export const REASON_PICTIONARY_UPLOAD_EXPIRED = 'pictionary_upload_expired' as const;
-export const REASON_PICTIONARY_GALLERY_MANUAL = 'pictionary_gallery_manual' as const;

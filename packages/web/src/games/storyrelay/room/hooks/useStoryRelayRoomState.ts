@@ -181,12 +181,12 @@ export function useStoryRelayRoomState(
       reading: props.readingInformation || profile.selection !== null,
     },
     `${state.roundId}:${state.stepIndex}`,
-    state.phase === 'answering' && effectiveSeat !== null
+    state.phase === 'answering' && !state.collecting && effectiveSeat !== null
       ? state.readySeats.includes(effectiveSeat)
         ? 'answered'
         : 'ready'
       : null,
-    ['storyrelay.text.submit', 'storyrelay.task.empty.submit'],
+    ['storyrelay.task.ready'],
   );
   return {
     state,

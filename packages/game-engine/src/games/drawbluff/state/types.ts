@@ -5,6 +5,7 @@ import {
   ADULT_WORDS_FIELD,
   DEFAULT_INCLUDES_ADULT_WORDS,
   isValidConfig,
+  stageLimitField,
 } from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import type { RoomSeatProfile } from '../../../platform/room/roster';
@@ -26,12 +27,18 @@ export const DRAWBLUFF_ROUNDS = { min: 1, max: 3 } as const;
 export interface DrawbluffConfig {
   readonly numberOfPlayers: number;
   readonly rounds: number;
+  readonly drawingLimitSeconds: number | null;
+  readonly writingLimitSeconds: number | null;
+  readonly votingLimitSeconds: number | null;
   readonly includesAdultWords: boolean;
 }
 
 export const DEFAULT_DRAWBLUFF_CONFIG: DrawbluffConfig = {
   numberOfPlayers: DRAWBLUFF_DEFAULT_PLAYERS,
   rounds: 1,
+  drawingLimitSeconds: null,
+  writingLimitSeconds: null,
+  votingLimitSeconds: null,
   includesAdultWords: DEFAULT_INCLUDES_ADULT_WORDS,
 };
 
@@ -50,11 +57,33 @@ export const DRAWBLUFF_CONFIG_SCHEMA: GameConfigSchema<DrawbluffConfig> = {
       ...DRAWBLUFF_ROUNDS,
       unit: '轮',
     },
+    drawingLimitSeconds: { ...stageLimitField('作画限时'), hint: '每轮选题完成后开始计时' },
+    writingLimitSeconds: { ...stageLimitField('编答案限时'), hint: '每幅画开始编答案时重新计时' },
+    votingLimitSeconds: {
+      ...stageLimitField('投票限时'),
+      hint: '每幅画开始投票时重新计时，到时未投视为弃权',
+    },
     includesAdultWords: ADULT_WORDS_FIELD,
   },
   defaults: DEFAULT_DRAWBLUFF_CONFIG,
   validate: () => null,
 };
+
+/** Resolves the creation or voting limit, independently of the all-ready countdown. */
+export function drawbluffStageLimit(config: DrawbluffConfig, stage: DrawbluffMatch['stage']) {
+  switch (stage) {
+    case 'wordSelect':
+      return 15;
+    case 'drawing':
+      return config.drawingLimitSeconds;
+    case 'writing':
+      return config.writingLimitSeconds;
+    case 'voting':
+      return config.votingLimitSeconds;
+    default:
+      return null;
+  }
+}
 
 /** Checks supported lobby settings without replacing invalid values. */
 export function isValidDrawbluffConfig(config: DrawbluffConfig): boolean {

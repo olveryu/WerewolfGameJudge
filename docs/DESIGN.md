@@ -1639,7 +1639,12 @@ rotation never remounts the room (a folded card, an in-flight key and the seat s
 state).
 
 - **Seat rooms (current implementation).** Column rooms dock the action zone below
-  the board. Split rooms place information and actions beside it. `useRoomWholeUnitFit`
+  the board at its natural height, reserving a scroll window as tall as the tallest
+  seat row on the current page, labels and status included. Only overflow uses
+  whole-unit stops; spare height returns to the board. A single answer and lookups
+  share one pinned end row. Release the answer first, then lookups, to keep body
+  content readable. If a seat row and one operation cannot coexist, scroll both
+  regions together. Split rooms place information and actions beside it. `useRoomWholeUnitFit`
   allocates space on resize. In a short split column, reserve a whole-unit stop tall
   enough to scroll one complete player action row above the pinned lookup bar.
   Let the status heading end a scroll stop; keep instructions and records readable

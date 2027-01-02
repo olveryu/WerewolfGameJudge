@@ -13,6 +13,7 @@ import {
   applyRelayRoundStarted,
   clearRelayRound,
 } from '../../../platform/room/relay/evolve';
+import { finishRelayStage } from '../../../platform/room/relay/stage';
 import { applyRosterChanges } from '../../../platform/room/seating';
 import type { StoryRelayEntry, StoryRelayState } from '../state/types';
 import type { StoryRelayEvent } from './decision';
@@ -43,12 +44,16 @@ export function evolveStoryRelayState(
         completedAt: null,
         revealSettlementPending: true,
       };
+    case 'storyrelay.progress':
+      return { ...state, readySeats: event.readySeats, collecting: event.collecting };
     case 'storyrelay.entries.appended':
       return { ...state, ...applyRelayEntryAppended(state, event.chainId, event.entry) };
     case 'storyrelay.phase.changed':
       return {
         ...state,
         ...applyRelayPhaseChanged(state, event),
+        chains:
+          event.phase === 'transition' ? finishRelayStage<StoryRelayEntry>(state) : state.chains,
         revealSettlementPending: event.phase === 'gallery' ? false : state.revealSettlementPending,
       };
     case 'storyrelay.round.completed':

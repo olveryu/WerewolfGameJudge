@@ -1,7 +1,6 @@
 /** Pictionary text task: write the opening prompt or guess the previous drawing. */
 
 import {
-  createPictionaryCommand,
   isValidPictionaryText,
   PICTIONARY_TEXT_MAX_LENGTH,
   type PictionaryState,
@@ -19,6 +18,7 @@ import { RelayPromptChoices } from '@/features/room/components/RelayPromptChoice
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
+import { useLocalText } from '@/features/room/hooks/useLocalWork';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { TESTIDS } from '@/testids';
 
@@ -65,7 +65,7 @@ type PictionaryDrawingEntry = Extract<PictionaryEntry, { kind: 'drawing' }>;
 /** What the guess step builds on: the previous drawing, or a missed step to replace freely. */
 type GuessContext =
   | { readonly kind: 'drawing'; readonly entry: PictionaryDrawingEntry }
-  | { readonly kind: 'missed' };
+  | Extract<PictionaryEntry, { kind: 'missed' }>;
 
 /** Reads the guess step's context once; heading copy and body both branch on it. */
 function getGuessContext(task: PictionaryTask): GuessContext {
@@ -73,7 +73,7 @@ function getGuessContext(task: PictionaryTask): GuessContext {
   if (previousEntry === null) {
     throw new Error('[FAIL-FAST] Pictionary text task requires a previous entry');
   }
-  if (previousEntry.kind === 'missed') return { kind: 'missed' };
+  if (previousEntry.kind === 'missed') return previousEntry;
   if (previousEntry.kind !== 'drawing') {
     throw new Error('[FAIL-FAST] Pictionary text task requires a drawing context');
   }
@@ -94,7 +94,7 @@ function getTextTaskCopy(context: GuessContext | null, openingPromptExample: str
   if (context.kind === 'missed') {
     return {
       icon: <InkIcon name="alert" />,
-      title: '上一棒未完成，请自由发挥',
+      title: context.timedOut ? '上一棒未提交，请自由发挥' : '上一棒未完成，请自由发挥',
       description: '写一个词语或短句，下一棒会把它画出来。',
       placeholder: `例如：${openingPromptExample}`,
       fieldName: '接龙题目',
@@ -134,6 +134,7 @@ function PreviousDrawing({
 }
 
 export function PictionaryTextTask({
+  scope,
   inputs,
   state,
   task,
@@ -144,18 +145,30 @@ export function PictionaryTextTask({
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('画画接龙写字');
+  const local = useLocalText(
+    scope,
+    effectiveSeat,
+    remainingSeconds !== 0 && !state.readySeats.includes(effectiveSeat),
+  );
   const [text, setText] = useState(() => {
     const input = inputs.get(effectiveSeat);
     if (input !== undefined && typeof input !== 'string') {
       throw new Error('[FAIL-FAST] Expected Pictionary text input');
     }
     const entry = task.chain.entries[state.stepIndex];
-    return input ?? (entry?.kind === 'text' ? entry.text : '');
+    return local?.initial.text ?? input ?? (entry?.kind === 'text' ? entry.text : '');
   });
   const [openingPromptExample] = useState(() => randomPick(PICTIONARY_OPENING_PROMPT_EXAMPLES));
   const isOpeningPrompt = state.stepIndex === 0;
-  const [revising, setRevising] = useState(false);
-  const editing = revising || !state.readySeats.includes(effectiveSeat);
+  const editing = !state.readySeats.includes(effectiveSeat);
+  const { roundId } = state;
+  if (!roundId) throw new Error('Missing text round');
+  const ready = (value: boolean, actionKey: string | null) =>
+    submit(
+      value ? '完成编辑' : '继续编辑',
+      { type: 'pictionary.task.ready', roundId, stepIndex: state.stepIndex, ready: value },
+      { controlledSeat, actionKey },
+    );
   const busy = commands.holds('any');
   if (isOpeningPrompt && task.previousEntry !== null) {
     throw new Error('[FAIL-FAST] Opening Pictionary prompt cannot have previous context');
@@ -164,6 +177,8 @@ export function PictionaryTextTask({
   const copy = getTextTaskCopy(context, openingPromptExample);
 
   const updateText = (nextText: string): void => {
+    if (!canEdit) return;
+    local?.save({ kind: 'text', text: nextText });
     setText(nextText);
     inputs.set(effectiveSeat, nextText);
   };
@@ -176,12 +191,7 @@ export function PictionaryTextTask({
     '完成编辑',
     async (actionKey) => {
       if (!canEdit || !canComplete) return;
-      const ok = await submit(
-        '完成编辑',
-        createPictionaryCommand(state, { type: 'pictionary.text.submit', text }, effectiveSeat),
-        { controlledSeat, actionKey },
-      );
-      if (ok) setRevising(false);
+      await ready(true, actionKey);
     },
   );
 
@@ -214,7 +224,13 @@ export function PictionaryTextTask({
         <RoomTaskHeading
           icon={copy.icon}
           title={isChoosing ? '给下一棒出题' : copy.title}
-          description={isChoosing ? '下一棒会把你选的题词画出来。' : copy.description}
+          description={
+            isChoosing
+              ? canComplete
+                ? '下一棒会把你选的题词画出来。'
+                : '请选一个题词。到时未选，将等待房主确认跳过。'
+              : copy.description
+          }
         />
       }
       inset="wide"
@@ -227,7 +243,8 @@ export function PictionaryTextTask({
           busy={busy}
           disabled={!canComplete}
           submitKey={submitKey}
-          onEdit={() => setRevising(true)}
+          local
+          editKey={commandSubmitKey('pictionary-edit', '继续编辑', (key) => ready(false, key))}
           submitTestId={TESTIDS.pictionaryTextSubmitButton}
           editTestId={TESTIDS.pictionaryTextSubmitButton}
         />

@@ -15,6 +15,11 @@ import type {
 } from '../state/types';
 
 export type PictionaryEvent =
+  | {
+      readonly type: 'pictionary.progress';
+      readonly readySeats: readonly number[];
+      readonly collecting: boolean;
+    }
   | { readonly type: 'pictionary.words.requested'; readonly roundId: string }
   | { readonly type: 'pictionary.words.unavailable' }
   | (GameEvent & {

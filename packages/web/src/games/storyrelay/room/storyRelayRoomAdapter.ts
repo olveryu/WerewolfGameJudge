@@ -48,11 +48,7 @@ import {
 
 /** Public lobby values; every configurable field besides the card title's player count is shown. */
 export function createStoryRelayRoomSummarySettings(config: StoryRelayState['config']) {
-  return createRelaySettings(config, {
-    free: '自由出题',
-    transition: '过渡间隔',
-    gallery: '每段停留',
-  });
+  return createRelaySettings(config, '自由出题');
 }
 
 /** Returns a public occupant identity for shared profile controls. */
@@ -89,7 +85,14 @@ export function createStoryRelaySeatDataSource(
     resolveStatusBadge: (seat, player) => {
       return player !== null && state.phase === 'answering'
         ? submissionStatusBadge(
-            { done: '已提交', pending: '写作中' },
+            {
+              done: state.skippedSeats.includes(seat)
+                ? '已跳过'
+                : state.collecting
+                  ? '已收稿'
+                  : '已准备',
+              pending: state.collecting ? '待收稿' : '写作中',
+            },
             state.readySeats.includes(seat),
           )
         : null;

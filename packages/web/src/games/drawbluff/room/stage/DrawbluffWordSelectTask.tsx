@@ -10,9 +10,11 @@ import { TESTIDS } from '@/testids';
 
 export function DrawbluffWordSelectTask({
   options,
+  disabled,
   chooseKey,
 }: {
   readonly options: readonly string[];
+  readonly disabled: boolean;
   readonly chooseKey: Parameters<typeof DrawingWordChoiceButtons>[0]['chooseKey'];
 }) {
   return (
@@ -26,6 +28,7 @@ export function DrawbluffWordSelectTask({
       <div className="drawbluff-selection">
         <DrawingWordChoiceButtons
           choices={options}
+          disabled={disabled}
           chooseKey={chooseKey}
           testId={TESTIDS.drawbluffWordChoice}
         />

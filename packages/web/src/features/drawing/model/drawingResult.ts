@@ -11,7 +11,7 @@ export interface DrawingPerson {
 export interface DrawingFake {
   readonly id: string;
   readonly text: string;
-  readonly author: DrawingPerson;
+  readonly authors: readonly DrawingPerson[];
   readonly fooled: readonly DrawingPerson[];
   readonly points: number;
 }
@@ -27,11 +27,14 @@ export type DrawingResult = {
     }
   | {
       readonly kind: 'ballot';
-      readonly correct: readonly (DrawingPerson & { readonly bonus: number })[];
+      readonly correct: readonly (DrawingPerson & {
+        readonly bonus: number;
+        readonly direct: number;
+      })[];
       readonly base: number;
       readonly perVote: number;
       readonly picked: readonly DrawingFake[];
-      readonly unpicked: number;
+      readonly unpicked: readonly Pick<DrawingFake, 'id' | 'text' | 'authors'>[];
     }
 );
 

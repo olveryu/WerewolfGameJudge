@@ -19,6 +19,7 @@ import type { DrawingMediaTransport } from '@/features/drawing/services/createDr
 import { createGameConfigDefiner } from '@/features/room/config/createGameConfigScreen';
 import { useRoomLinkSnapshot } from '@/features/room/controllers/useRoomLinkSnapshot';
 import type { RoomReviewContribution } from '@/features/room/review/types';
+import { openLocalWork, workScope } from '@/features/room/services/localWork';
 import { drawbluffAssistant } from '@/games/drawbluff/assistant';
 import { drawbluffHome } from '@/games/drawbluff/home';
 import type { DrawbluffRoomSession } from '@/games/drawbluff/model/DrawbluffRoomSession';
@@ -110,6 +111,27 @@ function readScenario(phase: string): DrawbluffState {
   const scenario = scenarios.get(phase);
   if (scenario === undefined) throw new Error(`Unknown 画里有话 preview phase: ${phase}`);
   return scenario.build();
+}
+
+/** Readiness is shared, but only the author's preview document owns the answer. */
+export function seedReadyAnswer() {
+  const state = buildDrawbluffReference('answer-submitted');
+  const { match, gameSequence } = state;
+  const viewer = drawbluffScenes['answer-submitted'][2];
+  const seat = getDrawbluffUserSeat(state, viewer);
+  if (!match || seat === null || !match.readySeats.includes(seat))
+    throw new Error('Expected a ready answer author');
+  const scope = workScope(
+    'drawbluff',
+    room.roomId,
+    viewer,
+    gameSequence,
+    match.round,
+    match.pictureIndex,
+    match.stage,
+  );
+  const answer = { kind: 'text', text: '一只在跳绳的猫' } as const;
+  openLocalWork(scope, seat, answer).start();
 }
 
 function unsupported() {
@@ -341,7 +363,11 @@ export const drawbluffPreview: PreviewGame = {
       {
         id: viewer,
         label:
-          seat === null ? '房主（旁观）' : `${seat + 1}号${viewer === 'host' ? '（房主）' : ''}`,
+          viewer === 'spectator'
+            ? '观众'
+            : seat === null
+              ? '房主（旁观）'
+              : `${seat + 1}号${viewer === 'host' ? '（房主）' : ''}`,
       },
     ];
   },

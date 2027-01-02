@@ -13,6 +13,7 @@ import {
   RoomWaitingCard,
   type RoomWaitingCardBody,
 } from '@/features/room/components/RoomWaitingCard';
+import { WorkEditor } from '@/features/room/components/WorkEditor';
 import { TESTIDS } from '@/testids';
 
 import { PictionaryDrawingTask } from './PictionaryDrawingTask';
@@ -64,6 +65,7 @@ function PictionaryWaitingCard({ card }: { readonly card: RoomWaitingCardBody })
 
 /** One live relay step for the viewer: their task, the transition, or spectating. */
 export function PictionaryTaskStage({
+  scope,
   inputs,
   state,
   effectiveSeat,
@@ -90,7 +92,16 @@ export function PictionaryTaskStage({
     );
   }
   if (state.phase === 'transition') {
-    return <PictionaryWaitingCard card={getTransitionCard(state)} />;
+    const entry =
+      effectiveSeat === null
+        ? null
+        : getPictionaryTaskForSeat(state, effectiveSeat)?.chain.entries[state.stepIndex];
+    const card = getTransitionCard(state);
+    return (
+      <PictionaryWaitingCard
+        card={entry?.kind === 'missed' && entry.timedOut ? { ...card, detail: '未提交' } : card}
+      />
+    );
   }
   if (effectiveSeat === null) {
     return <PictionaryWaitingCard card={SPECTATOR_CARD} />;
@@ -101,17 +112,20 @@ export function PictionaryTaskStage({
   }
   const TaskView = task.expectedKind === 'text' ? PictionaryTextTask : PictionaryDrawingTask;
   return (
-    <TaskView
-      key={`${state.roundId}:${state.stepIndex}:${task.chain.id}:${userId}`}
-      inputs={inputs}
-      state={state}
-      task={task}
-      effectiveSeat={effectiveSeat}
-      submit={submit}
-      session={session}
-      submitSequence={submitSequence}
-      controlledSeat={controlledSeat}
-      remainingSeconds={remainingSeconds}
-    />
+    <WorkEditor key={scope + effectiveSeat} slot={scope + effectiveSeat}>
+      <TaskView
+        scope={scope}
+        key={`${state.roundId}:${state.stepIndex}:${task.chain.id}:${userId}`}
+        inputs={inputs}
+        state={state}
+        task={task}
+        effectiveSeat={effectiveSeat}
+        submit={submit}
+        session={session}
+        submitSequence={submitSequence}
+        controlledSeat={controlledSeat}
+        remainingSeconds={remainingSeconds}
+      />
+    </WorkEditor>
   );
 }

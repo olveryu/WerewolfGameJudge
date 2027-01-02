@@ -12,12 +12,21 @@
  */
 
 import { type Decision, type GameEffect, type GameEvent, reject } from '../../engine';
+import { stageDeadlineAt } from '../settleCountdown';
 import { moveRelayGallery } from './gallery';
 import type { RelayEventKit, RelayRoundSlice } from './types';
 
+/** Preparation and timeout enter the same new revision without arming another clock. */
+export function collectRelayWork<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
+  kit: RelayEventKit<TEntry, TEvent, TEffect>,
+  stepIndex: number,
+) {
+  return kit.commit([kit.phaseChanged('answering', null, stepIndex, null), kit.progress([], true)]);
+}
+
 /** Converts a supported duration into an absolute server deadline. */
 export function relayDeadline(nowMs: number, seconds: number | null): number | null {
-  return seconds === null ? null : nowMs + seconds * 1000;
+  return stageDeadlineAt(seconds, nowMs);
 }
 
 /**
@@ -72,13 +81,8 @@ export function expireRelayPhase<
 ): Decision<TEvent, TEffect> {
   switch (state.phase) {
     case 'answering': {
-      const deadlineAt = relayDeadline(nowMs, kit.shape.transitionDurationSeconds);
-      const events = [kit.phaseChanged('transition', deadlineAt, state.stepIndex, null)];
-      const effect = relaySettleDueEffect(kit, state, state.stepIndex, deadlineAt);
-      if (state.stepIndex === kit.shape.numberOfPlayers - 1 && kit.roundCompleted !== undefined) {
-        events.push(kit.roundCompleted(nowMs));
-      }
-      return kit.commit(events, effect === null ? [] : [effect]);
+      if (state.collecting) return reject(kit.reasons.phase);
+      return collectRelayWork(kit, state.stepIndex);
     }
     case 'transition':
       return hooks.resolveTransition(kit, state, nowMs);

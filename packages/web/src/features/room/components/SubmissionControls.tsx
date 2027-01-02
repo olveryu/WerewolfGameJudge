@@ -8,14 +8,15 @@ import type { SubmitKey } from '@/components/keyPress';
 type SubmissionControlsProps = {
   readonly remainingSeconds: number | null;
   readonly busy: boolean;
+  readonly local?: boolean;
   readonly inlineField?: ReactElement | null;
   readonly formAction?: { readonly label: string; readonly name: string };
   readonly disabled?: boolean;
   readonly submitTestId?: string;
   readonly editTestId?: string;
 } & (
-  | { readonly editing: true; readonly submitKey: SubmitKey; readonly onEdit?: () => void }
-  | { readonly editing: false; readonly submitKey?: SubmitKey; readonly onEdit: () => void }
+  | { readonly editing: true; readonly submitKey: SubmitKey; readonly editKey?: SubmitKey }
+  | { readonly editing: false; readonly submitKey?: SubmitKey; readonly editKey: SubmitKey }
 );
 
 /** A pinned action with an optional inline field, or the action to resume editing. */
@@ -23,10 +24,11 @@ export function SubmissionControls({
   remainingSeconds,
   editing,
   busy,
+  local,
   inlineField,
   formAction,
   disabled,
-  onEdit,
+  editKey,
   submitKey,
   submitTestId,
   editTestId,
@@ -34,7 +36,7 @@ export function SubmissionControls({
   const locked = remainingSeconds === 0 || busy;
   return (
     <div className="submission-controls" data-inline={inlineField ? true : undefined}>
-      {editing && remainingSeconds !== null && remainingSeconds > 0 && (
+      {editing && !local && remainingSeconds !== null && remainingSeconds > 0 && (
         <span className="submission-warning">未提交的修改不会生效</span>
       )}
       {inlineField}
@@ -48,7 +50,7 @@ export function SubmissionControls({
           {formAction?.label ?? '完成编辑'}
         </Button>
       ) : (
-        <Button variant="secondary" disabled={locked} data-testid={editTestId} onClick={onEdit}>
+        <Button variant="secondary" disabled={locked} data-testid={editTestId} submit={editKey}>
           继续编辑
         </Button>
       )}

@@ -41,11 +41,10 @@ function markHostReady(state: StoryRelayState): StoryRelayState {
   const decision = storyRelayEngine.decide(
     state,
     {
-      type: 'storyrelay.text.submit',
+      type: 'storyrelay.task.ready',
       roundId: task.roundId,
       stepIndex: task.stepIndex,
-      chainId: task.chainId,
-      text: '第一棒',
+      ready: true,
     },
     {
       actor: { kind: 'user', userId: 'host-1' },
@@ -60,6 +59,17 @@ function markHostReady(state: StoryRelayState): StoryRelayState {
 }
 
 describe('createStoryRelayStageHud', () => {
+  it('shows the leg clock separately even with fewer than five seconds to submit', () => {
+    const state = playStoryRelayTestRound({
+      stageLimitSeconds: 30,
+      stopAt: { stepIndex: 0, phase: 'answering' },
+    });
+    expect(hud(markHostReady(state), 2)).toMatchObject({
+      roster: { chipLabel: '已准备 1/4', settlementSeconds: null },
+      timer: { label: '本棒', remainingSeconds: 2, totalSeconds: 30 },
+    });
+  });
+
   it('is null outside the relay steps', () => {
     expect(hud(buildStoryRelayTestState(), null)).toBeNull();
     expect(
@@ -81,12 +91,12 @@ describe('createStoryRelayStageHud', () => {
         },
       ],
       roster: {
-        chipLabel: '已交 0/4',
+        chipLabel: '已准备 0/4',
         settlementSeconds: null,
-        title: '提交情况',
+        title: '准备情况',
         sections: {
           kind: 'progress',
-          groupTitles: { acting: '写作中', pending: '还在写', done: '已提交' },
+          groupTitles: { acting: '写作中', pending: '还在写', done: '已准备' },
           actingSeat: null,
         },
         pendingLabel: '写作中',
@@ -100,7 +110,7 @@ describe('createStoryRelayStageHud', () => {
     const state = markHostReady(
       playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
     );
-    expect(hud(state, null)?.roster?.chipLabel).toBe('已交 1/4');
+    expect(hud(state, null)?.roster?.chipLabel).toBe('已准备 1/4');
   });
 
   it('badges ready seats success and still-writing or uncollected seats muted', () => {
@@ -114,7 +124,7 @@ describe('createStoryRelayStageHud', () => {
     const answering = seats(
       markHostReady(playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } })),
     );
-    expect(answering.getSeat(0).statusBadge).toEqual({ label: '已提交', tone: 'success' });
+    expect(answering.getSeat(0).statusBadge).toEqual({ label: '已准备', tone: 'success' });
     expect(answering.getSeat(1).statusBadge).toEqual({ label: '写作中', tone: 'muted' });
   });
 

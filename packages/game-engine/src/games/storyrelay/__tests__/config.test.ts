@@ -1,25 +1,28 @@
 /** Story Relay gallery playback defaults: 5 seconds per segment unless the host changes it. */
 
-import {
-  DEFAULT_STORY_RELAY_CONFIG,
-  isValidStoryRelayConfig,
-  STORY_RELAY_GALLERY_DURATIONS,
-} from '../state/types';
+import { checkConfigShape } from '../../../platform/config/configSchema';
+import { DEFAULT_STORY_RELAY_CONFIG, STORY_RELAY_CONFIG_SCHEMA } from '../state/types';
 
 describe('Story Relay gallery defaults', () => {
-  it('offers 5 seconds and defaults to it', () => {
-    expect(STORY_RELAY_GALLERY_DURATIONS).toContain(5);
+  it('defaults to five seconds', () => {
     expect(DEFAULT_STORY_RELAY_CONFIG.galleryItemDurationSeconds).toBe(5);
   });
 
-  it('accepts 5 seconds and rejects an off-list duration', () => {
+  it.each([3, 5, 7, 10])('accepts a hold of %i seconds', (galleryItemDurationSeconds) => {
     expect(
-      isValidStoryRelayConfig({ ...DEFAULT_STORY_RELAY_CONFIG, galleryItemDurationSeconds: 5 }),
+      checkConfigShape(STORY_RELAY_CONFIG_SCHEMA, {
+        ...DEFAULT_STORY_RELAY_CONFIG,
+        galleryItemDurationSeconds,
+      }).ok,
     ).toBe(true);
-    const offList = {
-      ...DEFAULT_STORY_RELAY_CONFIG,
-      galleryItemDurationSeconds: 7,
-    } as unknown as typeof DEFAULT_STORY_RELAY_CONFIG;
-    expect(isValidStoryRelayConfig(offList)).toBe(false);
+  });
+
+  it.each([null, 8, 15, 20, 30])('rejects a hold of %s', (galleryItemDurationSeconds) => {
+    expect(
+      checkConfigShape(STORY_RELAY_CONFIG_SCHEMA, {
+        ...DEFAULT_STORY_RELAY_CONFIG,
+        galleryItemDurationSeconds,
+      }).ok,
+    ).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import {
   isBotSeat,
   type PictionaryChain,
   type PictionaryEntry,
+  type PictionaryMissedEntry,
   type PictionaryState,
 } from '@game-judge/game-engine/games/pictionary/public';
 import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotDisplayName';
@@ -12,7 +13,9 @@ import { getBotDisplayName } from '@game-judge/game-engine/platform/room/getBotD
 import { relayAuthor, type RelayLeg, type RelayWork } from '@/features/room/model/galleryRelay';
 
 /** A missed relay leg, as the gallery and the review print it. */
-export const PICTIONARY_MISSED_ENTRY_TEXT = '这一棒交了空白';
+export function pictionaryMissedText(entry: PictionaryMissedEntry) {
+  return entry.timedOut ? '未提交' : '这一棒交了空白';
+}
 
 export function pictionaryAlbum(
   state: PictionaryState,
@@ -48,7 +51,8 @@ export function pictionaryLeg(
             ? '出题'
             : '猜画',
     ...(entry.kind === 'missed' && {
-      missedHint: kind === 'drawing' ? '原本需要画一幅画' : '原本需要写下猜测',
+      missedHint:
+        kind === 'drawing' ? '原本需要画一幅画' : index === 0 ? '原本需要出题' : '原本需要写下猜测',
     }),
   };
 }

@@ -30,6 +30,8 @@ type SettleEffect = Extract<StoryRelayEffect, { type: 'storyrelay.settle.due' }>
 const NUMBER_OF_PLAYERS = 4;
 
 interface DriverOptions {
+  readonly stageLimitSeconds?: number;
+  readonly wordSource?: StoryRelayConfig['wordSource'];
   readonly galleryItemDurationSeconds?: StoryRelayConfig['galleryItemDurationSeconds'];
 }
 
@@ -37,11 +39,11 @@ function driver(options: DriverOptions = {}) {
   let state: StoryRelayState = storyRelayEngine.createInitialState(
     {
       ...DEFAULT_STORY_RELAY_CONFIG,
-      wordSource: 'free',
+      wordSource: options.wordSource ?? 'free',
+      stageLimitSeconds: options.stageLimitSeconds ?? null,
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 3,
-      galleryItemDurationSeconds:
-        options.galleryItemDurationSeconds !== undefined ? options.galleryItemDurationSeconds : 10,
+      galleryItemDurationSeconds: options.galleryItemDurationSeconds ?? 10,
     },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
@@ -126,6 +128,20 @@ function driver(options: DriverOptions = {}) {
     expectPinMatchesState,
     submitAll(step: number) {
       let last: StoryRelayDecision | null = null;
+      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
+        last = send(
+          {
+            type: 'storyrelay.task.ready',
+            roundId: taskIdentity(seat).roundId,
+            stepIndex: step,
+            ready: true,
+          },
+          seat === 0 ? null : seat,
+        );
+      return last!;
+    },
+    receiveAll(step: number) {
+      let last: StoryRelayDecision | null = null;
       for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
         last = send(
           {
@@ -153,25 +169,75 @@ function driver(options: DriverOptions = {}) {
     },
     playStep(step: number) {
       this.submitAll(step);
-      this.expireSettle();
+      this.receiveAll(step);
       return this.expireSettle();
     },
   };
 }
 
 describe('Story Relay settle arming', () => {
-  it('arms once when all seats submit, then starts an untimed step after transition', () => {
+  it('starts timing after the deal and only advances after explicit skips for missing seats', () => {
+    const session = driver({ stageLimitSeconds: 30, wordSource: 'normal' });
+    expect(session.settleOf(session.begin())).toHaveLength(0);
+    session.setNow(12_000);
+    session.expectPinMatchesState(
+      session.decide(
+        {
+          type: 'storyrelay.words.dealt',
+          roundId: session.state.roundId!,
+          words: Array.from({ length: NUMBER_OF_PLAYERS * 3 }, (_, index) => `词${index}`),
+        },
+        session.systemContext(),
+      ),
+    );
+    for (let step = 0; step < NUMBER_OF_PLAYERS; step += 1) {
+      expect(session.state.deadlineAt).toBe(session.now + 30_000);
+      expect(session.settleOf(session.expireSettle())).toHaveLength(0);
+      expect(session.state.collecting).toBe(true);
+      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
+        const skipped = session.decide(
+          { type: 'storyrelay.task.skip', roundId: session.state.roundId!, stepIndex: step, seat },
+          { ...session.systemContext(), actor: { kind: 'user', userId: 'host' } },
+        );
+        if (seat === NUMBER_OF_PLAYERS - 1) session.expectPinMatchesState(skipped);
+      }
+      expect(session.state.phase).toBe('transition');
+      expect(getStoryRelayTaskForSeat(session.state, 0)?.isSubmitted).toBe(false);
+      for (const chain of session.state.chains) {
+        expect(chain.entries[step]).toMatchObject({ kind: 'timeout', submittedAt: session.now });
+      }
+      session.expectPinMatchesState(session.expireSettle());
+    }
+    expect(session.state.phase).toBe('gallery');
+  });
+
+  it('collects immediately even near expiry and rejects the old clock', () => {
+    const session = driver({ stageLimitSeconds: 60 });
+    session.expectPinMatchesState(session.begin());
+    expect(session.settleOf(session.submitAll(0))).toHaveLength(0);
+    expect(session.state).toMatchObject({ collecting: true, readySeats: [], deadlineAt: null });
+    session.receiveAll(0);
+    session.expireSettle();
+    const deadline = session.state.deadlineAt!;
+    session.setNow(deadline - 3000);
+    expect(session.settleOf(session.submitAll(1))).toHaveLength(0);
+    expect(session.state).toMatchObject({ collecting: true, readySeats: [], deadlineAt: null });
+    session.setNow(deadline);
+    expect(
+      session.decide({ type: 'storyrelay.phase.settleExpired' }, session.systemContext()).kind,
+    ).toBe('reject');
+  });
+
+  it('collects immediately when all seats prepare, then starts an untimed step after transition', () => {
     const session = driver();
     expect(session.settleOf(session.begin())).toHaveLength(0);
     expect(session.state.deadlineAt).toBeNull();
-    session.expectPinMatchesState(session.submitAll(0));
-    expect(session.state.deadlineAt).toBe(6000);
-    session.setNow(5900);
-    expect(session.settleOf(session.submitAll(1))).toHaveLength(0);
-    expect(session.state.deadlineAt).toBe(6000);
-    session.expectPinMatchesState(session.expireSettle());
+    expect(session.settleOf(session.submitAll(0))).toHaveLength(0);
+    expect(session.state).toMatchObject({ collecting: true, readySeats: [], deadlineAt: null });
+    expect(session.state.chains.every((chain) => chain.entries.length === 0)).toBe(true);
+    session.expectPinMatchesState(session.receiveAll(0));
     expect(session.state.phase).toBe('transition');
-    expect(session.state.deadlineAt).toBe(9000);
+    expect(session.state.deadlineAt).toBe(session.now + 3000);
     expect(session.settleOf(session.expireSettle())).toHaveLength(0);
     expect(session.state).toMatchObject({
       phase: 'answering',
@@ -181,16 +247,14 @@ describe('Story Relay settle arming', () => {
     });
   });
   it('settles through the internal command as the system actor, and rejects a user actor', () => {
-    const session = driver();
+    const session = driver({ stageLimitSeconds: 30 });
     session.begin();
-    session.submitAll(0);
     const decision = session.expireSettle();
     expect(decision.kind).toBe('commit');
-    expect(session.state.phase).toBe('transition');
+    expect(session.state.collecting).toBe(true);
 
-    const second = driver();
+    const second = driver({ stageLimitSeconds: 30 });
     second.begin();
-    second.submitAll(0);
     const userDecision = second.decide(
       { type: 'storyrelay.phase.settleExpired' },
       {
@@ -211,7 +275,7 @@ describe('Story Relay settle arming', () => {
     for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) session.playStep(step);
     session.submitAll(NUMBER_OF_PLAYERS - 1);
     expect(session.state.completedAt).toBeNull();
-    session.expireSettle();
+    session.receiveAll(NUMBER_OF_PLAYERS - 1);
     expect(session.state.completedAt).toBe(session.now);
     expect(session.state.phase).toBe('transition');
     const galleryDecision = session.expireSettle();
@@ -268,17 +332,14 @@ describe('Story Relay settle arming', () => {
     expect(session.settleOf(finished)).toHaveLength(0);
   });
 
-  it('arms nothing for a manual gallery', () => {
-    const session = driver({ galleryItemDurationSeconds: null });
+  it('arms nothing when stepping while paused, then re-arms on resume', () => {
+    const session = driver({ galleryItemDurationSeconds: 3 });
     session.begin();
-    for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) session.playStep(step);
-    session.submitAll(NUMBER_OF_PLAYERS - 1);
-    session.expireSettle();
-    const decision = session.expireSettle();
-    expect(session.state.phase).toBe('gallery');
-    expect(session.state.deadlineAt).toBeNull();
-    expect(session.settleOf(decision)).toHaveLength(0);
+    for (let step = 0; step < NUMBER_OF_PLAYERS; step += 1) session.playStep(step);
+    session.gallery('pause');
     const advanced = session.gallery('advance');
+    expect(session.state.deadlineAt).toBeNull();
     expect(session.settleOf(advanced)).toHaveLength(0);
+    session.expectPinMatchesState(session.gallery('resume'));
   });
 });

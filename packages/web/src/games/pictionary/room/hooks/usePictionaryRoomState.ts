@@ -2,7 +2,6 @@
 
 import {
   createPictionaryCommand,
-  getPictionaryExpectedKind,
   getPictionaryOccupiedSeatCount,
   getPictionaryUserSeat,
   isBotSeat,
@@ -21,7 +20,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { taskSequence, taskSubmit, useStageTask } from '@/features/room/hooks/useRoomTasks';
+import { taskSubmit, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import { createControlledSeatModel } from '@/features/room/model/createControlledSeatModel';
 import { createRoomProfileCardModel } from '@/features/room/model/createRoomProfileCardModel';
@@ -225,16 +224,12 @@ export function usePictionaryRoomState({
       reading: readingInformation || profile.selection !== null,
     },
     `${state.roundId}:${state.stepIndex}`,
-    state.phase === 'answering' && effectiveSeat !== null
+    state.phase === 'answering' && !state.collecting && effectiveSeat !== null
       ? state.readySeats.includes(effectiveSeat)
         ? 'answered'
         : 'ready'
       : null,
-    [
-      getPictionaryExpectedKind(state.stepIndex) === 'text'
-        ? 'pictionary.text.submit'
-        : 'pictionary.drawing.reserve',
-    ],
+    ['pictionary.task.ready'],
   );
   return {
     shellModel: { ...shellModel, interactionTasks },
@@ -253,7 +248,7 @@ export function usePictionaryRoomState({
     isHost,
     session,
     submit: taskSubmit(submit, interactionTasks),
-    submitSequence: taskSequence(submitSequence, interactionTasks[0]),
+    submitSequence,
     reviewOverlay: review.overlay,
     openReview: review.open,
   };

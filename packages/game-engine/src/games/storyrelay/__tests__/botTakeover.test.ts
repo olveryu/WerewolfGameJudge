@@ -59,6 +59,12 @@ function botGame(seatHost: boolean) {
   if (seatHost) send({ type: 'room.seat.take', seat: 0, profile: { displayName: 'Host' } });
   send({ type: 'room.seat.fillBots' });
   send({ type: 'storyrelay.game.begin' });
+  for (let seat = 0; seat < state.config.numberOfPlayers; seat++)
+    send(
+      { type: 'storyrelay.task.ready', roundId: state.roundId!, stepIndex: 0, ready: true },
+      'host',
+      seatHost && seat === 0 ? null : seat,
+    );
   return {
     get state() {
       return state;
@@ -90,7 +96,7 @@ describe('Story Relay bot takeover', () => {
       );
     }
 
-    expect(session.state.phase).toBe('answering');
+    expect(session.state.phase).toBe('transition');
     expect(session.state.deadlineAt).not.toBeNull();
     for (const chain of session.state.chains) {
       expect(chain.entries).toHaveLength(1);

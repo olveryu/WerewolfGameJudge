@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/app.fixture';
 import { BoardPickerPage } from '../pages/BoardPickerPage';
 import { ConfigPage } from '../pages/ConfigPage';
 import { HomePage } from '../pages/HomePage';
+import { PictionaryConfigPage } from '../pages/PictionaryConfigPage';
 
 /**
  * Config Screen E2E Tests
@@ -95,14 +96,10 @@ for (const game of [
     ).toBe(true);
     await page.screenshot({ path: testInfo.outputPath(`${game.gameType}-config.png`) });
     if (game.gameType === 'pictionary') {
-      const unlimitedGallery = page.getByTestId(
-        TESTIDS.gameConfigFieldOption('pictionary', 'galleryItemDurationSeconds', 'unlimited'),
-      );
-      await unlimitedGallery.scrollIntoViewIfNeeded();
+      const config = new PictionaryConfigPage(page);
+      await config.scrollToDuration('galleryItemDurationSeconds', 7);
       await expect(page.getByTestId(game.submit)).toBeInViewport();
-      await expect(unlimitedGallery).toHaveText('不限时');
-      await unlimitedGallery.click();
-      await expect(unlimitedGallery).toBeChecked();
+      await config.selectDuration('galleryItemDurationSeconds', 7);
     }
   });
 }

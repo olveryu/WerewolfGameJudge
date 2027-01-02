@@ -89,18 +89,38 @@ it('hides but preserves the bank preference across free mode', async () => {
   });
 });
 
-it('saves settings in the existing room and closes the dialog', async () => {
+it('keeps an immediate handoff distinct from an unlimited leg', async () => {
   const { session, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);
+  fireEvent.click(screen.getByRole('button', { name: '每棒间隔 0 秒' }));
+  fireEvent.click(screen.getByRole('button', { name: '揭晓后停留 7 秒' }));
+  fireEvent.click(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay')));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(session.dispatch.mock.calls[0]?.[0]).toMatchObject({
+    config: {
+      stageLimitSeconds: null,
+      transitionDurationSeconds: 0,
+      galleryItemDurationSeconds: 7,
+    },
+  });
+});
+
+it('saves the enabled leg limit in the existing room and closes the dialog', async () => {
+  const { session, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);
+  fireEvent.click(screen.getByRole('button', { name: '每棒限时 60 秒' }));
+  fireEvent.click(screen.getByRole('button', { name: '每棒间隔 7 秒' }));
   fireEvent.click(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay')));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(session.dispatch).toHaveBeenCalledOnce();
+  expect(session.dispatch.mock.calls[0]?.[0]).toMatchObject({
+    config: { stageLimitSeconds: 60, transitionDurationSeconds: 7 },
+  });
 });
 
 it('retains the dialog and prevents saving after host authority changes', () => {
   const { session, state, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);
   act(() => session.publishRoom(createRoomSnapshot({ ...state, hostUserId: 'other' }, 2)));
   expect(screen.getByRole('dialog', { name: '房间设置' })).toBeVisible();
-  expect(screen.getByRole('status')).toHaveTextContent('房间状态或权限已变化');
+  expect(screen.getByRole('status', { name: '' })).toHaveTextContent('房间状态或权限已变化');
   expect(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay'))).toBeDisabled();
   expect(session.dispatch).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();

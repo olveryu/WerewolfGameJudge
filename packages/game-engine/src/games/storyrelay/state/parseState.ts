@@ -39,9 +39,10 @@ function entry(value: unknown, path: string): StoryRelayEntry {
         path,
       );
     case 'empty':
-      return finishObject(raw, { ...base, kind: 'empty' }, path);
+    case 'timeout':
+      return finishObject(raw, { ...base, kind: raw.kind }, path);
     default:
-      return failDecode(`${path}.kind`, 'text or empty');
+      return failDecode(`${path}.kind`, 'text, empty or timeout');
   }
 }
 
@@ -115,6 +116,8 @@ export function parseStoryRelayState(value: unknown): StoryRelayState {
         stepIndex: parseInteger(raw.stepIndex, `${path}.stepIndex`),
         deadlineAt: parseNullable(raw.deadlineAt, `${path}.deadlineAt`, parseInteger),
         readySeats: parseArray(raw.readySeats, `${path}.readySeats`, parseSeat),
+        skippedSeats: parseArray(raw.skippedSeats, `${path}.skippedSeats`, parseSeat),
+        collecting: parseBoolean(raw.collecting, `${path}.collecting`),
         chains: parseArray(raw.chains, `${path}.chains`, chain),
         gallery: parseNullable(raw.gallery, `${path}.gallery`, gallery),
         revealSettlementPending: parseBoolean(

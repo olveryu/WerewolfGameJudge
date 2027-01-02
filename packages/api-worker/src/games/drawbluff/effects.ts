@@ -39,7 +39,8 @@ export const drawbluffEffectSchema: z.ZodType<DrawbluffEffect> = z.union([
     type: z.literal('drawbluff.settle.due'),
     payload: z.strictObject({
       gameSequence: z.int().positive(),
-      phase: z.enum(['drawing', 'writing', 'voting']),
+      phase: z.enum(['wordSelect', 'drawing', 'writing', 'voting']),
+      stepIndex: z.int().nonnegative(),
       round: z.int().positive(),
       deadlineAt: z.int().nonnegative(),
     }),
@@ -78,6 +79,7 @@ const handleSettle = createSettleDueHandler<
     gameSequence === pin.gameSequence &&
     match?.stage === pin.phase &&
     match.round === pin.round &&
+    match.pictureIndex === pin.stepIndex &&
     match.deadlineAt === pin.deadlineAt,
 });
 
@@ -130,7 +132,10 @@ export async function handleDrawbluffEffect(
         prompts = await dealDrawbluffWords({
           db: context.bindings.DB,
           participantUserIds,
-          usedWords: match.history.map((picture) => picture.artwork.prompt),
+          usedWords: [
+            ...match.history.map((picture) => picture.artwork.prompt),
+            ...match.skippedPrompts,
+          ],
           count: match.seats.length * DRAWBLUFF_WORD_CHOICE_COUNT,
           includesAdultWords: state.config.includesAdultWords,
         });

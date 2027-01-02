@@ -15,28 +15,31 @@ export interface DrawbluffRevealModel {
     readonly text: string;
     readonly artist: DrawbluffPerson;
     readonly guessers: readonly DrawbluffPerson[];
+    readonly directSeats: readonly number[];
   };
   readonly picked: readonly {
     readonly id: string;
     readonly text: string;
-    readonly author: DrawbluffPerson;
+    readonly authors: readonly DrawbluffPerson[];
     readonly fooled: readonly DrawbluffPerson[];
   }[];
   readonly unpicked: readonly {
     readonly id: string;
     readonly text: string;
-    readonly author: DrawbluffPerson;
+    readonly authors: readonly DrawbluffPerson[];
   }[];
 }
 
 /**
  * Derives the reveal from the reveal projection. There the truth is the one choice without an
- * author (`isTruth`), each fake has exactly one author (the engine builds one choice per answer and
- * rejects duplicates), and every vote is public. Ties keep the engine's order; the names under
+ * author (`isTruth`), each fake has one or more authors, and every vote is public. Ties keep the engine's order; the names under
  * each choice go by seat. A projection that breaks any of this throws, naming the picture.
  */
 export function buildDrawbluffRevealModel(
-  match: Pick<DrawbluffMatchView, 'pictureIndex' | 'currentPicture' | 'choices' | 'votes'>,
+  match: Pick<
+    DrawbluffMatchView,
+    'pictureIndex' | 'currentPicture' | 'choices' | 'votes' | 'directSeats'
+  >,
   person: (seat: number) => DrawbluffPerson,
 ): DrawbluffRevealModel {
   return groupRevealedAnswers(match, person);
@@ -53,9 +56,10 @@ export function completedPictureAnswers(
       pictureIndex,
       currentPicture: picture,
       votes: picture.votes,
+      directSeats: picture.directSeats,
       choices: picture.choices.map((choice) => ({
         ...choice,
-        isTruth: choice.authorSeat === null,
+        isTruth: choice.authorSeats.length === 0,
       })),
     },
     person,
@@ -63,7 +67,7 @@ export function completedPictureAnswers(
 }
 
 function groupRevealedAnswers(
-  match: Pick<DrawbluffMatchView, 'pictureIndex' | 'currentPicture' | 'votes'> & {
+  match: Pick<DrawbluffMatchView, 'pictureIndex' | 'currentPicture' | 'votes' | 'directSeats'> & {
     readonly choices: readonly Omit<DrawbluffMatchView['choices'][number], 'ownSeats'>[];
   },
   person: (seat: number) => DrawbluffPerson,
@@ -93,14 +97,19 @@ function groupRevealedAnswers(
     if (choice.isTruth === null) return fail(`choice ${choice.id} is not revealed`);
     if (choice.isTruth) {
       if (truth !== null) return fail('has more than one truth');
-      truth = { text: choice.text, artist: person(artistSeat), guessers: peopleOn(choice.id) };
+      truth = {
+        text: choice.text,
+        artist: person(artistSeat),
+        directSeats: match.directSeats,
+        guessers: [...match.directSeats.map(person), ...peopleOn(choice.id)],
+      };
       continue;
     }
-    if (choice.authorSeat === null) return fail(`fake choice ${choice.id} has no author`);
-    const author = person(choice.authorSeat);
+    if (!choice.authorSeats.length) return fail(`fake choice ${choice.id} has no author`);
+    const authors = choice.authorSeats.map(person);
     const fooled = peopleOn(choice.id);
-    if (fooled.length === 0) unpicked.push({ id: choice.id, text: choice.text, author });
-    else picked.push({ id: choice.id, text: choice.text, author, fooled });
+    if (fooled.length === 0) unpicked.push({ id: choice.id, text: choice.text, authors });
+    else picked.push({ id: choice.id, text: choice.text, authors, fooled });
   }
   if (truth === null) return fail('has no truth');
   return { truth, picked: picked.sort((a, b) => b.fooled.length - a.fooled.length), unpicked };
@@ -127,13 +136,16 @@ export function drawbluffResult(
     base: DRAWBLUFF_POINTS.correct,
     perVote: DRAWBLUFF_POINTS.bluff,
     correct: truth.guessers.map((person) => {
-      const bluff = fakes.find((fake) => fake.author.seat === person.seat)?.points ?? 0;
-      const bonus = gain(person.seat) - bluff - DRAWBLUFF_POINTS.correct;
+      const bluff =
+        fakes.find((fake) => fake.authors.some((author) => author.seat === person.seat))?.points ??
+        0;
+      const direct = truth.directSeats.includes(person.seat) ? DRAWBLUFF_POINTS.direct : 0;
+      const bonus = gain(person.seat) - bluff - DRAWBLUFF_POINTS.correct - direct;
       if (bonus < 0 || bonus > DRAWBLUFF_POINTS.streakLimit)
         throw new Error(`[FAIL-FAST] Inconsistent picture gain for seat ${person.seat}`);
-      return { ...person, bonus };
+      return { ...person, bonus, direct };
     }),
     picked: fakes,
-    unpicked: unpicked.length,
+    unpicked,
   };
 }

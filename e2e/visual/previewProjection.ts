@@ -69,7 +69,14 @@ export function drawbluffPlan(screen: DrawbluffScreen, checkpoint: string = scre
         group: 'drawbluff',
         scene,
         seat,
-        actor: viewer === 'host' ? (seat === null ? 'host-spectator' : 'host') : 'player',
+        actor:
+          viewer === 'host'
+            ? seat === null
+              ? 'host-spectator'
+              : 'host'
+            : seat === null
+              ? 'spectator'
+              : 'player',
         recipe: `ref-${screen}`,
         checkpoint: `drawbluff-${checkpoint}`,
         provider: 'preview',

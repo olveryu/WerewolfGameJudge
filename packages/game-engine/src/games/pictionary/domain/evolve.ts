@@ -6,9 +6,10 @@ import {
   applyRelayRoundStarted,
   clearRelayRound,
 } from '../../../platform/room/relay/evolve';
+import { finishRelayStage } from '../../../platform/room/relay/stage';
 import { mergeRoomSeatProfile } from '../../../platform/room/roster';
 import { applyRosterChanges, isBotOccupant } from '../../../platform/room/seating';
-import type { PictionaryEntry, PictionaryState } from '../state/types';
+import { type PictionaryEntry, type PictionaryState } from '../state/types';
 import type { PictionaryEvent } from './events';
 
 function applySeatChanges(
@@ -67,6 +68,8 @@ export function evolvePictionaryState(
         reservations: [],
         revealSettlementPending: true,
       };
+    case 'pictionary.progress':
+      return { ...state, readySeats: event.readySeats, collecting: event.collecting };
     case 'pictionary.task.submitted':
       return {
         ...state,
@@ -87,6 +90,8 @@ export function evolvePictionaryState(
       return {
         ...state,
         ...applyRelayPhaseChanged(state, event),
+        chains:
+          event.phase === 'transition' ? finishRelayStage<PictionaryEntry>(state) : state.chains,
         reservations: event.phase === 'answering' ? state.reservations : [],
         revealSettlementPending: event.phase === 'gallery' ? false : state.revealSettlementPending,
       };

@@ -14,8 +14,8 @@ import type { GameType } from '@game-judge/game-engine/platform/protocol/gameTyp
 import type { ReactNode } from 'react';
 
 import {
-  formatDurationOption,
   GameSettingsChoice,
+  GameSettingsDuration,
   GameSettingsHint,
   GameSettingsIssue,
   GameSettingsLabel,
@@ -85,6 +85,8 @@ function FieldView({
   readonly onStep: (delta: number) => void;
 }) {
   const testId = TESTIDS.gameConfigField(gameType, fieldKey);
+  const timeOptionId = (seconds: number | null) =>
+    TESTIDS.gameConfigFieldOption(gameType, fieldKey, optionKey(seconds));
   const issue = <IssueText gameType={gameType} fieldKey={fieldKey} message={issueMessage} />;
   switch (spec.kind) {
     case 'fixed':
@@ -198,29 +200,46 @@ function FieldView({
           {issue}
         </GameSettingsSection>
       );
-    case 'duration':
-      return (
-        <div>
-          <GameSettingsChoice
-            title={spec.label}
-            icon="time"
-            hint={spec.hint}
-            options={spec.values.map((candidate) => {
-              const option = toChoiceValue(candidate, fieldKey);
-              if (typeof option === 'string') {
+    case 'stageLimit':
+    case 'duration': {
+      if (value !== null && typeof value !== 'number') {
+        throw new Error(`[FAIL-FAST] ${fieldKey} holds an invalid duration`);
+      }
+      const ticks =
+        spec.kind === 'stageLimit'
+          ? [
+              null,
+              ...Array.from({ length: spec.max / spec.min }, (_, index) => (index + 1) * spec.min),
+            ]
+          : spec.values.map((item) => {
+              if (item !== null && typeof item !== 'number') {
                 throw new Error(`[FAIL-FAST] ${fieldKey} duration option is not a second count`);
               }
-              return { value: option, label: formatDurationOption(option, spec.nullLabel) };
-            })}
-            value={toChoiceValue(value, fieldKey)}
+              return item;
+            });
+      const hint =
+        spec.kind === 'duration'
+          ? spec.hint
+          : (spec.hint ?? (value === null ? undefined : '到时按最后一次提交结算，未提交则跳过。'));
+      return (
+        <GameSettingsSection>
+          <GameSettingsDuration
+            label={spec.label}
+            ticks={ticks}
+            continuous={spec.kind === 'stageLimit'}
+            nullLabel={spec.kind === 'duration' ? (spec.nullLabel ?? '不限时') : '不限时'}
+            testId={testId}
+            decrementTestId={TESTIDS.gameConfigFieldDecrement(gameType, fieldKey)}
+            incrementTestId={TESTIDS.gameConfigFieldIncrement(gameType, fieldKey)}
+            value={value}
             onChange={onChange}
-            optionTestId={(option) =>
-              TESTIDS.gameConfigFieldOption(gameType, fieldKey, optionKey(option))
-            }
+            optionTestId={timeOptionId}
           />
+          {hint !== undefined && <GameSettingsHint>{hint}</GameSettingsHint>}
           {issue}
-        </div>
+        </GameSettingsSection>
       );
+    }
   }
 }
 

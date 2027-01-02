@@ -112,6 +112,18 @@ function startedSession(wordSource: 'free' | 'normal' = 'free'): Session {
 
 /** Resolves every seat's answering task with an empty entry, landing in transition. */
 function settleStep(session: Session) {
+  for (let seat = 0; seat < 4; seat++)
+    session.send(
+      {
+        type: 'storyrelay.task.ready',
+        roundId: session.state.roundId!,
+        stepIndex: session.state.stepIndex,
+        ready: true,
+      },
+      'host',
+      seat === 0 ? null : seat,
+    );
+  expect(session.state.collecting).toBe(true);
   for (let seat = 0; seat < 4; seat += 1) {
     const task = getStoryRelayTaskForSeat(session.state, seat);
     if (task === null) throw new Error(`no task for seat ${seat}`);
@@ -126,7 +138,6 @@ function settleStep(session: Session) {
       seat === 0 ? null : seat,
     );
   }
-  session.settle();
   if (session.state.phase !== 'transition') throw new Error('expected transition');
 }
 

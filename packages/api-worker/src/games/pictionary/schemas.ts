@@ -40,6 +40,18 @@ const phaseIdentityShape = {
 
 const publicCommandOptions = definePublicCommandOptions<PictionaryPublicCommand>()([
   ...ROOM_PUBLIC_COMMAND_SCHEMAS,
+  z.strictObject({
+    type: z.literal('pictionary.task.ready'),
+    roundId: z.string().min(1),
+    stepIndex: z.int().nonnegative(),
+    ready: z.boolean(),
+  }),
+  z.strictObject({
+    type: z.literal('pictionary.task.skip'),
+    roundId: z.string().min(1),
+    stepIndex: z.int().nonnegative(),
+    seat: z.int().nonnegative(),
+  }),
   z.strictObject({ type: z.literal('pictionary.config.update'), config: pictionaryConfigSchema }),
   z.strictObject({ type: z.literal('pictionary.game.begin') }),
   z.strictObject({ type: z.literal('pictionary.task.empty.submit'), ...taskIdentityShape }),

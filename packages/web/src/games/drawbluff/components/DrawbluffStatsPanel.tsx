@@ -45,7 +45,7 @@ export function DrawbluffStatsPanel({ userId, onGamesPlayedChange }: GameStatsPr
           />
           <GameStatsGroup>
             <GameStatsRow label="猜对次数" value={`${data.correctGuesses}次`} />
-            <GameStatsRow label="有效投票" value={`${data.votesCast}次`} />
+            <GameStatsRow label="有效猜测（含神猜）" value={`${data.votesCast}次`} />
           </GameStatsGroup>
           <GameStatsRow label="假答案骗到" value={`${data.fooledPlayers}人次`} />
           <GameStatsRow label="画作被猜对" value={`${data.drawingGuesses}人次`} />

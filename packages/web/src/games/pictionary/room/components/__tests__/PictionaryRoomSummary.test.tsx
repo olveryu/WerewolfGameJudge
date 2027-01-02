@@ -12,6 +12,7 @@ describe('PictionaryRoomSummary', () => {
         config={{
           ...DEFAULT_PICTIONARY_CONFIG,
           numberOfPlayers: 8,
+          stageLimitSeconds: 60,
         }}
       />,
     );
@@ -19,30 +20,32 @@ describe('PictionaryRoomSummary', () => {
       '总棒数',
       '题目来源',
       '成人内容',
+      '每棒限时',
       '每棒间隔',
-      '揭晓停留',
+      '揭晓后停留',
     ]);
     expect(screen.getAllByRole('definition').map((definition) => definition.textContent)).toEqual([
       '8 棒',
       '正常',
       '关',
-      '5 秒',
+      '60 秒',
+      '3 秒',
       '5 秒',
     ]);
     await user.click(screen.getByRole('button', { name: '收起配置' }));
     expect(screen.queryByRole('definition')).not.toBeInTheDocument();
   });
 
-  it('labels an unlimited gallery as manual paging', () => {
+  it('shows the selected gallery hold in seconds', () => {
     render(
       <PictionaryRoomSummary
         config={{
           ...DEFAULT_PICTIONARY_CONFIG,
-          galleryItemDurationSeconds: null,
+          galleryItemDurationSeconds: 7,
         }}
       />,
     );
 
-    expect(screen.getByText('揭晓停留').nextElementSibling).toHaveTextContent('手动翻页');
+    expect(screen.getByText('揭晓后停留').nextElementSibling).toHaveTextContent('7 秒');
   });
 });

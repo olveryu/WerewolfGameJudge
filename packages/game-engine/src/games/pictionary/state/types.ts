@@ -5,7 +5,13 @@ import { isValidConfig } from '../../../platform/config/configSchema';
 import { CANVAS_HEIGHT, CANVAS_WIDTH } from '../../../platform/drawing/replay';
 import type { PictionaryGameType } from '../../../platform/protocol/gameTypes';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
-import type { RelayPhase } from '../../../platform/room/relay/types';
+import {
+  RELAY_TIMING_DEFAULTS,
+  RELAY_TIMING_FIELDS,
+  RELAY_TRANSITION_DURATIONS,
+  type RelayTiming,
+} from '../../../platform/room/relay/timing';
+import { RELAY_GALLERY_ITEM_DURATIONS, type RelayPhase } from '../../../platform/room/relay/types';
 import {
   RELAY_WORD_DEFAULTS,
   type RelayWordConfig,
@@ -28,25 +34,22 @@ export const PICTIONARY_DRAWING_WIDTH = CANVAS_WIDTH;
 export const PICTIONARY_DRAWING_HEIGHT = CANVAS_HEIGHT;
 export const PICTIONARY_DRAWING_MAX_BYTES = 2 * 1024 * 1024;
 
-export const PICTIONARY_TRANSITION_DURATIONS = [0, 3, 5, 10, 15] as const;
-export const PICTIONARY_GALLERY_ITEM_DURATIONS = [3, 5, 8, 10, null] as const;
+export const PICTIONARY_TRANSITION_DURATIONS = RELAY_TRANSITION_DURATIONS;
+export const PICTIONARY_GALLERY_ITEM_DURATIONS = RELAY_GALLERY_ITEM_DURATIONS;
 
 export type PictionaryTransitionDuration = (typeof PICTIONARY_TRANSITION_DURATIONS)[number];
 export type PictionaryGalleryItemDuration = (typeof PICTIONARY_GALLERY_ITEM_DURATIONS)[number];
 export type PictionaryPhase = RelayPhase;
 export type PictionaryExpectedEntryKind = 'text' | 'drawing';
 
-export interface PictionaryConfig extends RelayWordConfig {
+export interface PictionaryConfig extends RelayWordConfig, RelayTiming {
   readonly numberOfPlayers: number;
-  readonly transitionDurationSeconds: PictionaryTransitionDuration;
-  readonly galleryItemDurationSeconds: PictionaryGalleryItemDuration;
 }
 
 export const DEFAULT_PICTIONARY_CONFIG: PictionaryConfig = {
   numberOfPlayers: PICTIONARY_DEFAULT_PLAYERS,
   ...RELAY_WORD_DEFAULTS,
-  transitionDurationSeconds: 5,
-  galleryItemDurationSeconds: 5,
+  ...RELAY_TIMING_DEFAULTS,
 };
 
 export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
@@ -58,18 +61,7 @@ export const PICTIONARY_CONFIG_SCHEMA: GameConfigSchema<PictionaryConfig> = {
       max: PICTIONARY_MAX_PLAYERS,
     },
     ...relayWordFields('玩家出题'),
-    transitionDurationSeconds: {
-      kind: 'duration',
-      label: '每棒间隔',
-      hint: '给大家留一点换手时间',
-      values: PICTIONARY_TRANSITION_DURATIONS,
-    },
-    galleryItemDurationSeconds: {
-      kind: 'duration',
-      label: '揭晓后停留',
-      hint: '每幅先播放揭晓动画，再停留所选时间；不限时会改为房主手动翻页',
-      values: PICTIONARY_GALLERY_ITEM_DURATIONS,
-    },
+    ...RELAY_TIMING_FIELDS,
   },
   defaults: DEFAULT_PICTIONARY_CONFIG,
   validate: () => null,
@@ -115,6 +107,7 @@ export interface PictionaryDrawingEntry {
 
 export interface PictionaryMissedEntry {
   readonly kind: 'missed';
+  readonly timedOut?: true;
   readonly id: string;
   readonly authorSeat: number;
   readonly expectedKind: PictionaryExpectedEntryKind;
@@ -169,6 +162,8 @@ export interface PictionaryState extends BaseGameState<PictionaryGameType> {
   readonly deadlineAt: number | null;
   /** Seats with an accepted submission for the current answering step. */
   readonly readySeats: readonly number[];
+  readonly skippedSeats: readonly number[];
+  readonly collecting: boolean;
   readonly reservations: readonly PictionaryDrawingReservation[];
   readonly chains: readonly PictionaryChain[];
   readonly gallery: PictionaryGalleryState | null;

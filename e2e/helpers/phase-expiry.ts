@@ -44,7 +44,7 @@ export interface PhaseExpiryScenario {
   readonly deadlineSeconds: number;
   /**
    * Whether the crossed step closes by collecting every client's final input (the relay
-   * `settling` phase, `platform/room/relay/clock.ts`), rather than settling on the server alone
+   * `collecting` flag, `platform/room/relay/clock.ts`), rather than settling on the server alone
    * (DrawGuess's wordSelect timeout auto-assigns the word).
    */
   readonly collectsFinalInputs: boolean;

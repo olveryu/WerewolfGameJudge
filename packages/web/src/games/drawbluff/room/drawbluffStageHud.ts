@@ -25,6 +25,7 @@ import {
 export interface DrawbluffStageHudInput {
   /** Non-null: the caller builds the bar only for stage content. */
   readonly match: DrawbluffMatchView;
+  readonly stageLimitSeconds: number | null;
   readonly remainingSeconds: number | null;
   readonly seats: RoomSeatDataSource;
 }
@@ -59,6 +60,23 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
     ? requireDrawbluffArtistSeat(match)
     : null;
   const { stage } = match;
+  if (stage === 'voting') {
+    const labels = DRAWBLUFF_SUBMISSION_LABELS.voting;
+    return {
+      chipLabel: `${labels.done} ${match.voteCount}/${match.voterCount}`,
+      illustrated: true,
+      progressArt: HAND_IN_ART.voting,
+      settlementSeconds: match.voteCount === match.voterCount ? input.remainingSeconds : null,
+      settlementVerb: '揭晓',
+      title: ROSTER_TITLE,
+      sections: {
+        kind: 'progress',
+        groupTitles: { acting: ARTIST_GROUP_TITLE, pending: IDLE_LABEL, done: IDLE_LABEL },
+        actingSeat,
+      },
+      pendingLabel: IDLE_LABEL,
+    };
+  }
   if (!isDrawbluffSubmissionStage(stage)) {
     const groups = groupRoomStageRoster(seats, { actingSeat, pendingLabel: IDLE_LABEL });
     const total = groups.acting.length + groups.pending.length + groups.done.length;
@@ -74,16 +92,17 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
       pendingLabel: IDLE_LABEL,
     };
   }
-  const labels = DRAWBLUFF_SUBMISSION_LABELS[stage];
+  const labels = match.collecting
+    ? { done: '已收稿', pending: '待收稿', pendingGroup: '待收稿', doneGroup: '已处理' }
+    : DRAWBLUFF_SUBMISSION_LABELS[stage];
   const { done, total } = submissionCount(
     groupRoomStageRoster(seats, { actingSeat, pendingLabel: labels.pending }),
   );
   return {
-    chipLabel: `${labels.done} ${done}/${total}`,
+    chipLabel: match.collecting ? '收稿中' : `${labels.done} ${done}/${total}`,
     illustrated: true,
     progressArt: HAND_IN_ART[stage],
-    settlementSeconds: input.remainingSeconds,
-    settlementVerb: stage === 'voting' ? '揭晓' : '结算',
+    settlementSeconds: null,
     title: ROSTER_TITLE,
     sections: {
       kind: 'progress',
@@ -100,6 +119,13 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
 }
 
 export function createDrawbluffStageHud(input: DrawbluffStageHudInput): RoomStageHudModel {
+  const roster = createRoster(input);
+  const { stage } = input.match;
+  const timing =
+    input.stageLimitSeconds !== null &&
+    input.remainingSeconds !== null &&
+    roster.settlementSeconds === null &&
+    isDrawbluffSubmissionStage(stage);
   return {
     chips: [
       { key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' },
@@ -107,9 +133,15 @@ export function createDrawbluffStageHud(input: DrawbluffStageHudInput): RoomStag
         ? [artistChip(input.seats, requireDrawbluffArtistSeat(input.match))]
         : []),
     ],
-    roster: createRoster(input),
+    roster,
     ...(!isDrawbluffSubmissionStage(input.match.stage) && { rosterPlacement: 'primary' }),
-    timer: null,
+    timer: timing
+      ? {
+          label: DRAWBLUFF_SUBMISSION_LABELS[stage].pending,
+          remainingSeconds: input.remainingSeconds,
+          totalSeconds: input.stageLimitSeconds,
+        }
+      : null,
     secondaryChips: [],
   };
 }

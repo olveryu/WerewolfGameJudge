@@ -36,6 +36,8 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
     { screen: 'drawing', ready: TESTIDS.drawbluffDrawingTask, drawings: 0 },
     { screen: 'drawn', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
     { screen: 'answer', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'answer-partial', ready: TESTIDS.workCollection, drawings: 0 },
+    { screen: 'reveal-shared', ready: TESTIDS.drawbluffReveal, drawings: 1 },
     { screen: 'answer-submitted', ready: TESTIDS.drawbluffAnswerSubmitted, drawings: 1 },
     { screen: 'answer-artist', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
     { screen: 'answer-spectator', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
@@ -78,7 +80,7 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
       await expectPage(page, `drawbluff-${screen}`, { avatars: true });
       if (screen === 'lobby') await expectBookmarkToggle(page, true);
       if (screen === 'lobby') {
-        // One long label must move both values below their labels, then release both on resize.
+        // Both pairs stack together; the full-width adult setting stays inline.
         const summary = page.getByTestId(TESTIDS.roomGameSummary);
         for (const width of [520, 360, 520]) {
           await page.setViewportSize({ width, height: 844 });
@@ -97,7 +99,11 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
                 }),
               ),
             )
-            .toEqual(width === 360 ? ['below', 'below'] : ['inline', 'inline']);
+            .toEqual(
+              width === 360
+                ? ['below', 'below', 'below', 'below', 'inline']
+                : Array(5).fill('inline'),
+            );
         }
       }
       if (screen === 'answer-submitted') {
@@ -118,23 +124,14 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
     await expectPage(page, 'drawbluff-vote', { avatars: true });
   });
 
-  // The room refuses the answer as a duplicate: the error stands above the field.
   test(
-    'drawbluff answer, duplicate',
-    drawbluffPlan('answer-duplicate'),
+    'drawbluff answer collection',
+    drawbluffPlan('answer-collecting'),
     async ({ page, playground }) => {
-      await enterDrawbluffScreen(
-        page,
-        playground,
-        'answer-duplicate',
-        TESTIDS.drawbluffAnswerTask,
-        1,
-      );
-      await page.getByTestId(TESTIDS.drawbluffAnswerInput).fill('一只在跳绳的猫');
-      await page.getByTestId(TESTIDS.drawbluffAnswerSubmit).click();
-      await expect(page.getByTestId(TESTIDS.drawbluffAnswerError)).toHaveText('答案重复，请换一个');
+      await enterDrawbluffScene(page, playground, 'answer-collecting');
+      await expect(page.getByTestId(TESTIDS.workCollection)).toContainText('已收 0/5 份');
       await page.mouse.move(0, 0);
-      await expectPage(page, 'drawbluff-answer-duplicate', { avatars: true });
+      await expectPage(page, 'drawbluff-answer-collecting', { avatars: true });
     },
   );
 
@@ -167,6 +164,7 @@ test.describe('Visual — relay stages', () => {
   const pictionaryScreens = [
     { screen: 'prompt', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
     { screen: 'prompt-ready', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: false },
+    { screen: 'collecting', ready: TESTIDS.workCollection, drawings: 0, randomInput: false },
     { screen: 'draw', ready: TESTIDS.pictionaryDrawingCanvas, drawings: 0, randomInput: false },
     { screen: 'guess', ready: TESTIDS.pictionaryTextInput, drawings: 1, randomInput: false },
     { screen: 'guess-missed', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
@@ -186,6 +184,8 @@ test.describe('Visual — relay stages', () => {
       await enterFixtureRoom(page, 'pictionary', roomReference('pictionary', `ref-${screen}`));
       await expect(page.getByTestId(ready)).toBeVisible();
       await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toHaveCount(drawings);
+      if (screen === 'prompt-ready')
+        await expect(page.getByTestId(TESTIDS.pictionaryTextInput)).toHaveValue('第1棒·阿杰的文字');
       await expectDrawingsDecoded(page);
       await expectPage(page, `pictionary-${screen}`, {
         avatars: true,
@@ -199,7 +199,7 @@ test.describe('Visual — relay stages', () => {
     { screen: 'write-open', ready: TESTIDS.storyRelayEditor },
     { screen: 'write-ending', ready: TESTIDS.storyRelayEditor },
     { screen: 'write-ready', ready: TESTIDS.storyRelayReady },
-    { screen: 'countdown', ready: TESTIDS.storyRelayStage },
+    { screen: 'collecting', ready: TESTIDS.workCollection },
     { screen: 'transition', ready: TESTIDS.storyRelayStage },
     { screen: 'transition-last', ready: TESTIDS.storyRelayStage },
     { screen: 'gallery', ready: TESTIDS.storyRelayGallery },
@@ -210,6 +210,10 @@ test.describe('Visual — relay stages', () => {
       const { page } = app;
       await enterFixtureRoom(page, 'storyrelay', roomReference('storyrelay', `ref-${screen}`));
       await expect(page.getByTestId(ready)).toBeVisible();
+      if (screen === 'write-ready')
+        await expect(page.getByTestId(TESTIDS.storyRelayEditor)).toHaveValue(
+          '第2棒·阿杰写下的段落',
+        );
       await expectPage(page, `storyrelay-${screen}`, { avatars: true });
     });
   }

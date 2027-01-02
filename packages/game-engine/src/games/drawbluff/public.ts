@@ -48,6 +48,7 @@ export {
   type DrawbluffHumanSeat,
   type DrawbluffPhase,
   type DrawbluffPhaseKind,
+  drawbluffStageLimit,
   type DrawbluffState,
   getDrawbluffOccupiedSeatCount,
   getDrawbluffUserSeat,

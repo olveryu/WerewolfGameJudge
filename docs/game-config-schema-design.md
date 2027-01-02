@@ -144,7 +144,7 @@ export interface DurationFieldSpec<TValue> {
   readonly label: string;
   readonly hint?: string;
   readonly values: readonly TValue[];
-  readonly nullLabel?: string; // null 选项的显示文案，如 '手动翻页'
+  readonly nullLabel?: string; // null 选项的显示文案，如 '不限时'
   readonly isRemembered?: boolean;
 }
 /** 不可编辑，但必须出现在 config 里（worker strictObject 需要）。 */
@@ -162,11 +162,16 @@ export interface ChoiceSetFieldSpec<TValue extends string> {
   readonly isRemembered?: boolean;
 }
 
-/** 按值类型决定允许的 kind；非分发条件保证 `number | null` 整体落到 duration。 */
+/** 只有完整的 number | null 能容纳可关闭的滑条；离散时长仍用 duration。 */
 export type ConfigFieldSpec<TValue> =
   | ([TValue] extends [boolean] ? ToggleFieldSpec : never)
   | ([TValue] extends [number] ? CountFieldSpec : never)
   | ([TValue] extends [number | null] ? DurationFieldSpec<TValue> : never)
+  | ([TValue] extends [number | null]
+      ? [number | null] extends [TValue]
+        ? StageLimitFieldSpec
+        : never
+      : never)
   | ([TValue] extends [string] ? ChoiceFieldSpec<TValue> : never)
   | ([TValue] extends [readonly string[]] ? ChoiceSetFieldSpec<TValue[number]> : never)
   | FixedFieldSpec<TValue>;
@@ -201,34 +206,39 @@ export function isValidConfig<TConfig extends object>(schema, config): boolean;
 
 `count` 字段校验 `typeof number` + `Number.isSafeInteger` + 闭区间；`choice` / `duration` 校验值 ∈ options/values；`choiceSet` 校验值是非空、不重复、按 `options` 顺序排列的数组，且每项 ∈ options；`fixed` 校验全等；`toggle` 校验 `typeof === 'boolean'`。
 
+画画接龙、轮流讲故事各有一项 `stageLimitSeconds`，画里有话分别使用 `drawingLimitSeconds`、`writingLimitSeconds`、`votingLimitSeconds`。五项限时共用 `stageLimitField`（`kind: 'stageLimit'`），默认 `null`，对应滑条最左侧的「不限时」，右侧可选 30–180 秒的整数。每棒或每阶段独立计时。创作阶段全员准备或到时立即锁定收稿。只有投票在提前投齐后另计完整 5 秒，改票不重置；未齐自然到期直接结算。画里有话选题固定 15 秒，不在设置中。
+
+五项限时加两款接龙各自的每棒间隔 `transitionDurationSeconds` 和揭晓后停留 `galleryItemDurationSeconds`，共九项设置共用 `GameSettingsDuration`。标题右侧显示减键、当前值和加键，下方是可点刻度的滑条。限时每 30 秒一处刻度，松手时距刻度不超过 2 秒则吸附；加减键和方向键在不限时与 30 秒之间直接切换，在计时区逐秒调整，不吸附。短时设置按 `duration.values` 等距排列，每次加减一个档位。每棒间隔可选 0、3、5、7、10 秒，默认 3 秒；揭晓后停留仅选 3、5、7、10 秒，默认 5 秒，播放时房主仍可暂停。
+
+「成人内容」开关下说明可能抽到的题材，包括性暗示、暴力和黑帮犯罪。说明仅针对系统抽题，实际题目由后台分类决定。
+
 `describeCountRange(spec)` 从 `min`、`max` 和 `unit` 生成范围说明（默认单位「人」）。`numberOfPlayers` 沿用「减少人数」「增加人数」，其他计数字段的步进按钮按字段 `label` 命名，例如「增加每人作画轮数」。
 
 字段说明只补充范围或图解未表达的信息。解码战人数说明补「分为两队。」；一眼成对的图解说明先出完手牌者获胜，每人牌数处保留「比赛不限时。」。创建、独立编辑和房内设置共用此表单。
 
 ### 4.3 每游戏 schema
 
-| 游戏              | key                            | kind     | 范围 / 选项                                        | 备注                                                                                                                                 |
-| ----------------- | ------------------------------ | -------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| fibking           | numberOfPlayers                | count    | `FIB_MIN_PLAYERS`(4)..`FIB_MAX_PLAYERS`(20)        | state 持有 `config: FibConfig`，更新命令 `{ config }`，与其他游戏同一形态                                                            |
-| pictionary        | numberOfPlayers                | count    | `PICTIONARY_MIN_PLAYERS`..`PICTIONARY_MAX_PLAYERS` |                                                                                                                                      |
-|                   | drawingDurationSeconds         | duration | `PictionaryDrawingDuration` 全部字面量             |                                                                                                                                      |
-|                   | guessDurationSeconds           | duration | 同上                                               |                                                                                                                                      |
-|                   | transitionDurationSeconds      | duration | 同上                                               |                                                                                                                                      |
-|                   | galleryItemDurationSeconds     | duration | 含 `null`，`nullLabel: '手动翻页'`                 |                                                                                                                                      |
-| storyrelay        | numberOfPlayers                | count    |                                                    |                                                                                                                                      |
-|                   | writingDurationSeconds         | duration | `STORY_RELAY_WRITING_DURATIONS`                    |                                                                                                                                      |
-|                   | transitionDurationSeconds      | duration | `STORY_RELAY_TRANSITION_DURATIONS`                 |                                                                                                                                      |
-|                   | galleryItemDurationSeconds     | duration | `STORY_RELAY_GALLERY_DURATIONS`，含 `null`         |                                                                                                                                      |
-| drawguess         | numberOfPlayers                | count    |                                                    |                                                                                                                                      |
-|                   | drawingDurationSeconds 等 4 个 | fixed    | 对应 `DRAWGUESS_*` 常量                            | UI 不渲染；预计时长用 `summary` 展示                                                                                                 |
-| avalon            | numberOfPlayers                | count    | 5..10                                              | `AvalonPlayerCount` 为字面量联合，schema 泛型需接受 `number` 子类型                                                                  |
-|                   | voteMode                       | choice   | `public` / `secret`                                | 替代当前两颗 `Button` 拼的分段控件                                                                                                   |
-|                   | vetoLimit                      | count    | 3..5                                               |                                                                                                                                      |
-| undercover        | numberOfPlayers                | count    | 4..12                                              |                                                                                                                                      |
-|                   | hasBlank                       | toggle   |                                                    | `validate`：`hasBlank && numberOfPlayers < UNDERCOVER_BLANK_MIN_PLAYERS` → `{ field: 'hasBlank', message: '启用白板至少需要 6 人' }` |
-| werewolf（rules） | isSheriffElectionEnabled       | toggle   | `isRemembered: true`                               | 来自 `GameRulesScreen.RULES`                                                                                                         |
-|                   | witchCanSelfHeal               | toggle   | `isRemembered: true`                               |                                                                                                                                      |
-|                   | isPlagueMode                   | toggle   | `tone: 'warning'`, `confirmOnEnable`, 不记忆       |                                                                                                                                      |
+| 游戏              | key                            | kind       | 范围 / 选项                                        | 备注                                                                                                                                 |
+| ----------------- | ------------------------------ | ---------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| fibking           | numberOfPlayers                | count      | `FIB_MIN_PLAYERS`(4)..`FIB_MAX_PLAYERS`(20)        | state 持有 `config: FibConfig`，更新命令 `{ config }`，与其他游戏同一形态                                                            |
+| pictionary        | numberOfPlayers                | count      | `PICTIONARY_MIN_PLAYERS`..`PICTIONARY_MAX_PLAYERS` |                                                                                                                                      |
+|                   | stageLimitSeconds              | stageLimit | `stageLimitField('每棒限时')`                      |                                                                                                                                      |
+|                   | transitionDurationSeconds      | duration   | 换棒间隔                                           |                                                                                                                                      |
+|                   | galleryItemDurationSeconds     | duration   | 3、5、7、10 秒                                     |                                                                                                                                      |
+| storyrelay        | numberOfPlayers                | count      |                                                    |                                                                                                                                      |
+|                   | stageLimitSeconds              | stageLimit | `stageLimitField('每棒限时')`                      |                                                                                                                                      |
+|                   | transitionDurationSeconds      | duration   | `STORY_RELAY_TRANSITION_DURATIONS`                 |                                                                                                                                      |
+|                   | galleryItemDurationSeconds     | duration   | 3、5、7、10 秒                                     |                                                                                                                                      |
+| drawguess         | numberOfPlayers                | count      |                                                    |                                                                                                                                      |
+|                   | drawingDurationSeconds 等 4 个 | fixed      | 对应 `DRAWGUESS_*` 常量                            | UI 不渲染；预计时长用 `summary` 展示                                                                                                 |
+| avalon            | numberOfPlayers                | count      | 5..10                                              | `AvalonPlayerCount` 为字面量联合，schema 泛型需接受 `number` 子类型                                                                  |
+|                   | voteMode                       | choice     | `public` / `secret`                                | 替代当前两颗 `Button` 拼的分段控件                                                                                                   |
+|                   | vetoLimit                      | count      | 3..5                                               |                                                                                                                                      |
+| undercover        | numberOfPlayers                | count      | 4..12                                              |                                                                                                                                      |
+|                   | hasBlank                       | toggle     |                                                    | `validate`：`hasBlank && numberOfPlayers < UNDERCOVER_BLANK_MIN_PLAYERS` → `{ field: 'hasBlank', message: '启用白板至少需要 6 人' }` |
+| werewolf（rules） | isSheriffElectionEnabled       | toggle     | `isRemembered: true`                               | 来自 `GameRulesScreen.RULES`                                                                                                         |
+|                   | witchCanSelfHeal               | toggle     | `isRemembered: true`                               |                                                                                                                                      |
+|                   | isPlagueMode                   | toggle     | `tone: 'warning'`, `confirmOnEnable`, 不记忆       |                                                                                                                                      |
 
 狼人杀的 `WEREWOLF_RULES_SCHEMA` 的 `TConfig = Required<GameRuleOverrides>`，`defaults` 全 false。角色列表 `templateRoles` 不进 schema。
 
@@ -273,13 +283,13 @@ export function configSchemaToZod<TConfig extends object>(
 
 ## 6. Layer 2 — 客户端：`src/features/room/config/`
 
-| 文件                            | 职责                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GameConfigScreenDefinition.ts` | 游戏提供的契约：`schema`、`parseRouteParams`、`readConfig(state) → TConfig \| null`、`buildUpdateCommand`、`getFailureMessage`、`creationLabel`；可选 `summary`、`optionPictures`、`Extra`                                                                                                                                                      |
-| `gameConfigFormModel.ts`        | 纯函数：`parseCountDraft`、`withFieldValue`、`readFieldValue`、`resolveConfigIssue`（草稿不可解析 → 字段级 issue，否则 `validateConfig`）、`toConfigRecord`、`describeDefaultSummary`                                                                                                                                                           |
-| `useGameConfigScreenState.ts`   | 状态编排：create 初始 = `schema.defaults` ⊕ `SettingsService.getRememberedGameConfig`；edit 初始 = `session.getSnapshot()` → 校验 roomCode → `readConfig`，null 即 `[FAIL-FAST]`；`setFieldValue` 对 `isRemembered` 字段写回偏好；提交走 `useRoomConfigSubmission`                                                                              |
-| `GameConfigForm.tsx`            | 纯渲染：按 `fields` 声明顺序，count → `Stepper`（可输入，min/max 处禁用 +/−）、toggle → `GameSettingsSwitch`（`tone: 'warning'` 取 `colors.warning`，`confirmOnEnable` 走 `showConfirmAlert`）、choice / duration → `GameSettingsChoice`、choiceSet → `OptionTiles`（多选方格，图片由游戏的 `optionPictures` 提供）；issue 内联显示在对应字段下 |
-| `createGameConfigScreen.tsx`    | 独立页由 `ScreenHeader`、滚动表单 `main.game-config-body` 和提交区 `footer.game-config-footer` 组成；弹窗用 `PanelDialog` 复用表单和提交操作。布局见 `GameConfigPage.css`。                                                                                                                                                                     |
+| 文件                            | 职责                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GameConfigScreenDefinition.ts` | 游戏提供的契约：`schema`、`parseRouteParams`、`readConfig(state) → TConfig \| null`、`buildUpdateCommand`、`getFailureMessage`、`creationLabel`；可选 `summary`、`optionPictures`、`Extra`                                                                                                                                                                               |
+| `gameConfigFormModel.ts`        | 纯函数：`parseCountDraft`、`withFieldValue`、`readFieldValue`、`resolveConfigIssue`（草稿不可解析 → 字段级 issue，否则 `validateConfig`）、`toConfigRecord`、`describeDefaultSummary`                                                                                                                                                                                    |
+| `useGameConfigScreenState.ts`   | 状态编排：create 初始 = `schema.defaults` ⊕ `SettingsService.getRememberedGameConfig`；edit 初始 = `session.getSnapshot()` → 校验 roomCode → `readConfig`，null 即 `[FAIL-FAST]`；`setFieldValue` 对 `isRemembered` 字段写回偏好；提交走 `useRoomConfigSubmission`                                                                                                       |
+| `GameConfigForm.tsx`            | 纯渲染：按 `fields` 声明顺序，count → `Stepper`（可输入，min/max 处禁用 +/−）、toggle → `GameSettingsSwitch`（`tone: 'warning'` 取 `colors.warning`，`confirmOnEnable` 走 `showConfirmAlert`）、choice → `GameSettingsChoice`、duration / stageLimit → 带刻度滑条、choiceSet → `OptionTiles`（多选方格，图片由游戏的 `optionPictures` 提供）；issue 内联显示在对应字段下 |
+| `createGameConfigScreen.tsx`    | 独立页由 `ScreenHeader`、滚动表单 `main.game-config-body` 和提交区 `footer.game-config-footer` 组成；弹窗用 `PanelDialog` 复用表单和提交操作。布局见 `GameConfigPage.css`。                                                                                                                                                                                              |
 
 游戏侧注册（[defineClientGameModule](../packages/web/src/games/model/defineClientGameModule.ts)）：
 
@@ -388,7 +398,7 @@ gameRuleSwitch: (rule) => `werewolf-config-field-${rule}`,                      
 - 7 个 `src/games/<game>/module.ts`
 - `src/games/werewolf/screens/GameRulesScreen/GameRulesScreen.tsx`、`ConfigScreen/useConfigScreenState.ts`
 - `src/features/settings/services/SettingsService.ts`
-- [GameSettings.tsx](../packages/web/src/components/GameSettings.tsx)（`GameSettingsChoice`、`formatDurationOption`）、`GameSettings.css`；计数和增减键见 [Stepper.tsx](../packages/web/src/components/Stepper.tsx)。
+- [GameSettings.tsx](../packages/web/src/components/GameSettings.tsx)（`GameSettingsChoice`、`GameSettingsDuration`）、`GameSettings.css`；计数和增减键见 [Stepper.tsx](../packages/web/src/components/Stepper.tsx)。
 - `src/testids.ts`、`jest.setup.ts`、`e2e/pages/{Fib,Pictionary}ConfigPage.ts`、`e2e/specs/{avalon,undercover,drawguess,storyrelay,fibking,fibking-responsive,werewolf-config,room-narration}.spec.ts`
 - `scripts/lib/new-game/templates/**`（engine `types.ts` / `public.ts`、worker `schemas.ts`、client `module.ts`）、`scripts/new-game.test.mjs`、`.agents/skills/new-game/SKILL.md`
 - `docs/room-shell-contract.md`、`docs/multigame-platform-design.md`、`agents/path-rules/screens.md`、`docs/README.md`

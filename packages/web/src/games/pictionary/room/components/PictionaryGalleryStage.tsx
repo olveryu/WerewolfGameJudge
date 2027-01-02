@@ -112,7 +112,7 @@ export function PictionaryGalleryStage({
     <>
       <GalleryPlaybackControls
         isPlaying={gallery.isPlaying}
-        canTogglePlay={!isAlbumEnd && state.config.galleryItemDurationSeconds !== null}
+        canTogglePlay={!isAlbumEnd}
         isFirst={isFirstEntry}
         advanceForm={isAlbumEnd ? 'primary' : 'icon'}
         advanceLabel={advanceLabel}

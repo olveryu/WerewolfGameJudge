@@ -5,20 +5,26 @@ import { createRoot } from 'react-dom/client';
 import { applyAvatarShapeTokens } from '@/config/avatarShape';
 import { drawingReplayTransport } from '@/features/drawing/services/drawingArchive';
 import { ReviewOutputContext } from '@/features/room/review/useRoomReview';
+import { openLocalWork, workScope } from '@/features/room/services/localWork';
 import { drawGuessMediaTransport } from '@/games/drawguess/services/drawGuessMediaTransport';
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import { assistantTransport } from '@/services/assistant/assistantChatService';
+import { pictionaryTestText } from '@/test-utils/pictionaryState';
+import { storyRelayTestText } from '@/test-utils/storyrelayState';
 import { TESTIDS } from '@/testids';
 import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
 
 import { installAdminPreview } from './adminPreview';
+import { seedReadyAnswer } from './drawbluffPreview';
 import { drawingSample, previewDrawingMedia, previewReplayTransport } from './drawing';
 import { galleryScenes } from './galleryScenes';
+import { pictionary } from './moreScenarios';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
 import { activateRoomSurface, previewCatalogue } from './previewGames';
 import { ReviewBrowser } from './ReviewBrowser';
 import { publishReviewOutput, RoundComparison } from './RoundComparison';
+import { storyPreview } from './scenarios';
 
 const fetchAsset = window.fetch.bind(window);
 window.fetch = async (input, init) => {
@@ -105,7 +111,28 @@ if (embedded && window.parent !== window) {
     );
   }
 }
+function seedReadyWork(parameters: URLSearchParams) {
+  const game = parameters.get('game');
+  const phase = parameters.get('phase');
+  const viewer = parameters.get('viewer');
+  if (game === 'drawbluff' && phase === 'ref-answer-submitted' && viewer === 'host')
+    return seedReadyAnswer();
+  const state =
+    game === 'pictionary' && phase === 'ref-prompt-ready'
+      ? pictionary.buildState(phase)
+      : game === 'storyrelay' && phase === 'ref-write-ready'
+        ? storyPreview.buildState(phase)
+        : null;
+  if (!state || viewer !== state.hostUserId) return;
+  const seat = state.participants.find((player) => player.userId === viewer)?.seat;
+  if (!state.roundId || seat === undefined || !state.readySeats.includes(seat))
+    throw new Error('Expected a ready relay author');
+  const scope = workScope(state.gameType, 'preview-room', viewer, state.roundId, state.stepIndex);
+  const sample = state.gameType === 'pictionary' ? pictionaryTestText : storyRelayTestText;
+  openLocalWork(scope, seat, { kind: 'text', text: sample(state.stepIndex, seat) }).start();
+}
 const parameters = new URLSearchParams(location.search);
+if (embedded) seedReadyWork(parameters);
 if (embedded && parameters.get('game') === 'ui-admin') {
   installAdminPreview(parameters.get('phase') === 'admin-login');
 }

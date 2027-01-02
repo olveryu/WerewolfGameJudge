@@ -20,12 +20,16 @@ export const STORY_RELAY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米
 
 /** One scripted round of `playStoryRelayTestRound`. */
 export interface StoryRelayTestRound {
+  readonly bankOpening?: boolean;
+  readonly receipts?: number;
+  readonly stageLimitSeconds?: number;
+  readonly timedOutSeats?: readonly (readonly number[])[];
   readonly passage?: (stepIndex: number, seat: number) => string;
   /** Per relay step, the seats that hand in a blank; steps past the list blank nobody. */
   readonly blankSeats?: readonly (readonly number[])[];
   readonly stopAt?: {
     readonly stepIndex: number;
-    readonly phase: 'answering' | 'countdown' | 'transition' | 'gallery';
+    readonly phase: 'answering' | 'collecting' | 'transition' | 'gallery';
   };
 }
 
@@ -62,7 +66,12 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
   let nowMs = 0;
   let commandNumber = 0;
   let state = storyRelayEngine.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource: 'free', numberOfPlayers },
+    {
+      ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource: round.bankOpening ? 'normal' : 'free',
+      numberOfPlayers,
+      stageLimitSeconds: round.stageLimitSeconds ?? null,
+    },
     { roomCode: ROOM_CODE, hostUserId: HOST_USER_ID, nowMs, commandId: 'create' },
   );
   const read = (): StoryRelayState => state;
@@ -102,6 +111,36 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
     asSeat({ type: 'room.seat.take', seat, profile: { displayName } }, seat),
   );
   asSeat({ type: 'storyrelay.game.begin' }, 0);
+  if (round.bankOpening) {
+    if (
+      round.stopAt?.stepIndex !== 0 ||
+      !['answering', 'countdown', 'collecting'].includes(round.stopAt.phase)
+    )
+      throw new Error('Expected an opening editor or collection fixture');
+    const { roundId } = read();
+    if (!roundId) throw new Error('Missing opening round');
+    apply(
+      {
+        type: 'storyrelay.words.dealt',
+        roundId,
+        words: [
+          '月亮',
+          '小船',
+          '雨伞',
+          '星星',
+          '水杯',
+          '蛋糕',
+          '白兔',
+          '花园',
+          '火车',
+          '彩虹',
+          '松鼠',
+          '树叶',
+        ],
+      },
+      { actor: { kind: 'system', effectId: 'effect:test' }, controlledSeat: null, ...execution() },
+    );
+  }
   const isStopAt = (stepIndex: number, phase: StoryRelayState['phase']) => {
     if (round.stopAt?.stepIndex !== stepIndex || round.stopAt.phase !== phase) return false;
     if (read().phase !== phase) {
@@ -113,7 +152,23 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
   };
   for (let stepIndex = 0; stepIndex < numberOfPlayers; stepIndex += 1) {
     if (isStopAt(stepIndex, 'answering')) return read();
+    const { roundId } = taskOf(0);
     for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+      if (!round.timedOutSeats?.[stepIndex]?.includes(seat))
+        asSeat({ type: 'storyrelay.task.ready', roundId, stepIndex, ready: true }, seat);
+    }
+    if (!read().collecting) settle();
+    for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+      if (
+        round.stopAt?.stepIndex === stepIndex &&
+        round.stopAt.phase === 'collecting' &&
+        seat === (round.receipts ?? 0)
+      )
+        return read();
+      if (round.timedOutSeats?.[stepIndex]?.includes(seat)) {
+        asSeat({ type: 'storyrelay.task.skip', roundId, stepIndex, seat }, 0);
+        continue;
+      }
       asSeat(
         round.blankSeats?.[stepIndex]?.includes(seat) === true
           ? { type: 'storyrelay.task.empty.submit', ...taskOf(seat) }
@@ -125,8 +180,6 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
         seat,
       );
     }
-    if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'countdown') return read();
-    settle();
     if (isStopAt(stepIndex, 'transition')) return read();
     settle();
   }
@@ -146,13 +199,18 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
 export function driveStoryRelayTestSeatCommand(
   state: StoryRelayState,
   seat: number,
-  input: { readonly type: 'storyrelay.text.submit'; readonly text: string },
+  input:
+    | { readonly type: 'storyrelay.text.submit'; readonly text: string }
+    | { readonly type: 'storyrelay.task.ready'; readonly ready: boolean },
   nowMs: number,
 ): StoryRelayState {
   const task = getStoryRelayTaskForSeat(state, seat);
   if (task === null) throw new Error(`[FAIL-FAST] Story Relay seat ${seat} has no task`);
   const identity = { roundId: task.roundId, stepIndex: task.stepIndex, chainId: task.chainId };
-  const command: StoryRelayCommand = { ...input, ...identity };
+  const command: StoryRelayCommand =
+    input.type === 'storyrelay.task.ready'
+      ? { ...input, roundId: task.roundId, stepIndex: task.stepIndex }
+      : { ...input, ...identity };
   const decision = storyRelayEngine.decide(state, command, {
     actor: { kind: 'user', userId: seat === 0 ? HOST_USER_ID : `u${seat}` },
     controlledSeat: null,

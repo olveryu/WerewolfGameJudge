@@ -3,12 +3,15 @@
 import './StoryRelayStage.css';
 
 import {
+  getBotSeats,
   getStoryRelayTaskForSeat,
+  getStoryRelayUserSeat,
+  isValidStoryRelayText,
+  matchesStoryRelayPrompt,
   type StoryRelayCommand,
   type StoryRelayState,
   type StoryRelayTask,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { useState } from 'react';
 
 import { ActionArt } from '@/components/ActionArt';
 import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
@@ -17,16 +20,21 @@ import {
   type RoomWaitingCardBody,
 } from '@/features/room/components/RoomWaitingCard';
 import { StageSettleRescue } from '@/features/room/components/StageSettleRescue';
+import { WorkCollection } from '@/features/room/components/WorkCollection';
+import { WorkEditor } from '@/features/room/components/WorkEditor';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
+import { workScope } from '@/features/room/services/localWork';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
 
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import { StoryRelayGallery } from './StoryRelayGallery';
-import { type StoryRelayDraft, StoryRelayTaskEditor } from './StoryRelayTaskEditor';
+import { StoryRelayTaskEditor } from './StoryRelayTaskEditor';
 
 interface StoryRelayStageProps {
+  readonly live?: boolean;
+  readonly roomId: string;
   readonly state: StoryRelayState;
   readonly effectiveSeat: number | null;
   readonly controlledSeat: number | null;
@@ -59,7 +67,7 @@ function getStoryRelayWaitingCard(
       ? {
           tone: 'neutral',
           icon: <ActionArt name="eye" />,
-          title: '全部收稿',
+          title: state.config.stageLimitSeconds === null ? '全部收稿' : '本棒已结束',
           detail: '等待下一阶段',
           keepOnline: false,
         }
@@ -80,9 +88,11 @@ function getStoryRelayWaitingCard(
     return {
       tone: 'neutral',
       icon: isLast ? <ActionArt name="book" /> : <ActionArt name="cards" />,
-      title: '本棒已结束',
+      title: entry.kind === 'timeout' ? '未提交' : '本棒已结束',
       detail: isLast ? '所有故事写完，马上揭晓。' : '马上交换任务，请不要透露刚才看到的内容。',
-      selfStatus: entry.kind === 'empty' ? '已交空白' : '已收稿',
+      ...(entry.kind !== 'timeout' && {
+        selfStatus: entry.kind === 'empty' ? '已交空白' : '已收稿',
+      }),
       keepOnline: false,
     };
   }
@@ -100,6 +110,9 @@ export function StoryRelayStage(props: StoryRelayStageProps) {
 }
 
 function StoryRelayStageContent({
+  roomId,
+  live = true,
+  userId,
   state,
   effectiveSeat,
   controlledSeat,
@@ -119,9 +132,67 @@ function StoryRelayStageContent({
       { actionKey },
     ),
   );
-  const [inputs] = useState(() => new Map<number, StoryRelayDraft>());
   const task = effectiveSeat === null ? null : getStoryRelayTaskForSeat(state, effectiveSeat);
   const isGallery = state.phase === 'gallery' || state.phase === 'ended';
+  const scope = workScope('storyrelay', roomId, userId, state.roundId, state.stepIndex);
+  const { roundId, stepIndex } = state;
+  if (state.collecting && roundId !== null)
+    return (
+      <WorkCollection
+        theme="storyrelay"
+        subject="故事"
+        next={
+          stepIndex + 1 === state.config.numberOfPlayers
+            ? '收齐后一起读完整的故事'
+            : '收齐后交给下一棒续写'
+        }
+        skipped={state.skippedSeats}
+        live={live}
+        selectWork={(seat, work) => {
+          const current = getStoryRelayTaskForSeat(state, seat);
+          if (!current || work.kind !== 'text') throw new Error('Invalid story collection slot');
+          if (!current.promptChoices.length) return work;
+          const pair = work.lastValid;
+          return pair &&
+            isValidStoryRelayText(pair.text) &&
+            matchesStoryRelayPrompt(pair, current.promptChoices)
+            ? { kind: 'text', ...pair }
+            : '没有完整包含所选题词的合规开头，无法交稿，请房主确认跳过。';
+        }}
+        scope={scope}
+        seats={state.seatOrder}
+        received={state.readySeats}
+        mine={getStoryRelayUserSeat(state, userId)}
+        bots={isHost ? getBotSeats(state.roster) : []}
+        skip={
+          isHost
+            ? (seat, actionKey) =>
+                submit(
+                  '跳过本次作品',
+                  { type: 'storyrelay.task.skip', roundId, stepIndex, seat },
+                  { actionKey },
+                )
+            : null
+        }
+        upload={(seat, controlled, work) => {
+          const current = getStoryRelayTaskForSeat(state, seat);
+          if (!current || work.kind !== 'text') throw new Error('Invalid story collection slot');
+          const identity = { roundId, stepIndex, chainId: current.chainId };
+          return submit(
+            '收取故事',
+            work.text.trim()
+              ? {
+                  type: 'storyrelay.text.submit',
+                  ...identity,
+                  text: work.text,
+                  ...(work.prompt ? { prompt: work.prompt } : {}),
+                }
+              : { type: 'storyrelay.task.empty.submit', ...identity },
+            { controlledSeat: controlled, actionKey: null },
+          );
+        }}
+      />
+    );
   return (
     <div className="storyrelay-stage" data-testid={TESTIDS.storyRelayStage}>
       <StageSettleRescue
@@ -142,15 +213,17 @@ function StoryRelayStageContent({
           retryKey={retryKey}
         />
       ) : state.phase === 'answering' && task !== null ? (
-        <StoryRelayTaskEditor
-          key={`${task.roundId}:${task.stepIndex}:${task.chainId}:${task.authorSeat}`}
-          state={state}
-          task={task}
-          inputs={inputs}
-          controlledSeat={controlledSeat}
-          submit={submit}
-          remainingSeconds={remainingSeconds}
-        />
+        <WorkEditor key={scope + task.authorSeat} slot={scope + task.authorSeat}>
+          <StoryRelayTaskEditor
+            scope={scope}
+            key={`${task.roundId}:${task.stepIndex}:${task.chainId}:${task.authorSeat}`}
+            state={state}
+            task={task}
+            controlledSeat={controlledSeat}
+            submit={submit}
+            remainingSeconds={remainingSeconds}
+          />
+        </WorkEditor>
       ) : (
         <RoomTaskFrame
           gameType="storyrelay"

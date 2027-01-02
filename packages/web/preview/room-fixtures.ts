@@ -79,7 +79,6 @@ import {
 import {
   driveStoryRelayTestSeatCommand,
   playStoryRelayTestRound,
-  storyRelayTestText,
 } from '../src/test-utils/storyrelayState';
 import { playUndercoverTestRound } from '../src/test-utils/undercoverState';
 import { DECRYPTO_PAST_CLUE_DATA, type DecryptoPastClueGroup } from './decryptoPastClueData';
@@ -1396,6 +1395,9 @@ export function pictionaryScreenFixture(
   screen:
     | 'prompt'
     | 'prompt-ready'
+    | 'bank-prompt'
+    | 'bank-collecting'
+    | 'collecting'
     | 'draw'
     | 'guess'
     | 'guess-missed'
@@ -1411,12 +1413,42 @@ export function pictionaryScreenFixture(
         PICTIONARY_IDENTITY,
         CAPTURE_REMAINING_MS,
       );
-    case 'prompt-ready':
+    case 'collecting':
       return relayFixture(
-        playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'countdown' } }),
+        playPictionaryTestRound({ receipts: 3, stopAt: { stepIndex: 1, phase: 'collecting' } }),
         PICTIONARY_IDENTITY,
-        CAPTURE_SHORT_REMAINING_MS,
+        0,
       );
+    case 'bank-prompt':
+    case 'bank-collecting':
+      return relayFixture(
+        playPictionaryTestRound({
+          wordSource: 'normal',
+          stageLimitSeconds: 60,
+          stopAt: { stepIndex: 0, phase: screen === 'bank-prompt' ? 'answering' : 'collecting' },
+        }),
+        PICTIONARY_IDENTITY,
+        CAPTURE_REMAINING_MS,
+      );
+    case 'prompt-ready': {
+      const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+      if (!state.roundId) throw new Error('Missing Pictionary prompt round');
+      return relayFixture(
+        drivePictionaryTestCommand(
+          state,
+          {
+            type: 'pictionary.task.ready',
+            ready: true,
+            roundId: state.roundId,
+            stepIndex: state.stepIndex,
+          },
+          0,
+          10000,
+        ),
+        PICTIONARY_IDENTITY,
+        0,
+      );
+    }
     case 'draw':
       return relayFixture(
         playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }),
@@ -1479,15 +1511,31 @@ export function pictionaryScreenFixture(
 export function storyRelayScreenFixture(
   screen:
     | 'write-open'
+    | 'bank-open'
+    | 'bank-collecting'
     | 'write-ending'
     | 'write-ready'
-    | 'countdown'
+    | 'collecting'
     | 'transition'
     | 'transition-last'
     | 'gallery'
     | 'ended',
 ): RoomFixture {
   switch (screen) {
+    case 'bank-open':
+    case 'bank-collecting':
+      return relayFixture(
+        playStoryRelayTestRound({
+          bankOpening: true,
+          stageLimitSeconds: 60,
+          stopAt: {
+            stepIndex: 0,
+            phase: screen === 'bank-open' ? 'answering' : 'collecting',
+          },
+        }),
+        STORY_RELAY_IDENTITY,
+        screen === 'bank-open' ? CAPTURE_REMAINING_MS : CAPTURE_SHORT_REMAINING_MS,
+      );
     case 'write-open':
       return relayFixture(
         playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
@@ -1502,25 +1550,25 @@ export function storyRelayScreenFixture(
         STORY_RELAY_IDENTITY,
         CAPTURE_REMAINING_MS,
       );
+    case 'collecting':
+      return relayFixture(
+        playStoryRelayTestRound({ receipts: 3, stopAt: { stepIndex: 1, phase: 'collecting' } }),
+        STORY_RELAY_IDENTITY,
+        0,
+      );
     case 'write-ready': {
       const state = playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
       return relayFixture(
         driveStoryRelayTestSeatCommand(
           state,
           0,
-          { type: 'storyrelay.text.submit', text: storyRelayTestText(1, 0) },
+          { type: 'storyrelay.task.ready', ready: true },
           10000,
         ),
         STORY_RELAY_IDENTITY,
         0,
       );
     }
-    case 'countdown':
-      return relayFixture(
-        playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'countdown' } }),
-        STORY_RELAY_IDENTITY,
-        CAPTURE_SHORT_REMAINING_MS,
-      );
     case 'transition':
       return relayFixture(
         playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'transition' } }),

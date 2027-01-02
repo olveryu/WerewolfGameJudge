@@ -16,7 +16,7 @@ export type StepperEntry =
       /** Typing would start work that cannot run now (a command in flight): the field holds. */
       readonly readOnly: boolean;
     }
-  | { readonly kind: 'readonly'; readonly value: number };
+  | { readonly kind: 'readonly'; readonly value: number | string };
 
 /**
  * A labelled count with −/+ buttons; callers own the value, the bounds and validation. Each step
@@ -69,7 +69,12 @@ export function Stepper({
             onChange={(event) => entry.onChangeText(event.currentTarget.value)}
           />
         ) : (
-          <output className="stepper-count" aria-label={label} data-testid={testId}>
+          <output
+            className="stepper-count"
+            data-formatted={typeof entry.value === 'string' || undefined}
+            aria-label={label}
+            data-testid={testId}
+          >
             {entry.value}
           </output>
         )}

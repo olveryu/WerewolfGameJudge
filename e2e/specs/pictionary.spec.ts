@@ -13,7 +13,6 @@ import {
   PICTIONARY_ALBUM_END_HOLD_CAP_MS,
   PICTIONARY_ALBUM_END_HOLD_MS,
   POLL_INTERVAL_MS,
-  SETTLE_COUNTDOWN_MS,
 } from '../helpers/budgets';
 import { awaitCommit } from '../helpers/command-frames';
 import { drawColorRows, expectColorRows } from '../helpers/drawing';
@@ -69,8 +68,8 @@ test.describe('Pictionary', () => {
   definePhaseExpiryTests({
     gameType: 'pictionary',
     playerCount: PLAYER_COUNT,
-    deadlineSeconds: SETTLE_COUNTDOWN_MS / 1000,
-    collectsFinalInputs: false,
+    deadlineSeconds: 30,
+    collectsFinalInputs: true,
     async reachDeadlineStep({ pages }) {
       const rooms = pages.map((page) => new PictionaryRoomPage(page));
       const host = rooms[0]!;
@@ -78,6 +77,7 @@ test.describe('Pictionary', () => {
       const config = new PictionaryConfigPage(pages[0]);
       await config.waitForCreateMode();
       await config.configureFourPlayerManualGame();
+      await config.selectDuration('stageLimitSeconds', 30);
       await config.createRoom();
       await host.waitForReady('created');
       const code = await host.getRoomCode();
@@ -86,8 +86,11 @@ test.describe('Pictionary', () => {
         await room.seatAt(seat);
       }
       await host.startRound();
-      await promptForEveryPlayer(rooms, OPENING_PROMPTS);
-      await expect(pages[0].getByTestId(TESTIDS.roomStageRosterChip)).toContainText('秒后结算');
+      await Promise.all(
+        pages.map((page, seat) =>
+          page.getByTestId(TESTIDS.pictionaryTextInput).fill(OPENING_PROMPTS[seat]!),
+        ),
+      );
     },
     async expectAdvanced({ pages }, budgetMs) {
       for (const page of pages) {
@@ -191,7 +194,7 @@ test.describe('Pictionary', () => {
           await playerPage.getByTestId(TESTIDS.drawingToolbarPanelCloseButton).click();
         }
         await hostRoom.completeDrawingEditing();
-        await hostPage.getByTestId(TESTIDS.pictionaryDrawingSubmitButton).click();
+        await hostRoom.completeDrawingEditing('继续编辑');
         await hostPage.getByTestId(TESTIDS.drawingToolbarUndoButton).click();
         await Promise.all(rooms.map((room) => room.completeDrawingEditing()));
         await Promise.all(rooms.map((room) => room.expectGuessStep(3, RELAY_STEP_COUNT)));
@@ -213,13 +216,7 @@ test.describe('Pictionary', () => {
           await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
           if (guessIndex === 0) await rooms[1]!.expectFullscreenDrawingPreview();
           await guessForEveryPlayer(rooms, guesses);
-          const edit = hostPage.getByTestId(TESTIDS.pictionaryTextSubmitButton);
-          await expect(edit).toHaveAccessibleName('继续编辑');
-          await edit.click();
-          await hostPage.getByTestId(TESTIDS.pictionaryTextInput).fill('未提交的修改');
-          await expect(hostPage.getByTestId(TESTIDS.pictionaryStageFrame)).toContainText(
-            '未提交的修改不会生效',
-          );
+          await expect(hostPage.getByTestId(TESTIDS.pictionaryTextInput)).toBeHidden();
           await Promise.all(
             rooms.map((room) => room.expectDrawingStep(drawingStep, RELAY_STEP_COUNT)),
           );

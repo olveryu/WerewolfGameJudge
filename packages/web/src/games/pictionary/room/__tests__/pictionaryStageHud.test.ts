@@ -38,7 +38,16 @@ function hud(state: PictionaryState, remainingSeconds: number | null) {
 function markHostReady(state: PictionaryState): PictionaryState {
   const decision = pictionaryEngine.decide(
     state,
-    createPictionaryCommand(state, { type: 'pictionary.text.submit', text: '第一棒' }, 0),
+    createPictionaryCommand(
+      state,
+      {
+        type: 'pictionary.task.ready',
+        roundId: state.roundId!,
+        stepIndex: state.stepIndex,
+        ready: true,
+      },
+      0,
+    ),
     {
       actor: { kind: 'user', userId: 'host-1' },
       controlledSeat: null,
@@ -52,16 +61,35 @@ function markHostReady(state: PictionaryState): PictionaryState {
 }
 
 const SUBMISSION_ROSTER = {
-  title: '提交情况',
+  title: '准备情况',
   sections: {
     kind: 'progress',
-    groupTitles: { acting: '作答中', pending: '还没交', done: '已交' },
+    groupTitles: { acting: '作答中', pending: '还没准备', done: '已准备' },
     actingSeat: null,
   },
   pendingLabel: '作答中',
 } as const;
 
 describe('createPictionaryStageHud', () => {
+  it('keeps hand-in progress alongside the leg clock until everyone submits', () => {
+    const opening = playPictionaryTestRound({
+      stageLimitSeconds: 60,
+      stopAt: { stepIndex: 0, phase: 'answering' },
+    });
+    expect(hud(markHostReady(opening), 42)).toMatchObject({
+      roster: { chipLabel: '已准备 1/4', settlementSeconds: null },
+      timer: { label: '本棒', remainingSeconds: 42, totalSeconds: 60 },
+    });
+    const complete = playPictionaryTestRound({
+      stageLimitSeconds: 60,
+      stopAt: { stepIndex: 0, phase: 'collecting' },
+    });
+    expect(hud(complete, null)).toMatchObject({
+      roster: { chipLabel: '收稿中', settlementSeconds: null },
+      timer: null,
+    });
+  });
+
   it('is null outside the relay steps', () => {
     expect(hud(buildPictionaryTestState(), null)).toBeNull();
     expect(
@@ -82,7 +110,7 @@ describe('createPictionaryStageHud', () => {
           progress: { current: 1, total: STEP_COUNT },
         },
       ],
-      roster: { ...SUBMISSION_ROSTER, chipLabel: '已交 0/4', settlementSeconds: null },
+      roster: { ...SUBMISSION_ROSTER, chipLabel: '已准备 0/4', settlementSeconds: null },
       timer: null,
       secondaryChips: [],
     });
@@ -92,7 +120,7 @@ describe('createPictionaryStageHud', () => {
     const state = markHostReady(
       playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
     );
-    expect(hud(state, null)?.roster?.chipLabel).toBe('已交 1/4');
+    expect(hud(state, null)?.roster?.chipLabel).toBe('已准备 1/4');
   });
 
   it('badges a handed-in seat success and a still-working seat muted', () => {
@@ -105,13 +133,13 @@ describe('createPictionaryStageHud', () => {
       myUserId: 'host-1',
       controlledSeat: null,
     });
-    expect(seats.getSeat(0).statusBadge).toEqual({ label: '已提交', tone: 'success' });
+    expect(seats.getSeat(0).statusBadge).toEqual({ label: '已准备', tone: 'success' });
     expect(seats.getSeat(1).statusBadge).toEqual({ label: '作答中', tone: 'muted' });
   });
 
   it('counts down the handoff without a roster', () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'transition' } });
-    expect(hud(state, 4)).toEqual({
+    expect(hud(state, 2)).toEqual({
       chips: [
         {
           key: 'step',
@@ -122,7 +150,7 @@ describe('createPictionaryStageHud', () => {
         },
       ],
       roster: null,
-      timer: { label: '换棒', remainingSeconds: 4, totalSeconds: 5 },
+      timer: { label: '换棒', remainingSeconds: 2, totalSeconds: 3 },
       secondaryChips: [],
     });
     expect(() => hud(state, null)).toThrow(/no remaining seconds/);

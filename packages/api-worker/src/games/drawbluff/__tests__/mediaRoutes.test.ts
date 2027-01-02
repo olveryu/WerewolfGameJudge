@@ -16,7 +16,6 @@ import { createAnonymousSession } from '../../../../test/uploadTestSupport';
 import { TEST_WORD_CATEGORY } from '../../../../test/wordCategories';
 import type { GameRoomRuntime } from '../../../platform/room/GameRoomRuntime';
 import type { DispatchRoomResult, DispatchUserRoomCommand } from '../../../platform/room/types';
-import { drawbluffEffectSchema } from '../effects';
 
 const creationId = 'drawbluff-media-test';
 const PLAYER_COUNT = 4;
@@ -147,6 +146,20 @@ async function startRoom() {
     );
     prompts.set(seat, word);
   }
+  for (const { seat } of wordChoices)
+    await send(
+      room,
+      seat === 1 ? player : host,
+      {
+        type: 'drawbluff.task.ready',
+        gameSequence,
+        round: 1,
+        pictureIndex: 0,
+        stage: 'drawing',
+        ready: true,
+      },
+      seat >= 2 ? seat : null,
+    );
   return { room, host, player, gameSequence, prompts };
 }
 
@@ -414,12 +427,18 @@ describe('Drawbluff media privacy', () => {
     await expectSharedReceipt(room, submissionId, await upload(room, player, submissionId, 1));
   });
 
-  it('keeps the confirmed artwork until replacement, then settles offline on the first deadline', async () => {
+  it('supersedes unconfirmed reservations but never replaces a confirmed drawing', async () => {
     const { room, host, player, gameSequence } = await startRoom();
     const old = await reserve(room, host, gameSequence);
     const current = await reserve(room, host, gameSequence);
     expect((await upload(room, host, old.submissionId, 0)).status).toBe(409);
+    expect((await upload(room, host, current.submissionId, 255)).status).toBe(400);
     expect((await upload(room, host, current.submissionId, 0)).status).toBe(200);
+    expect((await read(room, player, current.entryId)).status).toBe(404);
+    const retry = await stub(room).dispatchUserCommand(
+      userCommand(room, host, { type: 'drawbluff.drawing.reserve', gameSequence, round: 1 }, null),
+    );
+    expect(retry).toMatchObject({ kind: 'decided', result: { kind: 'rejected' } });
     const second = await reserve(room, player, gameSequence);
     expect((await upload(room, player, second.submissionId, 1)).status).toBe(200);
     for (const seat of [2, 3]) {
@@ -427,47 +446,11 @@ describe('Drawbluff media privacy', () => {
       expect((await upload(room, host, bot.submissionId, seat, seat)).status).toBe(200);
     }
     expect((await upload(room, host, current.submissionId, 0)).status).toBe(200);
-    expect((await read(room, player, current.entryId)).status).toBe(404);
-    const replacement = await reserve(room, host, gameSequence);
-    expect((await upload(room, host, replacement.submissionId, 255)).status).toBe(400);
-    expect((await read(room, host, current.entryId)).status).toBe(200);
-    expect((await upload(room, host, replacement.submissionId, 4)).status).toBe(200);
-    expect((await read(room, host, current.entryId)).status).toBe(404);
-    await runInDurableObject(stub(room), async (instance: GameRoomRuntime, ctx) => {
-      await ctx.blockConcurrencyWhile(async () => {
-        const sql = ctx.storage.sql;
-        const { game_state } = sql
-          .exec<{ game_state: string }>('SELECT game_state FROM room_state WHERE id = 1')
-          .one();
-        const state = DRAWBLUFF_STATE_CODEC.parse(JSON.parse(game_state));
-        const { payload_json, available_at } = sql
-          .exec<{ payload_json: string; available_at: number }>(
-            `SELECT payload_json, available_at FROM effect_outbox WHERE effect_type = 'drawbluff.settle.due'`,
-          )
-          .one();
-        const due = drawbluffEffectSchema.parse(JSON.parse(payload_json));
-        if (due.type !== 'drawbluff.settle.due') throw new Error('Missing settlement effect');
-        expect(state.match).toMatchObject({ stage: 'drawing', deadlineAt: available_at });
-        expect(due.payload).toMatchObject({ phase: 'drawing', deadlineAt: available_at });
-        const deadlineAt = Date.now() - 1000;
-        sql.exec(
-          'UPDATE room_state SET game_state = ? WHERE id = 1',
-          JSON.stringify({ ...state, match: { ...state.match, deadlineAt } }),
-        );
-        sql.exec(
-          `UPDATE effect_outbox SET available_at = ?, payload_json = ? WHERE effect_type = 'drawbluff.settle.due'`,
-          deadlineAt,
-          JSON.stringify({ ...due, payload: { ...due.payload, deadlineAt } }),
-        );
-        await ctx.storage.setAlarm(deadlineAt);
-        await instance.alarm();
-      });
-    });
-    expect((await read(room, player, replacement.entryId)).status).toBe(200);
+    expect((await read(room, player, current.entryId)).status).toBe(200);
     expect((await read(room, player, second.entryId)).status).toBe(404);
     expect(
       await env.GAME_MEDIA.head(
-        `drawbluff/${creationId}/game-${gameSequence}/round-1/seat-0/${current.submissionId}.png`,
+        `drawbluff/${creationId}/game-${gameSequence}/round-1/seat-0/${old.submissionId}.png`,
       ),
     ).toBeNull();
   });

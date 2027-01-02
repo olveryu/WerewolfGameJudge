@@ -37,8 +37,6 @@ import type {
   PictionaryInternalCommand,
 } from '../commands/types';
 import {
-  REASON_PICTIONARY_GALLERY_MANUAL,
-  REASON_PICTIONARY_PHASE_EXPIRED,
   REASON_PICTIONARY_PHASE_INVALID,
   REASON_PICTIONARY_PHASE_NOT_EXPIRED,
   REASON_PICTIONARY_TASK_INVALID,
@@ -59,14 +57,15 @@ type PictionaryInput = PictionaryCommandInput | PictionaryInternalCommand;
 
 const NUMBER_OF_PLAYERS = 4;
 
-function game(galleryItemDurationSeconds: 10 | null = 10) {
+function game(stageLimitSeconds: number | null = null) {
   const session = createEngineSession(pictionaryEngine, {
     config: {
       ...DEFAULT_PICTIONARY_CONFIG,
+      stageLimitSeconds,
       wordSource: 'free',
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 0,
-      galleryItemDurationSeconds,
+      galleryItemDurationSeconds: 7,
     },
     create: { hostUserId: 'user-0', roomCode: '2468' },
     parse: parsePictionaryState,
@@ -130,9 +129,24 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
     );
   }
 
+  function ready(seat: number) {
+    send(
+      {
+        type: 'pictionary.task.ready',
+        roundId: session.state.roundId!,
+        stepIndex: session.state.stepIndex,
+        ready: true,
+      },
+      `user-${seat}`,
+    );
+  }
+  function lock() {
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++) ready(seat);
+    expect(session.state.collecting).toBe(true);
+  }
   function playStep() {
+    lock();
     for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++) author(seat);
-    expireCurrentPhase();
     expireCurrentPhase();
   }
 
@@ -156,6 +170,8 @@ function game(galleryItemDurationSeconds: 10 | null = 10) {
     decide,
     setNow: (nowMs: number) => session.setNow(nowMs),
     expireCurrentPhase,
+    lock,
+    ready,
     playStep,
     playRound,
     gallery,
@@ -203,13 +219,17 @@ describe('Pictionary relay-chain contract', () => {
     expect(gameSession.effects).toEqual(effectsBefore);
   });
 
-  it('anchors the first text in a manual gallery', () => {
-    const session = game(null);
+  it('starts the seven-second hold after the first text reveal', () => {
+    const session = game();
     session.playRound();
-    expect(session.state.gallery?.revealStartedAt).not.toBeNull();
-    expect(session.state.gallery?.revealDurationMs).toBe(1040);
-    expect(session.state.deadlineAt).toBeNull();
+    const startedAt = session.session.now();
+    expect(session.state.gallery).toMatchObject({
+      revealStartedAt: startedAt,
+      revealDurationMs: 1040,
+    });
+    expect(session.state.deadlineAt).toBe(startedAt + 1_040 + 7_000);
   });
+
   it('starts rounds whose offsets are a permutation beginning at 0', () => {
     const session = game();
     const { seatOrder, stepOffsets } = session.state;
@@ -256,6 +276,7 @@ describe('Pictionary relay-chain contract', () => {
   it('settles exactly once when the gallery opens', () => {
     const session = game();
     for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) session.playStep();
+    session.lock();
     for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
       const stepIndex = session.state.stepIndex;
       if (getPictionaryExpectedKind(stepIndex) === 'text') {
@@ -267,7 +288,6 @@ describe('Pictionary relay-chain contract', () => {
         session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
       }
     }
-    session.expireCurrentPhase();
     expect(session.state.phase).toBe('transition');
     expect(
       session.effects.filter((effect) => effect.type === 'pictionary.game.completed'),
@@ -296,10 +316,10 @@ describe('Pictionary relay-chain contract', () => {
   it('does not reward a restart before reveal', () => {
     const gameSession = game();
     for (let step = 0; step < NUMBER_OF_PLAYERS - 1; step += 1) gameSession.playStep();
+    gameSession.lock();
     for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
       gameSession.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
     }
-    gameSession.expireCurrentPhase();
     const before = gameSession.state;
     expect(before.phase).toBe('transition');
     expect(before.revealSettlementPending).toBe(true);
@@ -311,7 +331,7 @@ describe('Pictionary relay-chain contract', () => {
   });
 
   it('freezes and restores gallery timers and keeps the reveal monotonic', () => {
-    const session = game(10);
+    const session = game();
     session.playRound();
     expect(session.state.phase).toBe('gallery');
     expect(session.state.gallery).toMatchObject({
@@ -354,31 +374,18 @@ describe('Pictionary relay-chain contract', () => {
     expect(session.state.phase).toBe('ended');
   });
 
-  it('rejects resume when the gallery is manually paged', () => {
-    const session = game(null);
-    session.playRound();
-    expect(session.state.phase).toBe('gallery');
-    expect(session.state.gallery).toMatchObject({ isPlaying: false });
-    expect(session.decide({ type: 'pictionary.gallery.resume' })).toEqual({
-      kind: 'reject',
-      reason: REASON_PICTIONARY_GALLERY_MANUAL,
-    });
-  });
-
   it('advances phaseRevision only on phase-bearing events', () => {
     const session = game();
     const revision = () => session.state.phaseRevision;
     const afterStart = revision();
-    session.send({ type: 'pictionary.task.empty.submit' });
+    session.ready(0);
     expect(revision()).toBe(afterStart);
-    for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1)
-      session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
+    for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1) session.ready(seat);
     expect(revision()).toBe(afterStart + 1);
     session.send({ type: 'pictionary.text.submit', text: 'first' });
     expect(revision()).toBe(afterStart + 1);
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1)
       session.send({ type: 'pictionary.text.submit', text: `seat-${seat}` }, `user-${seat}`);
-    session.expireCurrentPhase();
     expect(revision()).toBe(afterStart + 2);
     session.expireCurrentPhase();
     expect(revision()).toBe(afterStart + 3);
@@ -420,9 +427,8 @@ describe('Pictionary relay-chain contract', () => {
   });
 
   it('rejects settleExpired from any user actor — the channel is system-only', () => {
-    const session = game();
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
-      session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
+    const session = game(30);
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat++) session.ready(seat);
     const deadline = session.state.deadlineAt;
     if (deadline === null) throw new Error('Missing answering deadline');
     session.setNow(deadline);
@@ -443,21 +449,20 @@ describe('Pictionary relay-chain contract', () => {
   });
 
   it('keeps its own submission gates on the shared machine', () => {
-    const session = game();
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
-      session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
+    const session = game(30);
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat++) session.ready(seat);
     const answeringDeadline = session.state.deadlineAt;
     if (answeringDeadline === null) throw new Error('Missing answering deadline');
     session.setNow(answeringDeadline);
-    expect(session.decide({ type: 'pictionary.task.empty.submit' })).toEqual({
-      kind: 'reject',
-      reason: REASON_PICTIONARY_PHASE_EXPIRED,
-    });
+    expect(session.decide({ type: 'pictionary.task.empty.submit' }).kind).toBe('reject');
     session.expireCurrentPhase();
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
+      session.send({ type: 'pictionary.task.empty.submit' }, `user-${seat}`);
     session.expireCurrentPhase();
     expect(session.state.phase).toBe('answering');
     expect(session.state.stepIndex).toBe(1);
     // Kind gate: text cannot land on a drawing step.
+    session.lock();
     expect(session.decide({ type: 'pictionary.text.submit', text: 'a guess' })).toEqual({
       kind: 'reject',
       reason: REASON_PICTIONARY_TASK_INVALID,

@@ -16,6 +16,7 @@ import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomS
 import { pictionaryMediaTransport } from '@/games/pictionary/services/pictionaryMediaTransport';
 import * as renderer from '@/games/pictionary/services/renderPictionaryDrawing';
 import { apiClient } from '@/platform/http/client';
+import { storage } from '@/platform/storage/localStorage';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import { createFakeRoomLink, readyLinkSnapshot, testIdentity } from '@/test-utils/linkSnapshot';
 import {
@@ -28,6 +29,9 @@ import { successfulRoomCommand } from '@/test-utils/roomCommand';
 import { TESTIDS } from '@/testids';
 
 import { PictionaryStage } from '../PictionaryStage';
+beforeEach(() => {
+  for (const key of storage.keys('stage-work:')) storage.remove(key);
+});
 
 type Submit = ReadyRoomSession<PictionaryState, PictionaryPublicCommand>['submit'];
 
@@ -50,6 +54,7 @@ function renderStage(
   );
   return render(
     <PictionaryStage
+      roomId="test-room"
       state={state}
       effectiveSeat={effectiveSeat}
       controlledSeat={null}
@@ -67,6 +72,24 @@ function renderStage(
 }
 
 describe('PictionaryStage', () => {
+  it('does not send a blank for an unselected opening prompt', async () => {
+    const submit = vi.fn<Submit>(async () => true);
+    const options = { wordSource: 'normal', stageLimitSeconds: 30 } as const;
+    renderStage(
+      playPictionaryTestRound({ ...options, stopAt: { stepIndex: 0, phase: 'answering' } }),
+      submit,
+    ).unmount();
+    renderStage(
+      playPictionaryTestRound({
+        ...options,
+        timedOutSeats: [[0]],
+        stopAt: { stepIndex: 0, phase: 'collecting' },
+      }),
+      submit,
+    );
+    expect(await screen.findByText(/没有选定本席候选题/)).toBeVisible();
+    expect(submit).not.toHaveBeenCalled();
+  });
   it('submits only the selected private opening prompt in bank mode', async () => {
     const state = playPictionaryTestRound({
       wordSource: 'absurd',
@@ -85,12 +108,12 @@ describe('PictionaryStage', () => {
     await user.click(ready);
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
-      expect.objectContaining({ type: 'pictionary.text.submit', text: '题词1' }),
+      expect.objectContaining({ type: 'pictionary.task.ready', ready: true }),
       expect.objectContaining({ controlledSeat: null }),
     );
   });
 
-  it('keeps the drawing editable on upload failure and retries with a fresh reservation', async () => {
+  it('keeps the frozen drawing on upload failure and retries with a fresh reservation', async () => {
     const state = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
     const session = createFakeRoomLink<PictionaryState, PictionaryPublicCommand>(
       readyLinkSnapshot(
@@ -132,8 +155,9 @@ describe('PictionaryStage', () => {
         return false;
       }
     };
-    render(
+    const stage = (state: PictionaryState) => (
       <PictionaryStage
+        roomId="test-room"
         state={state}
         effectiveSeat={0}
         controlledSeat={null}
@@ -145,18 +169,20 @@ describe('PictionaryStage', () => {
         submit={vi.fn()}
         submitSequence={submitSequence}
         openReview={vi.fn()}
-      />,
-      { wrapper: keyGroupWrapper() },
+      />
     );
+    const view = render(stage(state), { wrapper: keyGroupWrapper() });
     const canvas = screen.getByTestId(TESTIDS.pictionaryDrawingCanvas);
     Object.defineProperty(canvas, 'setPointerCapture', { value: vi.fn() });
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300));
     fireEvent.pointerDown(canvas, { pointerId: 1, pointerType: 'touch', clientX: 20, clientY: 20 });
     fireEvent.pointerUp(canvas, { pointerId: 1, pointerType: 'touch', clientX: 40, clientY: 40 });
     expect(upload).not.toHaveBeenCalled();
+    current = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'collecting' } });
+    view.rerender(stage(current));
     const user = userEvent.setup();
     for (let i = 0; i < 2; i += 1) {
-      await user.click(screen.getByRole('button', { name: '完成编辑' }));
+      if (i > 0) await user.click(screen.getByRole('button', { name: '重新上传' }));
       await waitFor(() => expect(failures).toHaveLength(i + 1));
       expect(upload).toHaveBeenNthCalledWith(
         i + 1,
@@ -194,7 +220,7 @@ describe('PictionaryStage', () => {
     expect(submit).toHaveBeenCalledTimes(1);
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
-      expect.objectContaining({ type: 'pictionary.text.submit', text: '月球上的猫' }),
+      expect.objectContaining({ type: 'pictionary.task.ready', ready: true }),
       { actionKey: 'pictionary-task-ready', controlledSeat: null },
     );
   });
@@ -229,6 +255,20 @@ describe('PictionaryStage', () => {
     );
   });
 
+  it('allows a free drawing after an expired word-bank prompt', () => {
+    renderStage(
+      playPictionaryTestRound({
+        wordSource: 'normal',
+        stageLimitSeconds: 60,
+        timedOutSeats: [[0, 1, 2, 3]],
+        stopAt: { stepIndex: 1, phase: 'answering' },
+      }),
+      vi.fn<Submit>(),
+    );
+    expect(screen.getByRole('heading', { name: '上一棒未提交' })).toBeInTheDocument();
+    expect(screen.getByTestId(TESTIDS.roomTaskHeadingContent)).toHaveTextContent('请自由发挥');
+  });
+
   it('asks for a free drawing when the previous text is missing', () => {
     renderStage(
       playPictionaryTestRound({
@@ -254,27 +294,22 @@ describe('PictionaryStage', () => {
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('restores a submitted text for a local revision and resubmits without withdrawing', async () => {
+  it('withdraws readiness before reopening a local revision', async () => {
     const user = userEvent.setup();
     const initial = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
     const state = drivePictionaryTestCommand(
       initial,
-      { type: 'pictionary.text.submit', text: '原稿' },
+      { type: 'pictionary.task.ready', roundId: initial.roundId!, stepIndex: 0, ready: true },
       0,
       1,
     );
     const submit = vi.fn<Submit>().mockResolvedValue(true);
     renderStage(state, submit);
     const field = screen.getByRole('textbox');
-    expect(field).toHaveValue('原稿');
     await user.click(screen.getByRole('button', { name: '继续编辑' }));
-    expect(submit).not.toHaveBeenCalled();
-    await user.type(field, '修改{Enter}');
-    expect(submit).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: '完成编辑' }));
     expect(submit).toHaveBeenCalledWith(
-      '完成编辑',
-      expect.objectContaining({ type: 'pictionary.text.submit', text: '原稿修改' }),
+      '继续编辑',
+      expect.objectContaining({ type: 'pictionary.task.ready', ready: false }),
       expect.objectContaining({ controlledSeat: null }),
     );
     expect(field).toHaveAttribute('readonly');

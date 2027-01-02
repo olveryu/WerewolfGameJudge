@@ -8,11 +8,16 @@ export interface SettleCountdownArmInput {
   readonly nowMs: number;
 }
 
-/**
- * Only the first complete submission set schedules settlement. Replacements
- * keep the original effect and deadline; only a phase change disarms it.
- */
+/** Anchors a timed stage to the server clock, leaving unlimited stages unarmed. */
+export function stageDeadlineAt(seconds: number | null, nowMs: number): number | null {
+  return seconds === null ? null : nowMs + seconds * 1000;
+}
+
+/** Completion can shorten a stage deadline, but never extend it on resubmission. */
 export function decideSettleCountdownArm(input: SettleCountdownArmInput): SettleCountdownArmAction {
-  if (!input.complete || input.armedDeadlineAt !== null) return { type: 'noop' };
-  return { type: 'set', deadlineAt: input.nowMs + SETTLE_COUNTDOWN_MS };
+  if (!input.complete) return { type: 'noop' };
+  const deadlineAt = input.nowMs + SETTLE_COUNTDOWN_MS;
+  if (input.armedDeadlineAt !== null && input.armedDeadlineAt <= deadlineAt)
+    return { type: 'noop' };
+  return { type: 'set', deadlineAt };
 }

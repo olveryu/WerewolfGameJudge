@@ -8,8 +8,9 @@ describe('createStoryRelayRoomSummarySettings', () => {
       { label: '总棒数', value: '6 棒' },
       { label: '题目来源', value: '正常' },
       { label: '成人内容', value: '关' },
-      { label: '过渡间隔', value: '3 秒' },
-      { label: '每段停留', value: '5 秒' },
+      { label: '每棒限时', value: '不限时' },
+      { label: '每棒间隔', value: '3 秒' },
+      { label: '揭晓后停留', value: '5 秒' },
     ]);
   });
 
@@ -23,12 +24,17 @@ describe('createStoryRelayRoomSummarySettings', () => {
     expect(rows.map(({ label }) => label)).not.toContain('成人内容');
   });
 
-  it('labels manual gallery paging', () => {
+  it('shows the selected story hold in seconds', () => {
     expect(
       createStoryRelayRoomSummarySettings({
         ...DEFAULT_STORY_RELAY_CONFIG,
-        galleryItemDurationSeconds: null,
+        galleryItemDurationSeconds: 7,
       }),
-    ).toContainEqual({ icon: 'scroll', label: '每段停留', value: '手动翻页' });
+    ).toContainEqual({
+      icon: 'scroll',
+      label: '揭晓后停留',
+      value: '7 秒',
+      quantity: { amount: 7, unit: '秒', prefix: '' },
+    });
   });
 });

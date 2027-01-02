@@ -18,13 +18,14 @@ const person = (seat: number): DrawbluffPerson => ({
 type Match = Parameters<typeof buildDrawbluffRevealModel>[0];
 
 const base: Match = {
+  directSeats: [],
   pictureIndex: 1,
   currentPicture: { artistSeat: 1, entryId: 'e1' },
   choices: [
-    { id: 'f3', text: '假3', ownSeats: [], authorSeat: 3, isTruth: false },
-    { id: 't', text: '真', ownSeats: [], authorSeat: null, isTruth: true },
-    { id: 'f0', text: '假0', ownSeats: [], authorSeat: 0, isTruth: false },
-    { id: 'f2', text: '假2', ownSeats: [], authorSeat: 2, isTruth: false },
+    { id: 'f3', text: '假3', ownSeats: [], authorSeats: [3], isTruth: false },
+    { id: 't', text: '真', ownSeats: [], authorSeats: [], isTruth: true },
+    { id: 'f0', text: '假0', ownSeats: [], authorSeats: [0], isTruth: false },
+    { id: 'f2', text: '假2', ownSeats: [], authorSeats: [2], isTruth: false },
   ],
   votes: [
     { seat: 3, optionId: 't' },
@@ -41,7 +42,7 @@ it('attributes a streak independently from bluff points earned by the same guess
   ).toMatchObject({
     artistPoints: 1000,
     correct: [{ seat: 3, bonus: 250 }],
-    picked: [{ points: 1000, author: { seat: 3 } }],
+    picked: [{ points: 1000, authors: [{ seat: 3 }] }],
   });
 });
 
@@ -60,10 +61,10 @@ it('splits the truth, picked and unpicked fakes, with names sorted by seat', () 
   expect(model.truth.text).toBe('真');
   expect(model.truth.artist.seat).toBe(1);
   expect(seats(model.truth.guessers)).toEqual([3]);
-  expect(model.picked.map((fake) => [fake.id, fake.author.seat, seats(fake.fooled)])).toEqual([
+  expect(model.picked.map((fake) => [fake.id, fake.authors[0]?.seat, seats(fake.fooled)])).toEqual([
     ['f3', 3, [0, 2]],
   ]);
-  expect(model.unpicked.map((fake) => [fake.id, fake.author.seat])).toEqual([
+  expect(model.unpicked.map((fake) => [fake.id, fake.authors[0]?.seat])).toEqual([
     ['f0', 0],
     ['f2', 2],
   ]);
@@ -90,9 +91,7 @@ it.each<[string, Match, string]>([
     'a fake without an author',
     {
       ...base,
-      choices: base.choices.map((item) =>
-        item.id === 'f0' ? { ...item, authorSeat: null } : item,
-      ),
+      choices: base.choices.map((item) => (item.id === 'f0' ? { ...item, authorSeats: [] } : item)),
     },
     'picture 1 fake choice f0 has no author',
   ],

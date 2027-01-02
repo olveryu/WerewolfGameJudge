@@ -5,7 +5,6 @@ import {
   STORY_RELAY_MIN_PLAYERS,
   STORY_RELAY_TEXT_MAX_LENGTH,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
@@ -27,7 +26,7 @@ export const STORY_RELAY_RULES = defineGameRules({
         {
           icon: 'checkmark-circle-outline',
           title: '收稿',
-          note: ['全部提交', `再等${SETTLE_COUNTDOWN_MS / 1000}秒`],
+          note: ['全员准备', '立即收稿'],
         },
         { icon: 'book-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
@@ -54,7 +53,7 @@ export const STORY_RELAY_RULES = defineGameRules({
           [
             'skill',
             '可以',
-            { before: '选题目来源，设换棒和揭晓时长；揭晓时', focus: '暂停、翻页' },
+            { before: '选题目来源，设每棒限时、每棒间隔和揭晓后停留；揭晓时', focus: '暂停、翻页' },
           ],
         ],
       },
@@ -70,6 +69,7 @@ export const STORY_RELAY_RULES = defineGameRules({
           description: {
             ticks: [
               '正常（你画我猜）或离谱（画里有话）模式下，每人从三个不重复的题词中选一个，完整写进开头的任意位置。',
+              '锁定时开头不合规，就交本机最后一次合规的题词和正文。没有合规稿则等待房主确认跳过。',
               `每段最多 ${STORY_RELAY_TEXT_MAX_LENGTH} 字，含题词。`,
               '自由出题和后续各棒不限题词。',
             ],
@@ -86,14 +86,13 @@ export const STORY_RELAY_RULES = defineGameRules({
         },
         {
           icon: 'checkmark-circle-outline',
-          title: '完成编辑后提交',
+          title: '准备与收稿',
           description: {
             ticks: [
-              '每棒不限时，点「完成编辑」提交。',
+              '每棒默认不限时，点「完成编辑」表示准备好。作品保存在本机。',
               '除选题开头外，也可交空白。',
-              `全员提交后倒计时 ${SETTLE_COUNTDOWN_MS / 1000} 秒。`,
-              '点「继续编辑」不会撤回提交或重置倒计时。',
-              '截止时以最后一次成功提交的内容为准。',
+              '点「继续编辑」撤回准备。全员准备或限时结束，立即锁定并自动收稿。',
+              '收齐才换棒。房主可展开待收名单，确认跳过指定座位本次的作品。',
             ],
           },
         },
@@ -123,6 +122,6 @@ export const STORY_RELAY_RULES = defineGameRules({
   ],
   notices: [
     '成人内容默认关闭。开启后混抽成人和普通题词，仅影响系统抽题，不审核玩家创作。',
-    '不计分，不判胜负，不排名。刷新或离开页面会丢失未提交的输入。',
+    '不计分，不判胜负，不排名。请在原设备和浏览器中完成收稿。',
   ],
 });

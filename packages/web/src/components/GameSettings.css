@@ -16,6 +16,45 @@
   padding: var(--space-small) 0;
 }
 
+.game-time-scale {
+  --tick-size: var(--size-min-touch-target);
+}
+
+.game-time-track {
+  display: flex;
+  margin-inline: calc(var(--tick-size) / 2 - var(--space-small));
+}
+
+.game-time-ticks {
+  display: flex;
+  justify-content: space-between;
+}
+
+.game-time-tick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  inline-size: var(--tick-size);
+  min-block-size: var(--tick-size);
+  gap: var(--space-micro);
+  color: var(--color-text-secondary);
+  font-size: var(--font-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.game-time-tick::before {
+  content: '';
+  block-size: var(--space-small);
+  inline-size: var(--border-width);
+  background: currentColor;
+}
+
+.game-time-tick[data-selected] {
+  color: var(--color-pine);
+  font-weight: var(--weight-bold);
+}
+
 .game-settings-label {
   flex-shrink: 1;
   padding: 0;

@@ -24,7 +24,11 @@ const pictureFields = {
   pictureIndex: z.int().nonnegative(),
 };
 
+const task = { ...pictureFields, stage: z.enum(['drawing', 'writing']) };
 const drawbluffPublicCommandOptions = definePublicCommandOptions<DrawbluffPublicCommand>()([
+  z.strictObject({ type: z.literal('drawbluff.task.ready'), ...task, ready: z.boolean() }),
+  z.strictObject({ type: z.literal('drawbluff.task.empty'), ...task }),
+  z.strictObject({ type: z.literal('drawbluff.task.skip'), ...task, seat: z.int().nonnegative() }),
   ...ROOM_PUBLIC_COMMAND_SCHEMAS,
   z.strictObject({
     type: z.literal('drawbluff.config.update'),

@@ -95,6 +95,20 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
       word: `画题${seat * 3}`,
     });
   }
+  const collect = (stage: 'drawing' | 'writing', pictureIndex: number) => {
+    for (let seat = 0; seat < 4; seat += 1)
+      if (stage === 'drawing' || seat !== pictureIndex)
+        sendSeat(seat, {
+          type: 'drawbluff.task.ready',
+          stage,
+          pictureIndex,
+          gameSequence,
+          round,
+          ready: true,
+        });
+    expect(session.state.match?.collecting).toBe(true);
+  };
+  collect('drawing', 0);
   for (let seat = 0; seat < 4; seat += 1) {
     sendSeat(seat, { type: 'drawbluff.drawing.reserve', gameSequence, round });
     const reservation = session.state.match?.artworks.find(
@@ -114,8 +128,8 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
       },
     });
   }
-  settle(0, { type: 'drawbluff.drawing.reserve', gameSequence, round });
   for (let pictureIndex = 0; pictureIndex < 4; pictureIndex += 1) {
+    collect('writing', pictureIndex);
     for (let seat = 0; seat < 4; seat += 1) {
       if (seat !== pictureIndex)
         sendSeat(seat, {
@@ -127,14 +141,7 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
         });
     }
     const guesser = pictureIndex === 0 ? 1 : 0;
-    settle(guesser, {
-      type: 'drawbluff.answer.submit',
-      gameSequence,
-      round,
-      pictureIndex,
-      text: '新答案',
-    });
-    const truth = session.state.match?.choices.find((item) => item.authorSeat === null);
+    const truth = session.state.match?.choices.find((item) => !item.authorSeats.length);
     if (truth === undefined) throw new Error('Missing true answer');
     for (let seat = 0; seat < 4; seat += 1) {
       if (seat !== pictureIndex)

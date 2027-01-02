@@ -47,7 +47,6 @@ async function createPictionaryRoom(token: string): Promise<RoomIdentity> {
         wordSource: 'free',
         numberOfPlayers: 4,
         transitionDurationSeconds: 0,
-        galleryItemDurationSeconds: null,
       },
       creationId: 'pictionary-media-bot-control',
     },
@@ -89,7 +88,25 @@ async function dispatchCommand(
   return result.snapshot.state;
 }
 
-// Move past the submission deadline and drain the zero-duration transition.
+async function lockStage(room: RoomIdentity, token: string, state: PictionaryState) {
+  let locked = state;
+  for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1)
+    locked = await dispatchCommand(
+      room,
+      token,
+      {
+        type: 'pictionary.task.ready',
+        roundId: state.roundId!,
+        stepIndex: state.stepIndex,
+        ready: true,
+      },
+      seat === 0 ? null : seat,
+    );
+  expect(locked.collecting).toBe(true);
+  return locked;
+}
+
+// Drain the zero-duration transition.
 async function advancePhaseViaAlarm(room: RoomIdentity): Promise<PictionaryState> {
   const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(room.roomId));
   await runInDurableObject(stub, async (instance: GameRoomRuntime) => {
@@ -196,6 +213,7 @@ describe('Pictionary current persisted relay state', () => {
       { type: 'pictionary.game.begin' },
       null,
     );
+    state = await lockStage(room, host.access_token, state);
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = await dispatchCommand(
         room,
@@ -208,6 +226,7 @@ describe('Pictionary current persisted relay state', () => {
       );
     }
     state = await advancePhaseViaAlarm(room);
+    state = await lockStage(room, host.access_token, state);
     state = await dispatchCommand(
       room,
       host.access_token,
@@ -307,6 +326,7 @@ describe('Pictionary spectator media', () => {
       null,
     );
     for (let step = 0; step < 2; step += 1) {
+      state = await lockStage(room, host.access_token, state);
       for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
         state =
           step === 0
@@ -346,6 +366,7 @@ describe('Pictionary spectator media', () => {
       { type: 'pictionary.game.begin' },
       null,
     );
+    state = await lockStage(room, host.access_token, state);
     for (let seat = 0; seat < 4; seat += 1) {
       state = await dispatchCommand(
         room,
@@ -355,6 +376,7 @@ describe('Pictionary spectator media', () => {
       );
     }
     state = await advancePhaseViaAlarm(room);
+    state = await lockStage(room, host.access_token, state);
     state = await dispatchCommand(
       room,
       host.access_token,
@@ -510,6 +532,7 @@ describe('Pictionary spectator media', () => {
       state = await commitSeatDrawing(room, host.access_token, seat, seat);
     }
     state = await advancePhaseViaAlarm(room);
+    state = await lockStage(room, host.access_token, state);
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = await dispatchCommand(
         room,
@@ -519,6 +542,7 @@ describe('Pictionary spectator media', () => {
       );
     }
     state = await advancePhaseViaAlarm(room);
+    state = await lockStage(room, host.access_token, state);
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = await commitSeatDrawing(room, host.access_token, seat, seat === 0 ? null : seat);
     }
@@ -621,6 +645,7 @@ describe('Pictionary controlled bot media', () => {
     );
     state = await dispatchCommand(room, host.access_token, { type: 'room.seat.fillBots' }, null);
     state = await dispatchCommand(room, host.access_token, { type: 'pictionary.game.begin' }, null);
+    state = await lockStage(room, host.access_token, state);
     for (let seat = 0; seat < 4; seat += 1) {
       state = await dispatchCommand(
         room,
@@ -632,6 +657,7 @@ describe('Pictionary controlled bot media', () => {
     expect(state.deadlineAt).not.toBeNull();
     state = await advancePhaseViaAlarm(room);
     expect(state).toMatchObject({ phase: 'answering', stepIndex: 1 });
+    state = await lockStage(room, host.access_token, state);
 
     state = await dispatchCommand(
       room,

@@ -34,6 +34,7 @@ const HOST = 'pict-host';
 const CONFIG = {
   wordSource: 'free',
   includesAdultWords: false,
+  stageLimitSeconds: 30,
   numberOfPlayers: 4,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,
@@ -123,7 +124,7 @@ async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<Pi
   }
   await send(stub, HOST, { type: 'pictionary.game.begin' });
   const started = await readState(stub);
-  expect(started.deadlineAt).toBeNull();
+  expect(started.deadlineAt).not.toBeNull();
   await submitAll(stub, started);
   const state = await readState(stub);
   if (state.phase !== 'answering' || state.deadlineAt === null || state.roundId === null) {
@@ -134,15 +135,26 @@ async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<Pi
 
 async function submitAll(stub: DurableObjectStub<GameRoom>, state: PictionaryState): Promise<void> {
   if (state.roundId === null) throw new Error('Expected an armed round');
-  for (let seat = 0; seat < 4; seat += 1) {
+  for (let seat = 0; seat < (state.collecting ? 4 : 3); seat += 1) {
     const task = getPictionaryTaskForSeat(state, seat);
     if (task === null) throw new Error('Expected current drawing task');
-    await send(stub, seatUser(seat), {
-      type: 'pictionary.task.empty.submit',
-      roundId: state.roundId,
-      stepIndex: state.stepIndex,
-      chainId: task.chain.id,
-    });
+    await send(
+      stub,
+      seatUser(seat),
+      state.collecting
+        ? {
+            type: 'pictionary.task.empty.submit',
+            roundId: state.roundId,
+            stepIndex: state.stepIndex,
+            chainId: task.chain.id,
+          }
+        : {
+            type: 'pictionary.task.ready',
+            roundId: state.roundId,
+            stepIndex: state.stepIndex,
+            ready: true,
+          },
+    );
   }
 }
 
@@ -265,7 +277,7 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
           });
           released = true;
           await alarm;
-          expect((await readState(player)).phase).toBe('transition');
+          expect((await readState(player)).collecting).toBe(true);
           return;
         }
         await send(
@@ -273,6 +285,9 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
           HOST,
           createPictionaryCommand(armed, { type: 'pictionary.phase.retrySettle' }, null),
         );
+        const collecting = await readState(player);
+        expect(collecting.collecting).toBe(true);
+        await submitAll(player, collecting);
         const next = await readState(player);
         expect(next.phase).toBe('transition');
         if (next.deadlineAt === null) throw new Error('Expected a timed transition');
@@ -348,14 +363,14 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
     await fireAlarm(stub);
 
     const settled = await readState(stub);
-    expect(settled.phase).toBe('transition');
-    expect((await readSettleRow(stub))?.available_at).toBe(settled.deadlineAt);
+    expect(settled).toMatchObject({ collecting: true, deadlineAt: null });
+    expect(await readSettleRow(stub)).toBeNull();
     const revisionAfter = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
     expect(revisionAfter).toBe((revisionBefore ?? 0) + 1);
 
     // A repeated alarm never settles twice.
     await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('transition');
+    expect((await readState(stub)).collecting).toBe(true);
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfter);
   });
 

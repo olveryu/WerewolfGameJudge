@@ -32,6 +32,7 @@ function makeSession(): PhaseDeadlineSession {
     {
       ...DEFAULT_STORY_RELAY_CONFIG,
       numberOfPlayers: 4,
+      stageLimitSeconds: 30,
       wordSource: 'free',
       transitionDurationSeconds: 3,
     },
@@ -87,14 +88,14 @@ function makeSession(): PhaseDeadlineSession {
   takeSeat(1, 'player-1', 'Player 2');
   send({ type: 'room.seat.fillBots' });
   send({ type: 'storyrelay.game.begin' });
-  for (let seat = 0; seat < 4; seat++) {
+  for (let seat = 0; seat < 3; seat++) {
     const task = getStoryRelayTaskForSeat(state, seat)!;
     const result = attempt(
       {
-        type: 'storyrelay.task.empty.submit',
+        type: 'storyrelay.task.ready',
         roundId: task.roundId,
         stepIndex: task.stepIndex,
-        chainId: task.chainId,
+        ready: true,
       },
       userContext(seat === 1 ? 'player-1' : hostUserId, seat > 1 ? seat : null, 1000),
     );
@@ -115,7 +116,7 @@ function makeSession(): PhaseDeadlineSession {
       if (state.deadlineAt === null) throw new Error('Expected an armed deadline');
       return state.deadlineAt;
     },
-    hasAdvanced: () => state.phase !== armedPhase,
+    hasAdvanced: () => state.phase !== armedPhase || state.collecting,
   };
 }
 
@@ -184,6 +185,7 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
       {
         ...DEFAULT_STORY_RELAY_CONFIG,
         numberOfPlayers: 4,
+        stageLimitSeconds: 30,
         wordSource: 'free',
         transitionDurationSeconds: 3,
       },
@@ -198,14 +200,14 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
     send({ type: 'room.seat.take', seat: 1, profile: { displayName: 'Player 2' } }, 'player-1');
     send({ type: 'room.seat.fillBots' }, hostUserId);
     send({ type: 'storyrelay.game.begin' }, hostUserId);
-    for (let seat = 0; seat < 4; seat++) {
+    for (let seat = 0; seat < 3; seat++) {
       const task = getStoryRelayTaskForSeat(state, seat)!;
       const result = attempt(
         {
-          type: 'storyrelay.task.empty.submit',
+          type: 'storyrelay.task.ready',
           roundId: task.roundId,
           stepIndex: task.stepIndex,
-          chainId: task.chainId,
+          ready: true,
         },
         userContext(seat === 1 ? 'player-1' : hostUserId, seat > 1 ? seat : null, 1000),
       );
@@ -243,14 +245,14 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
   it('settles the phase for the host after the deadline', () => {
     const armedPhase = state.phase;
     expect(retry(hostUserId, null, deadlineAt()).kind).toBe('commit');
-    expect(state.phase).not.toBe(armedPhase);
+    expect(state).toMatchObject({ phase: armedPhase, collecting: true });
   });
 
   it('is a no-op once the phase has advanced', () => {
     const armedPhase = state.phase;
     const armedDeadline = deadlineAt();
     expect(retry(hostUserId, null, armedDeadline).kind).toBe('commit');
-    expect(state.phase).not.toBe(armedPhase);
+    expect(state).toMatchObject({ phase: armedPhase, collecting: true });
     expect(retry(hostUserId, null, armedDeadline + 1_000).kind).toBe('reject');
   });
 

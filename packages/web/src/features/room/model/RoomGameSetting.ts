@@ -38,6 +38,13 @@ export function countSetting(
   return { icon, label, value: `${prefix}${amount} ${unit}`, quantity: { amount, unit, prefix } };
 }
 
+/** Show the actual stage limit rather than only the switch state. */
+export function stageLimitSetting(label: string, seconds: number | null): RoomGameSetting {
+  return seconds === null
+    ? { icon: 'sand', label, value: '不限时' }
+    : countSetting('sand', label, seconds, '秒');
+}
+
 /** A read-only switch, not a configuration control. */
 export function toggleSetting(
   icon: RoomGameSetting['icon'],
@@ -68,24 +75,22 @@ export function isRelayFieldVisible(key: string, config: RelayWordSettings): boo
   return key !== 'includesAdultWords' || config.wordSource !== 'free';
 }
 
-/** The two relays share public counts, word source and nullable timing rules. */
+/** The two relays share public counts, word source and timing rules. */
 export function createRelaySettings(
   config: RelayWordSettings & {
     readonly numberOfPlayers: number;
-    readonly transitionDurationSeconds: number | null;
-    readonly galleryItemDurationSeconds: number | null;
+    readonly stageLimitSeconds: number | null;
+    readonly transitionDurationSeconds: number;
+    readonly galleryItemDurationSeconds: number;
   },
-  labels: { readonly free: string; readonly transition: string; readonly gallery: string },
+  freeLabel: string,
 ): readonly RoomGameSetting[] {
   return [
     countSetting('flag', '总棒数', config.numberOfPlayers, '棒'),
-    ...createRelayWordSettings(config, labels.free),
-    config.transitionDurationSeconds === null
-      ? { icon: 'sand', label: labels.transition, value: '不限时' }
-      : countSetting('sand', labels.transition, config.transitionDurationSeconds, '秒'),
-    config.galleryItemDurationSeconds === null
-      ? { icon: 'scroll', label: labels.gallery, value: '手动翻页' }
-      : countSetting('scroll', labels.gallery, config.galleryItemDurationSeconds, '秒'),
+    ...createRelayWordSettings(config, freeLabel),
+    stageLimitSetting('每棒限时', config.stageLimitSeconds),
+    stageLimitSetting('每棒间隔', config.transitionDurationSeconds),
+    countSetting('scroll', '揭晓后停留', config.galleryItemDurationSeconds, '秒'),
   ];
 }
 

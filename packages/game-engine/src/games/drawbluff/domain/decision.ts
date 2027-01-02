@@ -25,7 +25,6 @@ export const DRAWBLUFF_REASONS = {
   alreadySubmitted: 'drawbluff_already_submitted',
   answerEmpty: 'drawbluff_answer_empty',
   answerTooLong: 'drawbluff_answer_too_long',
-  answerDuplicate: 'drawbluff_answer_duplicate',
   optionInvalid: 'drawbluff_option_invalid',
   ownAnswer: 'drawbluff_own_answer',
   alreadyReacted: 'drawbluff_already_reacted',
@@ -52,7 +51,8 @@ export type DrawbluffEffect =
       readonly type: 'drawbluff.settle.due';
       readonly payload: {
         readonly gameSequence: number;
-        readonly phase: 'drawing' | 'writing' | 'voting';
+        readonly phase: 'wordSelect' | 'drawing' | 'writing' | 'voting';
+        readonly stepIndex: number;
         readonly round: number;
         readonly deadlineAt: number;
       };

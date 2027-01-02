@@ -22,6 +22,7 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import { confirmAction } from '@/features/room/confirm';
+import { useLocalDrawing } from '@/features/room/hooks/useLocalWork';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { getPictionarySeatDisplayName } from '@/games/pictionary/model/pictionarySelectors';
 import {
@@ -35,7 +36,6 @@ import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
 import { PICTIONARY_ACTION_KEYS } from '../pictionaryActionKeys';
-import { submitPictionaryDrawing } from '../submitPictionaryDrawing';
 import { PictionaryDrawingCanvas, type PictionaryTaskViewProps } from './PictionaryTaskLayout';
 
 /** Draws the previous text (or a free drawing after a missed step), with explicit submission. */
@@ -44,16 +44,22 @@ export function PictionaryDrawingTask({
   state,
   task,
   effectiveSeat,
-  session,
-  submitSequence,
+  scope,
+  submit,
   controlledSeat,
   remainingSeconds,
 }: PictionaryTaskViewProps) {
   // Editing freezes while any room command runs (the room's group, RoomShell).
   const commands = useKeyGroupContext('画画接龙画画');
+  const local = useLocalDrawing(
+    scope,
+    effectiveSeat,
+    remainingSeconds !== 0 && !state.readySeats.includes(effectiveSeat),
+  );
   const { draft, updateDraft, persistElement, snapshot } = useSeatDrawingDraft(
     inputs,
     effectiveSeat,
+    local,
   );
   const [tool, setTool] = useState<DrawingTool>('brush');
   const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
@@ -76,8 +82,15 @@ export function PictionaryDrawingTask({
     }
   };
 
-  const [revising, setRevising] = useState(false);
-  const editing = revising || !state.readySeats.includes(effectiveSeat);
+  const editing = !state.readySeats.includes(effectiveSeat);
+  const { roundId } = state;
+  if (!roundId) throw new Error('Missing drawing round');
+  const ready = (value: boolean, actionKey: string | null) =>
+    submit(
+      value ? '完成编辑' : '继续编辑',
+      { type: 'pictionary.task.ready', roundId, stepIndex: state.stepIndex, ready: value },
+      { controlledSeat, actionKey },
+    );
   const busy = commands.holds('any');
   const submitKey = commandSubmitKey(
     PICTIONARY_ACTION_KEYS.taskReady,
@@ -89,10 +102,7 @@ export function PictionaryDrawingTask({
         showDismissAlert('画布还是空白', '请先画出内容再提交。');
         return;
       }
-      const ok = await submitSequence('完成编辑', { actionKey }, (step) =>
-        submitPictionaryDrawing(step, session, state, effectiveSeat, controlledSeat, drawing),
-      );
-      if (ok) setRevising(false);
+      await ready(true, actionKey);
     },
   );
   const previousEntry = task.previousEntry;
@@ -143,7 +153,13 @@ export function PictionaryDrawingTask({
               ? `第 ${state.stepIndex} 棒 · ${getPictionarySeatDisplayName(state, previousEntry.authorSeat)} 的文字`
               : undefined
           }
-          title={previousEntry.kind === 'text' ? '把这句话画出来' : '上一棒未完成'}
+          title={
+            previousEntry.kind === 'text'
+              ? '把这句话画出来'
+              : previousEntry.timedOut
+                ? '上一棒未提交'
+                : '上一棒未完成'
+          }
           content={previousEntry.kind === 'text' ? previousEntry.text : '请自由发挥'}
         />
       }
@@ -180,7 +196,8 @@ export function PictionaryDrawingTask({
           busy={busy}
           disabled={!canComplete}
           submitKey={submitKey}
-          onEdit={() => setRevising(true)}
+          local
+          editKey={commandSubmitKey('pictionary-edit', '继续编辑', (key) => ready(false, key))}
           submitTestId={TESTIDS.pictionaryDrawingSubmitButton}
           editTestId={TESTIDS.pictionaryDrawingSubmitButton}
         />

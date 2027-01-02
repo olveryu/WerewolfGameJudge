@@ -15,7 +15,14 @@ import { drawbluffPublicCommandSchema } from '../schemas';
 
 function waitingState(): DrawbluffState {
   let state = drawbluffEngine.createInitialState(
-    { numberOfPlayers: 4, rounds: 1, includesAdultWords: false },
+    {
+      numberOfPlayers: 4,
+      rounds: 1,
+      drawingLimitSeconds: null,
+      writingLimitSeconds: null,
+      votingLimitSeconds: null,
+      includesAdultWords: false,
+    },
     { roomCode: '4321', hostUserId: 'host', nowMs: 1, commandId: 'create' },
   );
   const send = (command: DrawbluffCommand) => {

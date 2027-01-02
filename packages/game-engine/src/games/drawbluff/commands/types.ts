@@ -15,6 +15,11 @@ interface DrawbluffPictureCommand {
 }
 
 export type DrawbluffPublicCommand =
+  | (DrawbluffPictureCommand & { readonly stage: 'drawing' | 'writing' } & (
+        | { readonly type: 'drawbluff.task.ready'; readonly ready: boolean }
+        | { readonly type: 'drawbluff.task.skip'; readonly seat: number }
+        | { readonly type: 'drawbluff.task.empty' }
+      ))
   | RoomSeatCommand<RoomSeatProfile>
   | RoomProfileUpdateCommand<RoomProfileUpdate>
   | { readonly type: 'drawbluff.config.update'; readonly config: DrawbluffConfig }

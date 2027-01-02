@@ -18,7 +18,6 @@ describe('getStoryRelayRoomCommandFailureMessage', () => {
       '目标人数之外的座位仍有玩家入座，请先让这些玩家离座或换到空位',
     ],
     ['storyrelay_deadline_not_reached', '当前阶段尚未到推进时间'],
-    ['storyrelay_manual_paging', '当前为手动翻页'],
   ])('maps %s to its copy', (reason, copy) => {
     expect(
       getStoryRelayRoomCommandFailureMessage(rejectedRoomCommand<StoryRelayState>(reason, 'cmd')),

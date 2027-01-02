@@ -18,9 +18,5 @@ export function PictionaryRoomSummary({ config }: { readonly config: PictionaryC
 
 /** Public settings shared by the lobby and match configuration dialog. */
 export function createPictionaryRoomSummarySettings(config: PictionaryConfig) {
-  return createRelaySettings(config, {
-    free: '玩家出题',
-    transition: '每棒间隔',
-    gallery: '揭晓停留',
-  });
+  return createRelaySettings(config, '玩家出题');
 }

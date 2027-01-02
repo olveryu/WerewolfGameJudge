@@ -5,7 +5,8 @@ import { expect, type Page } from '@playwright/test';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
 
-type PictionaryDurationField = 'transitionDurationSeconds' | 'galleryItemDurationSeconds';
+type PictionaryDurationField =
+  'stageLimitSeconds' | 'transitionDurationSeconds' | 'galleryItemDurationSeconds';
 
 const PLAYER_COUNT = TESTIDS.gameConfigField('pictionary', 'numberOfPlayers');
 const SUBMIT = TESTIDS.gameConfigSubmit('pictionary');
@@ -27,7 +28,7 @@ export class PictionaryConfigPage {
     await expect(this.page.getByTestId(PLAYER_COUNT)).toHaveValue('6');
     await expect(
       this.page.getByTestId(durationOption('galleryItemDurationSeconds', 5)),
-    ).toHaveAttribute('aria-checked', 'true');
+    ).toHaveAttribute('aria-pressed', 'true');
     await expect(this.page.getByTestId(SUBMIT)).toHaveText('创建房间');
   }
 
@@ -55,9 +56,18 @@ export class PictionaryConfigPage {
     await this.page.getByTestId(SUBMIT).click();
   }
 
-  private async selectDuration(field: PictionaryDurationField, value: number): Promise<void> {
+  /** Bring a duration stop into view before checking the fixed footer. */
+  async scrollToDuration(field: PictionaryDurationField, value: number): Promise<void> {
+    await this.page.getByTestId(durationOption(field, value)).scrollIntoViewIfNeeded();
+  }
+
+  /** Check both the selected tick and the displayed seconds. */
+  async selectDuration(field: PictionaryDurationField, value: number): Promise<void> {
     const option = this.page.getByTestId(durationOption(field, value));
     await option.click();
-    await expect(option).toHaveAttribute('aria-checked', 'true');
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await expect(this.page.getByTestId(TESTIDS.gameConfigField('pictionary', field))).toHaveText(
+      `${value} 秒`,
+    );
   }
 }

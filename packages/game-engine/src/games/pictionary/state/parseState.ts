@@ -120,7 +120,16 @@ function parseEntry(value: unknown, path: string): PictionaryEntry {
       if (raw.expectedKind !== 'text' && raw.expectedKind !== 'drawing') {
         return failDecode(`${path}.expectedKind`, 'text or drawing');
       }
-      return finishObject(raw, { kind: 'missed', ...base, expectedKind: raw.expectedKind }, path);
+      return finishObject(
+        raw,
+        {
+          kind: 'missed',
+          ...base,
+          expectedKind: raw.expectedKind,
+          ...(raw.timedOut === true && { timedOut: true as const }),
+        },
+        path,
+      );
     default:
       return failDecode(`${path}.kind`, 'a valid Pictionary entry kind');
   }
@@ -214,6 +223,8 @@ export function parsePictionaryState(value: unknown): PictionaryState {
         stepIndex: parseInteger(raw.stepIndex, 'PictionaryState.stepIndex'),
         deadlineAt: parseNullable(raw.deadlineAt, 'PictionaryState.deadlineAt', parseInteger),
         readySeats: parseArray(raw.readySeats, 'PictionaryState.readySeats', parseSeat),
+        skippedSeats: parseArray(raw.skippedSeats, 'PictionaryState.skippedSeats', parseSeat),
+        collecting: parseBoolean(raw.collecting, 'PictionaryState.collecting'),
         reservations: parseArray(
           raw.reservations,
           'PictionaryState.reservations',

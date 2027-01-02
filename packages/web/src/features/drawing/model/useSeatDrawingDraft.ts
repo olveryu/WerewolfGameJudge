@@ -8,6 +8,9 @@ import {
 } from './drawing';
 
 export class SeatDrawing {
+  constructor(initial = EMPTY_DRAWING_DRAFT) {
+    this.#draft = initial;
+  }
   #draft = EMPTY_DRAWING_DRAFT;
   #active: DrawingElement | null = null;
   readonly #listeners = new Set<() => void>();
@@ -50,14 +53,36 @@ export function useSeatDrawingDraft<T extends number | null>(
     set(seat: T, value: SeatDrawing): void;
   },
   seat: T,
+  local?: {
+    initial: typeof EMPTY_DRAWING_DRAFT;
+    save: (value: typeof EMPTY_DRAWING_DRAFT) => void;
+  },
 ) {
   const [drawing] = useState(() => {
     const input = inputs.get(seat);
     if (typeof input === 'string') throw new Error('[FAIL-FAST] Expected drawing input');
-    return input ?? new SeatDrawing();
+    if (
+      local &&
+      input &&
+      JSON.stringify(input.committed().elements) !== JSON.stringify(local.initial.elements)
+    )
+      return new SeatDrawing(local.initial);
+    return input ?? new SeatDrawing(local?.initial);
   });
   const draft = useSyncExternalStore(drawing.subscribe, drawing.committed);
-  useLayoutEffect(() => () => drawing.finish(), [drawing]);
+  useLayoutEffect(() => {
+    const save = () => local?.save(drawing.snapshot());
+    const unsubscribe = drawing.subscribe(save);
+    const saveActive = () => {
+      if (drawing.hasInput) save();
+    };
+    window.addEventListener('pagehide', saveActive);
+    return () => {
+      drawing.finish();
+      unsubscribe();
+      window.removeEventListener('pagehide', saveActive);
+    };
+  }, [drawing, local]);
 
   const updateDraft = (action: DrawingDraftAction): void => {
     drawing.apply(action);

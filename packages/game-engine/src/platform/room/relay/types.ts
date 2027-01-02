@@ -81,6 +81,7 @@ export interface RelayRoundSlice<TEntry> {
   readonly stepIndex: number;
   readonly deadlineAt: number | null;
   readonly readySeats: readonly number[];
+  readonly collecting: boolean;
   readonly chains: readonly RelayChain<TEntry>[];
   readonly gallery: RelayGalleryState | null;
 }
@@ -96,14 +97,15 @@ export interface RelayReasons {
    */
   readonly taskExpired?: string;
   readonly text: string;
-  readonly manual: string;
 }
+
+export const RELAY_GALLERY_ITEM_DURATIONS = [3, 5, 7, 10] as const;
 
 /** Round dimensions the machine needs, read from the game's own config. */
 export interface RelayShape {
   readonly numberOfPlayers: number;
   readonly transitionDurationSeconds: number;
-  readonly galleryItemDurationSeconds: number | null;
+  readonly galleryItemDurationSeconds: (typeof RELAY_GALLERY_ITEM_DURATIONS)[number];
 }
 
 /** The arming one settle.due effect pins: the phase identity a Worker delivery must still match. */
@@ -136,6 +138,7 @@ export interface RelayEventKit<
     gallery: RelayGalleryState | null,
   ): TEvent;
   entryAppended(chainId: string, entry: TEntry): TEvent;
+  progress(readySeats: readonly number[], collecting: boolean): TEvent;
   roundCompleted?(completedAt: number): TEvent;
   completionEffect(payload: TCompletionPayload): TEffect;
   /**

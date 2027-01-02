@@ -71,8 +71,21 @@ function game(
       context,
     );
   };
+  const lock = () => {
+    for (let seat = 0; seat < numberOfPlayers; seat++)
+      send(
+        {
+          type: 'pictionary.task.ready',
+          roundId: session.state.roundId!,
+          stepIndex: session.state.stepIndex,
+          ready: true,
+        },
+        `user-${seat}`,
+      );
+  };
   /** Authors real content for every seat, so all seats earn the completion roster. */
   const completeCurrentStep = () => {
+    lock();
     const stepIndex = session.state.stepIndex;
     for (let seat = 0; seat < numberOfPlayers; seat += 1) {
       if (getPictionaryExpectedKind(stepIndex) === 'text') {
@@ -102,16 +115,15 @@ function game(
         );
       }
     }
-    expireCurrentPhase();
     if (phaseNow() !== 'transition') throw new Error('Expected transition');
     expireCurrentPhase();
   };
-  return { session, send, takeAllSeats, expireCurrentPhase, completeCurrentStep };
+  return { session, send, takeAllSeats, expireCurrentPhase, completeCurrentStep, lock };
 }
 
 describe('Pictionary engine', () => {
   it('deals private opening choices and arms settlement only after all seats choose', () => {
-    const { session, send, takeAllSeats, expireCurrentPhase } = game(4, 2, 'normal');
+    const { session, send, takeAllSeats, expireCurrentPhase, lock } = game(4, 2, 'normal');
     takeAllSeats();
     send({ type: 'pictionary.game.begin' });
     const roundId = session.state.roundId!;
@@ -145,11 +157,12 @@ describe('Pictionary engine', () => {
     expect(view('user-1').promptWords.filter(Boolean)).toEqual(words.slice(3, 6));
     expect(view('spectator').promptWords.filter(Boolean)).toEqual([]);
     expect(() => parsePictionaryState(view('user-1'))).toThrow();
+    lock();
     const actor = session.context('user-0');
     expect(
       session.decideAs(bind(session.state, { type: 'pictionary.task.empty.submit' }, actor), actor)
         .kind,
-    ).toBe('reject');
+    ).toBe('commit');
     for (const text of [words[3]!, `${words[0]}!`]) {
       const context = session.context('user-0');
       expect(
@@ -163,8 +176,7 @@ describe('Pictionary engine', () => {
     expect(JSON.stringify(view('user-1'))).not.toContain(words[1]);
     for (let seat = 1; seat < 4; seat++)
       send({ type: 'pictionary.text.submit', text: words[seat * 3]! }, `user-${seat}`);
-    expect(session.state.deadlineAt).toBe(session.now() + 5000);
-    expireCurrentPhase();
+    expect(session.state.phase).toBe('transition');
     expect(getPictionaryTaskForSeat(view('user-1'), 1)?.promptChoices).toEqual([]);
     expireCurrentPhase();
     expect(getPictionaryTaskForSeat(view('user-1'), 1)?.previousEntry?.kind).toBe('text');
@@ -253,7 +265,7 @@ describe('Pictionary engine', () => {
   });
 
   it('settles when the gallery opens, not when the final drawing lands', () => {
-    const { session, send, takeAllSeats, expireCurrentPhase, completeCurrentStep } = game();
+    const { session, send, takeAllSeats, expireCurrentPhase, completeCurrentStep, lock } = game();
     takeAllSeats();
     send({ type: 'pictionary.game.begin' });
     for (let step = 0; step < 3; step += 1) completeCurrentStep();
@@ -262,6 +274,7 @@ describe('Pictionary engine', () => {
     // through drawing commits, whose landing tail is the shared
     // task machine's.
     expect(session.state.stepIndex).toBe(3);
+    lock();
     for (let seat = 0; seat < 4; seat += 1) {
       send({ type: 'pictionary.drawing.reserve' }, `user-${seat}`);
       const reservation = session.state.reservations.find((item) => item.authorSeat === seat);
@@ -284,7 +297,6 @@ describe('Pictionary engine', () => {
       );
     }
 
-    expireCurrentPhase();
     expect(session.state.phase).toBe('transition');
     expect(
       session.effects.filter((effect) => effect.type === 'pictionary.game.completed'),
@@ -304,11 +316,12 @@ describe('Pictionary engine', () => {
     ]);
   });
 
-  it('accepts replacement drawings up to the deadline and discards pending uploads on expiry', () => {
-    const { session, send, takeAllSeats, expireCurrentPhase, completeCurrentStep } = game();
+  it('rejects late replacements and advances on the last drawing receipt', () => {
+    const { session, send, takeAllSeats, expireCurrentPhase, completeCurrentStep, lock } = game();
     takeAllSeats();
     send({ type: 'pictionary.game.begin' });
     completeCurrentStep();
+    lock();
 
     const mediaFor = (seat: number): PictionaryMedia => ({
       objectKey: `test/sequence-drawing-${seat}.png`,
@@ -364,30 +377,20 @@ describe('Pictionary engine', () => {
         },
       },
     ]);
-    expect(transition.phase).toBe('answering');
+    expect(transition.phase).toBe('transition');
     land(stepLastCommand);
-    const deadline = session.state.deadlineAt!;
-    expect(session.state.phase).toBe('answering');
-    expect(session.state.readySeats).toEqual([0, 1, 2, 3]);
-    const obsolete = commitFor(0);
-    const replacement = commitFor(0);
-    expect(session.decideAs(obsolete, session.systemContext('drawing-upload')).kind).toBe('reject');
-    session.setNow(deadline - 1);
-    land({ ...replacement, media: { ...replacement.media, objectKey: 'new.png' } });
-    expect(session.state.deadlineAt).toBe(deadline);
-    const pending = commitFor(0);
-    session.setNow(deadline);
-    expect(session.decideAs(pending, session.systemContext('drawing-upload')).kind).toBe('reject');
-    expireCurrentPhase();
+    expect(session.decideAs(firstCommand, session.systemContext('late')).kind).toBe('reject');
+    expect(session.state.phase).toBe('transition');
     expect(session.state.reservations).toEqual([]);
     expect(getPictionaryTaskForSeat(session.state, 0)?.chain.entries[1]).toMatchObject({
       kind: 'drawing',
-      media: { objectKey: 'new.png' },
+      media: { objectKey: 'test/sequence-drawing-0.png' },
     });
     expect(session.state.chains.every((chain) => chain.entries.length === 2)).toBe(true);
     expireCurrentPhase();
     completeCurrentStep();
     expect(session.state.stepIndex).toBe(3);
+    lock();
     for (const seat of [0, 1, 2]) land(commitFor(seat));
     const finalLast = session.decideAs(commitFor(3), session.systemContext('drawing-upload'));
     if (finalLast.kind !== 'commit') throw new Error('Expected a commit decision');
@@ -399,7 +402,7 @@ describe('Pictionary engine', () => {
   });
 
   it('keeps the completion-moment settlement population through the gallery', () => {
-    const { session, send, takeAllSeats, expireCurrentPhase } = game(5);
+    const { session, send, takeAllSeats, expireCurrentPhase, lock } = game(5);
     takeAllSeats();
     send({ type: 'pictionary.game.begin' });
 
@@ -436,6 +439,7 @@ describe('Pictionary engine', () => {
     // Seat 4 authors nothing countable (empty submissions only);
     // every other seat authors real content in every step.
     for (let step = 0; step < 5; step += 1) {
+      lock();
       for (let seat = 0; seat < 5; seat += 1) {
         if (seat === 4) {
           send({ type: 'pictionary.task.empty.submit' }, 'user-4');
@@ -443,7 +447,6 @@ describe('Pictionary engine', () => {
           authorContent(seat);
         }
       }
-      expireCurrentPhase();
       expect(session.state.phase).toBe('transition');
       if (step < 4) expireCurrentPhase();
     }

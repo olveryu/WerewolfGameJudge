@@ -41,7 +41,7 @@ function assertEntry(
   if (entry.authorSeat !== expectedAuthorSeat) {
     throw new Error('Pictionary entry author does not match relay assignment');
   }
-  if (entryIndex === 0) {
+  if (entryIndex === 0 && entry.kind !== 'missed') {
     const choices = relayPromptChoices(state, entry.authorSeat, entryIndex);
     if (choices.length && (entry.kind !== 'text' || !choices.includes(entry.text)))
       throw new Error('Invalid opening prompt');
@@ -246,6 +246,8 @@ export function normalizePictionaryState(state: PictionaryState): PictionaryStat
     const chainIndex = state.chains.findIndex((chain) => chain.id === reservation.chainId);
     if (
       state.phase !== 'answering' ||
+      !state.collecting ||
+      state.readySeats.includes(reservation.authorSeat) ||
       getPictionaryExpectedKind(state.stepIndex) !== 'drawing' ||
       chainIndex < 0 ||
       state.seatOrder[

@@ -8,10 +8,7 @@ import type {
 import { GalleryRelayEntry } from '@/features/room/components/GalleryRelayEntry';
 import { GalleryRevealText } from '@/features/room/components/GalleryRevealText';
 import type { RevealTiming } from '@/features/room/hooks/useRevealProgress';
-import {
-  PICTIONARY_MISSED_ENTRY_TEXT,
-  pictionaryLeg,
-} from '@/games/pictionary/model/pictionarySelectors';
+import { pictionaryLeg, pictionaryMissedText } from '@/games/pictionary/model/pictionarySelectors';
 import type { ServerClock } from '@/services/serverClock';
 import { TESTIDS } from '@/testids';
 
@@ -70,7 +67,7 @@ export function PictionaryGalleryEntryView({
         ) : entry.kind === 'text' ? (
           <GalleryRevealText text={entry.text} timing={timing} clock={clock} />
         ) : (
-          PICTIONARY_MISSED_ENTRY_TEXT
+          pictionaryMissedText(entry)
         )
       }
     />

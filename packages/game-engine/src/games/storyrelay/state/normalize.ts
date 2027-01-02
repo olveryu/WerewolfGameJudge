@@ -146,7 +146,7 @@ export function normalizeStoryRelayState(state: StoryRelayState): StoryRelayStat
         'submitted time',
       );
       if (entry.kind === 'text') invariant(isValidStoryRelayText(entry.text), 'text');
-      if (entryIndex === 0) {
+      if (entryIndex === 0 && entry.kind === 'text') {
         const choices = relayPromptChoices(state, entry.authorSeat, entryIndex);
         invariant(
           choices.length === 0 ||

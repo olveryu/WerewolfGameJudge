@@ -24,8 +24,8 @@ import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 import {
   getStoryRelayVisibleStories,
   relayStory,
-  STORY_RELAY_BLANK_ENTRY_TEXT,
   storyLeg,
+  storyRelayBlankText,
 } from '../storyRelayPresentation';
 import { createStoryRelayRoomSummarySettings } from '../storyRelayRoomAdapter';
 
@@ -112,7 +112,7 @@ export function StoryRelayGallery({
       <>
         <GalleryPlaybackControls
           isPlaying={playback.isPlaying}
-          canTogglePlay={state.config.galleryItemDurationSeconds !== null}
+          canTogglePlay
           isFirst={playback.position === 0}
           advanceForm="icon"
           advanceLabel="下一项"
@@ -178,7 +178,7 @@ export function StoryRelayGallery({
                 clock={clock}
               />
             ) : (
-              STORY_RELAY_BLANK_ENTRY_TEXT
+              storyRelayBlankText(item.kind)
             )
           }
         />

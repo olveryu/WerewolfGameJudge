@@ -195,7 +195,13 @@ const EXPECTED_PHASE_DEADLINE_VARIANTS: { readonly [G in GameType]: PhaseDeadlin
     variant: {
       actorChannel: 'systemOnly',
       revisionPolicy: 'none',
-      settlePin: { gameSequence: true, phase: true, round: true, deadlineAt: true },
+      settlePin: {
+        gameSequence: true,
+        phase: true,
+        round: true,
+        stepIndex: true,
+        deadlineAt: true,
+      },
       lateSubmission: 'gameGuard',
     },
   },

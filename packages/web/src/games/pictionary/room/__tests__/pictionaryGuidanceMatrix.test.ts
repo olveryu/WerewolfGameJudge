@@ -148,10 +148,20 @@ function startedSession(wordSource: 'free' | 'normal' = 'free'): Session {
 
 /** Resolves every seat's task of the answering step with an empty entry. */
 function settleStep(session: Session) {
+  for (let seat = 0; seat < 4; seat++)
+    session.dispatch(
+      {
+        type: 'pictionary.task.ready',
+        roundId: session.state.roundId!,
+        stepIndex: session.state.stepIndex,
+        ready: true,
+      },
+      seatUser(seat),
+    );
+  expect(session.state.collecting).toBe(true);
   for (let seat = 0; seat < 4; seat += 1) {
     session.dispatch({ type: 'pictionary.task.empty.submit' }, seatUser(seat));
   }
-  session.settle();
   if (session.state.phase !== 'transition') throw new Error('expected transition');
 }
 

@@ -13,25 +13,20 @@ const CREATE_CONTEXT: CreateGameContext = {
 };
 
 describe('Pictionary state parsing', () => {
-  it('preserves every supported unlimited duration', () => {
-    const state = pictionaryEngine.createInitialState(
-      {
-        ...DEFAULT_PICTIONARY_CONFIG,
-        galleryItemDurationSeconds: null,
-      },
-      CREATE_CONTEXT,
-    );
-
-    expect(parsePictionaryState(state).config).toMatchObject({
-      galleryItemDurationSeconds: null,
+  it.each([3, 5, 7, 10])('preserves a hold of %i seconds', (galleryItemDurationSeconds) => {
+    const state = pictionaryEngine.createInitialState(DEFAULT_PICTIONARY_CONFIG, CREATE_CONTEXT);
+    const decoded = parsePictionaryState({
+      ...state,
+      config: { ...state.config, galleryItemDurationSeconds },
     });
+    expect(decoded.config.galleryItemDurationSeconds).toBe(galleryItemDurationSeconds);
   });
 
-  it('rejects an unsupported duration', () => {
+  it.each([null, 8])('rejects a hold of %s', (galleryItemDurationSeconds) => {
     const state = pictionaryEngine.createInitialState(DEFAULT_PICTIONARY_CONFIG, CREATE_CONTEXT);
     const invalidState = {
       ...state,
-      config: { ...state.config, galleryItemDurationSeconds: 7 },
+      config: { ...state.config, galleryItemDurationSeconds },
     };
 
     expect(() => parsePictionaryState(invalidState)).toThrow(

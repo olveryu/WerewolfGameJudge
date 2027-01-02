@@ -44,9 +44,15 @@ describe('Drawbluff review', () => {
           { seat: 3, bonus: 0 },
         ],
         picked: [],
-        unpicked: 3,
+        unpicked: [1, 2, 3].map(() => ({ authors: [{}] })),
       },
     });
+    const first = review.pages[1]?.blocks[1];
+    if (first?.kind !== 'drawingResult' || first.result.kind !== 'ballot')
+      throw new Error('Missing first ballot');
+    expect(
+      first.result.unpicked.flatMap((fake) => fake.authors.map((person) => person.seat)).sort(),
+    ).toEqual([1, 2, 3]);
     const next = review.pages[2]?.blocks[1];
     if (next?.kind !== 'drawingResult') throw new Error('Missing next picture');
     expect(next.result.correct).toContainEqual(expect.objectContaining({ seat: 2, bonus: 250 }));

@@ -11,6 +11,8 @@ import {
 import { guardPhaseExpiry, type PhaseExpiryActorChannel } from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
 import { expireRelayPhase } from '../../platform/room/relay/clock';
+import { openRelayStage } from '../../platform/room/relay/stage';
+import { decideRelayProgress } from '../../platform/room/relay/tasks';
 import { relayDealEffect, relayDealRejection } from '../../platform/room/relay/words';
 import { isRoomFull } from '../../platform/room/seating';
 import type { StoryRelayCommand } from './commands/types';
@@ -61,6 +63,8 @@ function createInitialState(config: StoryRelayConfig, context: CreateGameContext
     stepIndex: -1,
     deadlineAt: null,
     readySeats: [],
+    skippedSeats: [],
+    collecting: false,
     chains: [],
     gallery: null,
     revealSettlementPending: false,
@@ -92,20 +96,24 @@ function openRound(
     state.roster,
     (occupant) => occupant.profile.displayName,
   );
-  return commitStoryRelay([
-    {
-      type: 'storyrelay.round.started',
-      round: {
-        roundId,
-        promptWords,
-        startedAt: context.nowMs,
-        ...assignment,
-        participants,
-        deadlineAt: null,
-        chains: buildRelayChains<StoryRelayEntry>(roundId, assignment.seatOrder),
+  const { deadlineAt, effects } = openRelayStage(state, roundId, 0, context.nowMs);
+  return commitStoryRelay(
+    [
+      {
+        type: 'storyrelay.round.started',
+        round: {
+          roundId,
+          promptWords,
+          startedAt: context.nowMs,
+          ...assignment,
+          participants,
+          deadlineAt,
+          chains: buildRelayChains<StoryRelayEntry>(roundId, assignment.seatOrder),
+        },
       },
-    },
-  ]);
+    ],
+    effects,
+  );
 }
 
 function expirePhase(
@@ -170,6 +178,20 @@ export function decideStoryRelayCommand(
         ? commitStoryRelay([{ type: 'storyrelay.words.unavailable' }])
         : openRound(state, context, command.roundId, command.words);
     }
+    case 'storyrelay.task.ready':
+    case 'storyrelay.task.skip':
+      return decideRelayProgress(
+        createStoryRelayRelayKit(state),
+        state,
+        command,
+        context,
+        (authorSeat) => ({
+          kind: 'timeout',
+          id: context.commandId,
+          authorSeat,
+          submittedAt: context.nowMs,
+        }),
+      );
     case 'storyrelay.text.submit':
     case 'storyrelay.task.empty.submit':
       return decideStoryRelayTask(state, command, context);

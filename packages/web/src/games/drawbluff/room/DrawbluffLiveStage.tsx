@@ -1,10 +1,11 @@
 import './stage/drawbluffStage.css';
 
-import { DRAWBLUFF_REASONS } from '@game-judge/game-engine/games/drawbluff/public';
+import { getBotSeats } from '@game-judge/game-engine/games/drawbluff/public';
 import { formatSeat } from '@game-judge/game-engine/platform/room/formatSeat';
 import { useCallback, useEffect, useReducer, useState } from 'react';
 
 import { DrawingReactionChips } from '@/features/drawing/components/DrawingReactionChips';
+import type { DrawingDraft } from '@/features/drawing/model/drawing';
 import {
   DRAWING_PALETTE,
   DRAWING_WIDTHS,
@@ -26,16 +27,19 @@ import {
   prepareDrawingArchive,
 } from '@/features/drawing/services/drawingArchive';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
+import { WorkCollection } from '@/features/room/components/WorkCollection';
+import { WorkEditor } from '@/features/room/components/WorkEditor';
+import { useLocalDrawing, useLocalText } from '@/features/room/hooks/useLocalWork';
 import { usePickerLifetime } from '@/features/room/hooks/usePickerLifetime';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { toRankingAvatar } from '@/features/room/model/rankingAvatar';
+import { workScope } from '@/features/room/services/localWork';
 import { ApiError } from '@/platform/http/ApiError';
 import { showDismissAlert } from '@/utils/alertPresets';
 import { handleError } from '@/utils/errorPipeline';
 import { roomScreenLog } from '@/utils/logger';
 
 import {
-  requireOwnAnswer,
   requireOwnPrompt,
   requireOwnVote,
   requireOwnWordChoices,
@@ -81,19 +85,41 @@ export function DrawbluffRoundStage({
   readonly media: DrawbluffMedia;
 }) {
   const [inputs] = useState(() => new Map<number | null, SeatDrawing>());
-  const [answers] = useState(() => new Map<string, string>());
   const [picture, setPicture] = useState<Picture | null>(null);
   const match = screen.state.match;
-  return (
+  const scope = workScope(
+    'drawbluff',
+    screen.roomId,
+    screen.userId,
+    screen.state.gameSequence,
+    match?.round ?? null,
+    match?.pictureIndex ?? null,
+    match?.stage ?? null,
+  );
+  const stage = (
     <DrawbluffLiveStage
-      key={`${match?.pictureIndex}:${match?.stage}:${screen.effectiveSeat}`}
+      scope={scope}
+      key={`${match?.pictureIndex}:${match?.stage}:${match?.collecting ? 'collect' : screen.effectiveSeat}`}
       screen={screen}
       media={media}
       inputs={inputs}
-      answers={answers}
       picture={picture}
       setPicture={setPicture}
     />
+  );
+  const seat = screen.effectiveSeat;
+  if (
+    seat === null ||
+    !match ||
+    match.collecting ||
+    (match.stage !== 'drawing' &&
+      !(match.stage === 'writing' && match.currentPicture?.artistSeat !== seat))
+  )
+    return stage;
+  return (
+    <WorkEditor key={scope + seat} slot={scope + seat}>
+      {stage}
+    </WorkEditor>
   );
 }
 
@@ -101,32 +127,45 @@ function DrawbluffLiveStage({
   screen,
   media,
   inputs,
-  answers,
+  scope,
   picture,
   setPicture,
 }: {
   readonly screen: DrawbluffRoomScreenState;
   readonly media: DrawbluffMedia;
   readonly inputs: Map<number | null, SeatDrawing>;
-  readonly answers: Map<string, string>;
+  readonly scope: string;
   readonly picture: Picture | null;
   readonly setPicture: (picture: Picture) => void;
 }) {
   const { match } = screen.state;
-  const {
-    draft,
-    updateDraft,
-    persistElement,
-    snapshot: drawingSnapshot,
-  } = useSeatDrawingDraft(inputs, screen.effectiveSeat);
+  const editingSeat = match?.collecting ? null : screen.effectiveSeat;
+  const localDrawing = useLocalDrawing(
+    scope,
+    match?.stage === 'drawing' ? editingSeat : null,
+    editingSeat !== null &&
+      screen.remainingSeconds !== 0 &&
+      !match?.submittedDrawingSeats.includes(editingSeat),
+  );
+  const localAnswer = useLocalText(
+    scope,
+    match?.stage === 'writing' && match.currentPicture?.artistSeat !== editingSeat
+      ? editingSeat
+      : null,
+    editingSeat !== null &&
+      screen.remainingSeconds !== 0 &&
+      !match?.submittedAnswerSeats.includes(editingSeat),
+  );
+  const { draft, updateDraft, persistElement, snapshot } = useSeatDrawingDraft(
+    inputs,
+    screen.effectiveSeat,
+    localDrawing,
+  );
   const [tool, setTool] = useState<DrawingTool>('brush');
   const [color, setColor] = useState<DrawingColor>(DRAWING_PALETTE[0].value);
   const [width, setWidth] = useState<DrawingWidth>(DRAWING_WIDTHS[1]);
-  const answerKey = `${match?.pictureIndex}:${screen.effectiveSeat}`;
-  const [answer, setAnswer] = useState(() => answers.get(answerKey) ?? '');
-  const [editing, setEditing] = useState(false);
+  const [answer, setAnswer] = useState(() => localAnswer?.initial.text ?? '');
   const { isCurrentPicker: isActive } = usePickerLifetime(screen.userId);
-  const [answerError, setAnswerError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   // Set when this viewer's own answer or vote was accepted: the result line takes focus once.
   const [focusResult, setFocusResult] = useState(false);
@@ -183,6 +222,7 @@ function DrawbluffLiveStage({
     return (
       <DrawbluffWordSelectTask
         options={choices.options}
+        disabled={screen.remainingSeconds === 0}
         chooseKey={(word, index) =>
           commandSubmitKey(`drawbluff-word-${index}`, '选择题目', (actionKey) =>
             screen.submit(
@@ -201,10 +241,142 @@ function DrawbluffLiveStage({
     );
   }
 
+  const uploadDrawing = (
+    seat: number,
+    controlledSeat: number | null,
+    elements: DrawingDraft['elements'],
+  ): Promise<boolean> =>
+    screen.submitSequence('提交画作', { actionKey: null }, async (step) => {
+      let submissionId: string | undefined;
+      const reserved = await step(
+        '预留画作',
+        {
+          type: 'drawbluff.drawing.reserve',
+          gameSequence: fields.gameSequence,
+          round: fields.round,
+        },
+        {
+          controlledSeat,
+          onCommitted: (state) => {
+            submissionId = state.match?.privatePictures.find((item) => item.artistSeat === seat)
+              ?.reservation?.submissionId;
+          },
+        },
+      );
+      if (!reserved || !isActive()) return false;
+      if (!submissionId)
+        throw new Error(
+          `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from command receipt`,
+        );
+      const currentReservation = () => {
+        const snapshot = screen.session.getSnapshot();
+        if (!isActive() || snapshot.phase !== 'ready') return null;
+        const state = snapshot.room.state;
+        if (
+          state.gameSequence !== fields.gameSequence ||
+          state.match?.stage !== 'drawing' ||
+          state.match.round !== fields.round
+        )
+          return null;
+        const reservation = state.match.privatePictures.find(
+          (item) => item.artistSeat === seat,
+        )?.reservation;
+        if (!reservation)
+          throw new Error(
+            `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from room snapshot`,
+          );
+        return reservation.submissionId;
+      };
+      if (currentReservation() !== submissionId) return false;
+      const png = await prepareDrawingArchive({
+        game: 'drawbluff',
+        roomCode: screen.roomCode,
+        submissionId,
+        controlledSeat,
+        elements,
+        render: drawbluffRenderer.renderDrawing,
+        deadlineAt: match.deadlineAt,
+        active: () => currentReservation() === submissionId,
+      });
+      if (!png || currentReservation() !== submissionId) return false;
+      const result = await media.uploadDrawing(screen.roomCode, submissionId, png, controlledSeat);
+      if (result.kind !== 'committed' || result.outcome.kind !== 'success')
+        throw new Error(
+          `[FAIL-FAST] drawbluff(drawing): seat ${seat} upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
+        );
+      const committed = result.snapshot.state.match;
+      if (!committed) throw new Error('Drawbluff drawing receipt is missing the match');
+      const confirmed =
+        'artworks' in committed
+          ? committed.artworks.find(
+              (item) => item.artistSeat === seat && item.reservation?.submissionId === submissionId,
+            )?.media?.replay
+          : committed.privatePictures.find(
+              (item) => item.artistSeat === seat && item.reservation?.submissionId === submissionId,
+            )?.hasReplay;
+      if (!confirmed) notifyStaticDrawing();
+      return true;
+    });
+  const stage = match.stage;
+  const ready = (value: boolean, actionKey: string | null) => {
+    if (value && stage === 'drawing' && !drawbluffRenderer.hasVisibleInk(snapshot().elements)) {
+      showDismissAlert('画布还是空白', '请先画出内容再完成编辑。');
+      return Promise.resolve(false);
+    }
+    if (stage !== 'drawing' && stage !== 'writing') throw new Error('Unexpected creative task');
+    return screen.submit(
+      value ? '完成编辑' : '继续编辑',
+      { type: 'drawbluff.task.ready', ...fields, stage, ready: value },
+      { actionKey, controlledSeat: screen.controlledSeat },
+    );
+  };
+  if (match.collecting && (stage === 'drawing' || stage === 'writing')) {
+    const seats = match.seats.filter(
+      (value) => stage === 'drawing' || value !== match.currentPicture?.artistSeat,
+    );
+    return (
+      <WorkCollection
+        theme="drawbluff"
+        subject={stage === 'drawing' ? '画作' : '答案'}
+        next={
+          stage === 'drawing'
+            ? '收齐后为画作编答案，没有画作则结束本轮'
+            : '收齐后进入投票或直接揭晓'
+        }
+        skipped={match.skippedSeats}
+        live={screen.shellModel.connection.status.kind === 'live'}
+        scope={scope}
+        seats={seats}
+        received={stage === 'drawing' ? match.submittedDrawingSeats : match.submittedAnswerSeats}
+        mine={screen.mySeat}
+        bots={screen.isHost ? getBotSeats(screen.state.roster) : []}
+        skip={
+          screen.isHost
+            ? (target, actionKey) =>
+                screen.submit(
+                  '跳过本次作品',
+                  { type: 'drawbluff.task.skip', ...fields, stage, seat: target },
+                  { actionKey },
+                )
+            : null
+        }
+        upload={(target, controlledSeat, work) => {
+          if (work.kind === 'drawing' && drawbluffRenderer.hasVisibleInk(work.elements))
+            return uploadDrawing(target, controlledSeat, work.elements);
+          return screen.submit(
+            '收取作品',
+            work.kind === 'text' && work.text.trim()
+              ? { type: 'drawbluff.answer.submit', ...fields, text: work.text.trim() }
+              : { type: 'drawbluff.task.empty', ...fields, stage },
+            { actionKey: null, controlledSeat },
+          );
+        }}
+      />
+    );
+  }
   if (match.stage === 'drawing') {
     if (seat === null) return <DrawbluffWaiting state={{ kind: 'spectatingDrawing' }} />;
-    // Only the projection marks the drawing handed in; in flight the drawing task stays.
-    if (match.submittedDrawingSeats.includes(seat) && !editing)
+    if (match.submittedDrawingSeats.includes(seat))
       return (
         <DrawbluffWaiting
           state={{ kind: 'drawn' }}
@@ -213,99 +385,11 @@ function DrawbluffLiveStage({
               remainingSeconds={screen.remainingSeconds}
               editing={false}
               busy={false}
-              onEdit={() => setEditing(true)}
+              editKey={commandSubmitKey('drawbluff-edit', '继续编辑', (key) => ready(false, key))}
             />
           }
         />
       );
-    // The whole reserve → render → upload is one room submission: the room's key group stays held
-    // until it settles (the drawing freezes meanwhile), and only the projection marks it submitted.
-    const submitDrawing = (actionKey: string): Promise<boolean> =>
-      screen.submitSequence('提交画作', { actionKey }, async (step) => {
-        const { elements } = drawingSnapshot();
-        if (!drawbluffRenderer.hasVisibleInk(elements)) {
-          showDismissAlert('画布还是空白', '请先画出内容再提交。');
-          return false;
-        }
-        let submissionId: string | undefined;
-        const reserved = await step(
-          '预留画作',
-          {
-            type: 'drawbluff.drawing.reserve',
-            gameSequence: fields.gameSequence,
-            round: fields.round,
-          },
-          {
-            controlledSeat: screen.controlledSeat,
-            onCommitted: (state) => {
-              submissionId = state.match?.privatePictures.find((item) => item.artistSeat === seat)
-                ?.reservation?.submissionId;
-            },
-          },
-        );
-        if (!reserved || !isActive()) return false;
-        if (!submissionId)
-          throw new Error(
-            `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from command receipt`,
-          );
-        const currentReservation = () => {
-          const snapshot = screen.session.getSnapshot();
-          if (!isActive() || snapshot.phase !== 'ready') return null;
-          const state = snapshot.room.state;
-          if (
-            state.gameSequence !== fields.gameSequence ||
-            state.match?.stage !== 'drawing' ||
-            state.match.round !== fields.round
-          )
-            return null;
-          const reservation = state.match.privatePictures.find(
-            (item) => item.artistSeat === seat,
-          )?.reservation;
-          if (!reservation)
-            throw new Error(
-              `[FAIL-FAST] drawbluff(drawing): seat ${seat} reservation missing from room snapshot`,
-            );
-          return reservation.submissionId;
-        };
-        if (currentReservation() !== submissionId) return false;
-        const png = await prepareDrawingArchive({
-          game: 'drawbluff',
-          roomCode: screen.roomCode,
-          submissionId,
-          controlledSeat: screen.controlledSeat,
-          elements,
-          render: drawbluffRenderer.renderDrawing,
-          deadlineAt: match.deadlineAt,
-          active: () => currentReservation() === submissionId,
-        });
-        if (!png || currentReservation() !== submissionId) return false;
-        const result = await media.uploadDrawing(
-          screen.roomCode,
-          submissionId,
-          png,
-          screen.controlledSeat,
-        );
-        if (currentReservation() !== submissionId) return false;
-        if (result.kind !== 'committed' || result.outcome.kind !== 'success')
-          throw new Error(
-            `[FAIL-FAST] drawbluff(drawing): seat ${seat} upload rejected: ${result.kind === 'rejected' ? result.reason : result.outcome.reason}`,
-          );
-        const committed = result.snapshot.state.match;
-        if (!committed) throw new Error('Drawbluff drawing receipt is missing the match');
-        const confirmed =
-          'artworks' in committed
-            ? committed.artworks.find(
-                (item) =>
-                  item.artistSeat === seat && item.reservation?.submissionId === submissionId,
-              )?.media?.replay
-            : committed.privatePictures.find(
-                (item) =>
-                  item.artistSeat === seat && item.reservation?.submissionId === submissionId,
-              )?.hasReplay;
-        if (!confirmed) notifyStaticDrawing();
-        setEditing(false);
-        return true;
-      });
     return (
       <DrawbluffDrawingTask
         prompt={requireOwnPrompt(match, seat)}
@@ -315,7 +399,7 @@ function DrawbluffLiveStage({
         width={width}
         painter={drawbluffRenderer.painter}
         remainingSeconds={screen.remainingSeconds}
-        submitKey={commandSubmitKey('drawbluff-submit', '提交画作', submitDrawing)}
+        submitKey={commandSubmitKey('drawbluff-submit', '完成编辑', (key) => ready(true, key))}
         onToolChange={setTool}
         onColorChange={(value) => {
           if (!isDrawingColor(value))
@@ -347,7 +431,11 @@ function DrawbluffLiveStage({
   };
   if (match.stage === 'ended') {
     return (
-      <DrawbluffEnded config={screen.state.config} {...buildDrawbluffFinalRanking(rankingInput)} />
+      <DrawbluffEnded
+        config={screen.state.config}
+        hasPictures={match.history.length > 0}
+        {...buildDrawbluffFinalRanking(rankingInput)}
+      />
     );
   }
 
@@ -444,32 +532,6 @@ function DrawbluffLiveStage({
           viewer="spectator"
         />
       );
-    const submitAnswer = async (actionKey: string) => {
-      const accepted = await screen.submit(
-        '提交答案',
-        { type: 'drawbluff.answer.submit', ...fields, text: answer.trim() },
-        {
-          controlledSeat: screen.controlledSeat,
-          actionKey,
-          onRejection: (reason, message) => {
-            if (
-              reason !== DRAWBLUFF_REASONS.answerDuplicate &&
-              reason !== DRAWBLUFF_REASONS.answerEmpty &&
-              reason !== DRAWBLUFF_REASONS.answerTooLong
-            )
-              return false;
-            if (isActive()) setAnswerError(message);
-            return true;
-          },
-        },
-      );
-      if (accepted && isActive()) {
-        answers.delete(answerKey);
-        setEditing(false);
-        setFocusResult(true);
-      }
-      return accepted;
-    };
     return (
       <DrawbluffAnswerTask
         remainingSeconds={screen.remainingSeconds}
@@ -477,27 +539,25 @@ function DrawbluffLiveStage({
         viewer="guesser"
         reactionChips={reactionChipsFor(viewer.seat)}
         answer={
-          match.submittedAnswerSeats.includes(viewer.seat) && !editing
+          match.submittedAnswerSeats.includes(viewer.seat)
             ? {
                 kind: 'submitted',
-                line: submittedLine(requireOwnAnswer(match, viewer.seat)),
-                onEdit: () => {
-                  setAnswer(answers.get(answerKey) ?? requireOwnAnswer(match, viewer.seat));
-                  setAnswerError(null);
-                  setEditing(true);
-                },
+                line: submittedLine(answer),
+                editKey: commandSubmitKey('drawbluff-edit', '继续编辑', (key) => ready(false, key)),
               }
             : {
                 kind: 'composing',
                 composer: {
                   value: answer,
-                  error: answerError,
+                  error: null,
                   onChange: (value) => {
-                    answers.set(answerKey, value);
+                    if (screen.remainingSeconds === 0) return;
+                    localAnswer?.save({ kind: 'text', text: value });
                     setAnswer(value);
-                    setAnswerError(null);
                   },
-                  submitKey: commandSubmitKey('drawbluff-submit', '提交答案', submitAnswer),
+                  submitKey: commandSubmitKey('drawbluff-submit', '完成编辑', (key) =>
+                    ready(true, key),
+                  ),
                 },
               }
         }
@@ -521,7 +581,7 @@ function DrawbluffLiveStage({
           prompt={viewer.prompt}
         />
       );
-    if (viewer.kind === 'spectator')
+    if (viewer.kind === 'spectator' || !match.ownVoterSeats.includes(viewer.seat))
       return (
         <DrawbluffVoteTask
           remainingSeconds={screen.remainingSeconds}

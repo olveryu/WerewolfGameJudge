@@ -58,9 +58,13 @@ interface RevealSeat {
 
 /** What the reveal already resolved for this picture; the board only reads it, never re-derives it. */
 export interface DrawbluffRoundReveal {
-  readonly truth: { readonly artist: RevealSeat; readonly guessers: readonly RevealSeat[] };
+  readonly truth: {
+    readonly artist: RevealSeat;
+    readonly guessers: readonly RevealSeat[];
+    readonly directSeats: readonly number[];
+  };
   readonly picked: readonly {
-    readonly author: RevealSeat;
+    readonly authors: readonly RevealSeat[];
     readonly fooled: readonly RevealSeat[];
   }[];
 }
@@ -72,13 +76,15 @@ export interface DrawbluffRoundReveal {
  */
 function guesserDetail(reveal: DrawbluffRoundReveal, seat: number): string | undefined {
   const isSeat = (person: RevealSeat) => person.seat === seat;
-  const choice = reveal.truth.guessers.some(isSeat)
-    ? GUESSED_DETAIL
-    : reveal.picked.some((fake) => fake.fooled.some(isSeat))
-      ? FOOLED_DETAIL
-      : null;
+  const choice = reveal.truth.directSeats.includes(seat)
+    ? '神猜'
+    : reveal.truth.guessers.some(isSeat)
+      ? GUESSED_DETAIL
+      : reveal.picked.some((fake) => fake.fooled.some(isSeat))
+        ? FOOLED_DETAIL
+        : null;
   const fooled = reveal.picked
-    .filter((fake) => isSeat(fake.author))
+    .filter((fake) => fake.authors.some(isSeat))
     .reduce((count, fake) => count + fake.fooled.length, 0);
   const parts = [choice, fooled > 0 ? `骗到 ${fooled} 人` : null].filter((part) => part !== null);
   return parts.length > 0 ? parts.join(' · ') : undefined;

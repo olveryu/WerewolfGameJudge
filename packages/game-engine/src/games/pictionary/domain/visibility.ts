@@ -28,16 +28,12 @@ export function projectPictionaryStateForUser(
 ): PictionaryState {
   return {
     ...state,
-    ...projectRelayWork<PictionaryEntry>(state, userId, (entry) =>
-      entry.kind === 'missed'
-        ? entry
-        : {
-            kind: 'missed',
-            id: entry.id,
-            authorSeat: entry.authorSeat,
-            expectedKind: entry.kind,
-          },
-    ),
+    ...projectRelayWork<PictionaryEntry>(state, userId, (entry) => ({
+      kind: 'missed',
+      id: entry.id,
+      authorSeat: entry.authorSeat,
+      expectedKind: entry.kind === 'missed' ? entry.expectedKind : entry.kind,
+    })),
   };
 }
 

@@ -4,6 +4,13 @@ import type { GameConfigSchema } from '../../../platform/config/configSchema';
 import { isValidConfig } from '../../../platform/config/configSchema';
 import type { BaseGameState } from '../../../platform/protocol/roomSnapshot';
 import {
+  RELAY_TIMING_DEFAULTS,
+  RELAY_TIMING_FIELDS,
+  RELAY_TRANSITION_DURATIONS,
+  type RelayTiming,
+} from '../../../platform/room/relay/timing';
+import { RELAY_GALLERY_ITEM_DURATIONS } from '../../../platform/room/relay/types';
+import {
   RELAY_WORD_DEFAULTS,
   type RelayWordConfig,
   relayWordFields,
@@ -51,8 +58,8 @@ export function isValidStoryRelayText(text: string): boolean {
   );
 }
 
-export const STORY_RELAY_TRANSITION_DURATIONS = [0, 3, 5, 10] as const;
-export const STORY_RELAY_GALLERY_DURATIONS = [5, 10, 15, 20, 30, null] as const;
+export const STORY_RELAY_TRANSITION_DURATIONS = RELAY_TRANSITION_DURATIONS;
+export const STORY_RELAY_GALLERY_DURATIONS = RELAY_GALLERY_ITEM_DURATIONS;
 export const STORY_RELAY_PHASES = [
   'lobby',
   'dealing',
@@ -62,17 +69,14 @@ export const STORY_RELAY_PHASES = [
   'ended',
 ] as const;
 
-export interface StoryRelayConfig extends RelayWordConfig {
+export interface StoryRelayConfig extends RelayWordConfig, RelayTiming {
   readonly numberOfPlayers: number;
-  readonly transitionDurationSeconds: (typeof STORY_RELAY_TRANSITION_DURATIONS)[number];
-  readonly galleryItemDurationSeconds: (typeof STORY_RELAY_GALLERY_DURATIONS)[number];
 }
 
 export const DEFAULT_STORY_RELAY_CONFIG: StoryRelayConfig = {
   numberOfPlayers: 6,
   ...RELAY_WORD_DEFAULTS,
-  transitionDurationSeconds: 3,
-  galleryItemDurationSeconds: 5,
+  ...RELAY_TIMING_DEFAULTS,
 };
 
 export const STORY_RELAY_CONFIG_SCHEMA: GameConfigSchema<StoryRelayConfig> = {
@@ -84,18 +88,7 @@ export const STORY_RELAY_CONFIG_SCHEMA: GameConfigSchema<StoryRelayConfig> = {
       max: STORY_RELAY_MAX_PLAYERS,
     },
     ...relayWordFields('自由出题'),
-    transitionDurationSeconds: {
-      kind: 'duration',
-      label: '每棒间隔',
-      values: STORY_RELAY_TRANSITION_DURATIONS,
-    },
-    galleryItemDurationSeconds: {
-      kind: 'duration',
-      label: '每段停留',
-      hint: '每段先播放揭晓动画，再停留所选时间',
-      values: STORY_RELAY_GALLERY_DURATIONS,
-      nullLabel: '手动翻页',
-    },
+    ...RELAY_TIMING_FIELDS,
   },
   defaults: DEFAULT_STORY_RELAY_CONFIG,
   validate: () => null,
@@ -109,7 +102,7 @@ export type StoryRelayEntry = {
   readonly id: string;
   readonly authorSeat: number;
   readonly submittedAt: number;
-} & ({ readonly kind: 'text'; readonly text: string } | { readonly kind: 'empty' });
+} & ({ readonly kind: 'text'; readonly text: string } | { readonly kind: 'empty' | 'timeout' });
 
 export interface StoryRelayChain {
   readonly id: string;
@@ -146,6 +139,8 @@ export interface StoryRelayState extends BaseGameState<typeof STORY_RELAY_GAME_T
   readonly stepIndex: number;
   readonly deadlineAt: number | null;
   readonly readySeats: readonly number[];
+  readonly skippedSeats: readonly number[];
+  readonly collecting: boolean;
   readonly chains: readonly StoryRelayChain[];
   readonly gallery: StoryRelayGallery | null;
   readonly revealSettlementPending: boolean;
@@ -159,7 +154,9 @@ export interface StoryRelayTask {
   readonly chainId: string;
   readonly authorSeat: number;
   readonly previousEntry:
-    { readonly kind: 'text'; readonly text: string } | { readonly kind: 'empty' } | null;
+    | { readonly kind: 'text'; readonly text: string }
+    | { readonly kind: 'empty' | 'timeout' }
+    | null;
   readonly isSubmitted: boolean;
 }
 

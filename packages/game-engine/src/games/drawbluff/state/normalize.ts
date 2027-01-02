@@ -6,10 +6,11 @@ import {
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
 import { isBotOccupant } from '../../../platform/room/seating';
-import { isDrawbluffStageComplete } from '../domain/match';
+import { drawbluffVoters, isDrawbluffStageComplete } from '../domain/match';
 import {
   type DrawbluffHumanSeat,
   type DrawbluffRoomBase,
+  drawbluffStageLimit,
   type DrawbluffState,
   isValidDrawbluffConfig,
 } from './types';
@@ -54,10 +55,36 @@ export function normalizeDrawbluffState(state: DrawbluffState): DrawbluffState {
   normalizeDrawbluffRoom(state);
   invariant((state.phase.kind === 'lobby') === (state.match === null), 'match lifecycle');
   if (state.match !== null) {
+    const { match } = state;
+    const timed = drawbluffStageLimit(state.config, match.stage) !== null;
     invariant(
-      (state.match.deadlineAt !== null) === isDrawbluffStageComplete(state.match),
+      (match.deadlineAt !== null) ===
+        (!match.collecting &&
+          ((match.stage === 'voting' && isDrawbluffStageComplete(match)) || timed)),
       'settlement deadline',
     );
+    invariant(
+      (match.stage === 'voting' || !isDrawbluffStageComplete(match)) &&
+        new Set(match.readySeats).size === match.readySeats.length &&
+        match.readySeats.every(
+          (seat) =>
+            match.seats.includes(seat) &&
+            (match.stage !== 'writing' || match.artworks[match.pictureIndex]?.artistSeat !== seat),
+        ),
+      'invalid submission seats',
+    );
+    invariant(
+      match.stage === 'drawing' ||
+        match.stage === 'writing' ||
+        (!match.collecting && !match.readySeats.length),
+      'unexpected collection',
+    );
+    if (
+      state.config.votingLimitSeconds === null &&
+      match.stage === 'reveal' &&
+      match.answers.length > 0
+    )
+      invariant(match.votes.length === drawbluffVoters(match).length, 'missing votes');
     invariant(state.match.seats.length === state.config.numberOfPlayers, 'match player count');
     invariant(
       state.match.seats.every((seat) => state.roster[seat] != null),

@@ -26,6 +26,12 @@ const revision = { phaseRevision: z.int().nonnegative() };
 
 const commands = definePublicCommandOptions<StoryRelayPublicCommand>()([
   ...ROOM_PUBLIC_COMMAND_SCHEMAS,
+  z.strictObject({ type: z.literal('storyrelay.task.ready'), ...roundTask, ready: z.boolean() }),
+  z.strictObject({
+    type: z.literal('storyrelay.task.skip'),
+    ...roundTask,
+    seat: z.int().nonnegative(),
+  }),
   z.strictObject({
     type: z.literal('storyrelay.config.update'),
     config: storyRelayCreateConfigSchema,

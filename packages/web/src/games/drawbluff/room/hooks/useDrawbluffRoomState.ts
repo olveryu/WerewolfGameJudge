@@ -4,6 +4,7 @@
 
 import {
   type DrawbluffCommand,
+  drawbluffStageLimit,
   type DrawbluffView,
   type DrawbluffViewModel,
   getDrawbluffOccupiedSeatCount,
@@ -23,7 +24,7 @@ import {
 import type { RoomEntryController } from '@/features/room/controllers/useRoomEntryController';
 import { useRoomPresentationController } from '@/features/room/controllers/useRoomPresentationController';
 import { useRoomSetupController } from '@/features/room/controllers/useRoomSetupController';
-import { taskSequence, taskSubmit, useStageTask } from '@/features/room/hooks/useRoomTasks';
+import { taskSubmit, useStageTask } from '@/features/room/hooks/useRoomTasks';
 import { useStageDeadline } from '@/features/room/hooks/useStageDeadline';
 import type { RoomCapabilities } from '@/features/room/model/RoomCapabilities';
 import type { RoomShellModel } from '@/features/room/model/RoomShellModel';
@@ -56,6 +57,7 @@ export interface DrawbluffRoomScreenState {
   /** 当前视角的视图模型（按有效席位裁剪）。 */
   readonly viewModel: DrawbluffViewModel;
   readonly roomCode: string;
+  readonly roomId: string;
   readonly userId: string;
   readonly mySeat: number | null;
   readonly effectiveSeat: number | null;
@@ -209,12 +211,13 @@ export function useDrawbluffRoomState(
     viewModel,
     roomCode: room.roomCode,
     userId: user.id,
+    roomId: room.roomId,
     mySeat,
     effectiveSeat,
     controlledSeat,
     isHost,
     submit: taskSubmit(submit, interactionTasks),
-    submitSequence: taskSequence(submitSequence, interactionTasks[0]),
+    submitSequence,
     commands,
     session,
     reviewOverlay: review.overlay,
@@ -226,7 +229,7 @@ function handInOffer(
   seat: number | null,
   isHost: boolean,
 ): { command: DrawbluffCommand['type']; answered: boolean } | null {
-  if (match === null) return null;
+  if (match === null || match.collecting) return null;
   if (match.stage === 'reveal')
     return isHost ? { command: 'drawbluff.picture.advance', answered: false } : null;
   if (seat === null || !match.seats.includes(seat)) return null;
@@ -237,15 +240,16 @@ function handInOffer(
         : { command: 'drawbluff.word.choose', answered: false };
     case 'drawing':
       return {
-        command: 'drawbluff.drawing.reserve',
+        command: 'drawbluff.task.ready',
         answered: match.submittedDrawingSeats.includes(seat),
       };
     case 'writing':
     case 'voting':
       if (match.currentPicture === null || match.currentPicture.artistSeat === seat) return null;
+      if (match.stage === 'voting' && !match.ownVoterSeats.includes(seat)) return null;
       return match.stage === 'writing'
         ? {
-            command: 'drawbluff.answer.submit',
+            command: 'drawbluff.task.ready',
             answered: match.submittedAnswerSeats.includes(seat),
           }
         : { command: 'drawbluff.vote.submit', answered: match.submittedVoteSeats.includes(seat) };
@@ -263,6 +267,7 @@ function createStageHud(
   if (state.match === null) throw new Error('[FAIL-FAST] drawbluff(hud): stage without a match');
   return createDrawbluffStageHud({
     match: state.match,
+    stageLimitSeconds: drawbluffStageLimit(state.config, state.match.stage),
     seats: shellModel.seats.source,
     remainingSeconds,
   });

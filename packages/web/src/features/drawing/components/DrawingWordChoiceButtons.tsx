@@ -5,10 +5,12 @@ import type { SubmitKey } from '@/components/keyPress';
 
 export function DrawingWordChoiceButtons({
   choices,
+  disabled = false,
   chooseKey,
   testId,
 }: {
   readonly choices: readonly string[];
+  readonly disabled?: boolean;
   readonly chooseKey: (word: string, index: number) => SubmitKey;
   readonly testId?: (index: number) => string;
 }) {
@@ -17,6 +19,7 @@ export function DrawingWordChoiceButtons({
       {choices.map((word, index) => (
         <Button
           key={word}
+          disabled={disabled}
           variant="secondary"
           fullWidth
           cell="regular"

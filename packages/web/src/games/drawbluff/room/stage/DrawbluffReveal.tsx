@@ -47,6 +47,10 @@ export function DrawbluffReveal(props: DrawbluffRevealProps) {
         aria-label="本张揭晓"
         tabIndex={0}
       >
+        {props.result.kind === 'ballot' &&
+          props.result.correct.length === 0 &&
+          props.result.picked.length === 0 &&
+          props.result.unpicked.length === 0 && <p>无人提交假答案，跳过投票，本幅不计分。</p>}
         <DrawingAnswerBanner
           result={props.result}
           picture={<DrawbluffPictureFrame picture={props.picture} alt={props.alt} size="md" />}

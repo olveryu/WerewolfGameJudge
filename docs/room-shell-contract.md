@@ -370,7 +370,10 @@ Two pure projections place those actions ([room-action-zone-design.md](room-acti
   to look up; narration hides it whole, lookup bar included. Every row (a section's keys, the
   confirm row, the lookup bar) is arranged by one function, `arrangeZoneRows`; a blocked key
   shows a lock and keeps its reason as its accessible description, and pressing it answers with
-  a notice toast.
+  a notice toast. In single-column seat rooms only, reserve the tallest complete seat
+  row and give the zone its natural height within that budget. Independent actions
+  scroll with their sections. For the shared answer/lookup row and the single-scroll
+  fallback see [Room layout](DESIGN.md#room-layout).
 - `buildRoomMenu` projects everything else into the **menu** opened from the header's 「菜单」
   key: other queries about the round (本局), the manual, room tools, host tools and danger actions.
   Safe entries are icon tiles and destructive entries full-width danger-outline keys. An entry

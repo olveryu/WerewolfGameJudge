@@ -137,7 +137,7 @@ function expireCurrentPhase(state: PictionaryState): PictionaryState {
 }
 
 function advancePastAnsweringStep(state: PictionaryState): PictionaryState {
-  let transitionState = state;
+  let transitionState = lockStage(state);
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     transitionState = dispatch(
       transitionState,
@@ -145,9 +145,24 @@ function advancePastAnsweringStep(state: PictionaryState): PictionaryState {
       userContext(`user-${seat}`),
     );
   }
-  transitionState = expireCurrentPhase(transitionState);
   expect(transitionState.phase).toBe('transition');
   return expireCurrentPhase(transitionState);
+}
+
+function lockStage(state: PictionaryState) {
+  for (let seat = 0; seat < state.config.numberOfPlayers; seat++)
+    state = dispatch(
+      state,
+      {
+        type: 'pictionary.task.ready',
+        roundId: state.roundId!,
+        stepIndex: state.stepIndex,
+        ready: true,
+      },
+      userContext(`user-${seat}`),
+    );
+  expect(state.collecting).toBe(true);
+  return state;
 }
 
 describe('Pictionary task sequence', () => {
@@ -157,6 +172,7 @@ describe('Pictionary task sequence', () => {
       { type: 'pictionary.game.begin' },
       userContext('user-0'),
     );
+    state = lockStage(state);
     const delayed = createPictionaryCommand(
       state,
       { type: 'pictionary.text.submit', text: 'old input' },
@@ -172,7 +188,7 @@ describe('Pictionary task sequence', () => {
         { type: 'pictionary.task.empty.submit' },
         userContext(`user-${seat}`),
       );
-    state = advancePastAnsweringStep(expireCurrentPhase(expireCurrentPhase(state)));
+    state = advancePastAnsweringStep(expireCurrentPhase(state));
     expect(state.stepIndex).toBe(2);
     expect(decideBoundPictionaryCommand(state, delayed, userContext('user-0')).kind).toBe('reject');
   });
@@ -183,6 +199,7 @@ describe('Pictionary task sequence', () => {
       { type: 'pictionary.game.begin' },
       userContext('user-0'),
     );
+    state = lockStage(state);
     state = dispatch(
       state,
       { type: 'pictionary.text.submit', text: 'retained' },
@@ -275,6 +292,7 @@ describe('Pictionary task sequence', () => {
       { type: 'pictionary.game.begin' },
       userContext('user-0'),
     );
+    state = lockStage(state);
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(
         state,
@@ -282,16 +300,16 @@ describe('Pictionary task sequence', () => {
         userContext(`user-${seat}`),
       );
     }
-    state = expireCurrentPhase(expireCurrentPhase(state));
+    state = lockStage(expireCurrentPhase(state));
     state = dispatch(state, { type: 'pictionary.drawing.reserve' }, userContext('user-0'));
     const restored = parsePictionaryState(JSON.parse(JSON.stringify(state)));
     expect(restored).toEqual(state);
-    expect(() => parsePictionaryState({ ...restored, readySeats: [0] })).toThrow(
+    expect(() => parsePictionaryState({ ...restored, reservations: [], readySeats: [0] })).toThrow(
       'Relay submitted seats',
     );
-    expect(() => parsePictionaryState({ ...restored, deadlineAt: 12000 })).toThrow(
-      'Relay submitted seats',
-    );
+    expect(() =>
+      parsePictionaryState({ ...restored, reservations: [], deadlineAt: 12000 }),
+    ).toThrow('Relay submitted seats');
     expect(() =>
       parsePictionaryState({
         ...restored,
@@ -314,6 +332,7 @@ describe('Pictionary task sequence', () => {
         userContext('user-0'),
       );
       for (let step = 0; step < 4; step += 1) {
+        state = lockStage(state);
         for (let seat = 0; seat < 4; seat += 1) {
           const command: PictionaryCommandInput | PictionaryInternalCommand =
             hasContent && step === 0 && seat === 0
@@ -329,7 +348,6 @@ describe('Pictionary task sequence', () => {
           expect(decision.effects).toEqual(seat === 3 ? [settleEffectFor(state, decision)] : []);
           state = applyDecision(state, decision);
         }
-        state = expireCurrentPhase(state);
         const decision = decidePictionaryCommand(
           state,
           { type: 'pictionary.phase.settleExpired' },
@@ -446,7 +464,7 @@ describe('Pictionary task sequence', () => {
     expect(state.phase).toBe('answering');
     expect(state.deadlineAt).toBeNull();
     const collected = dispatch(
-      state,
+      lockStage(state),
       { type: 'pictionary.text.submit', text: ' 还没有写完\n' },
       userContext('user-0', 120_000),
     );
@@ -492,7 +510,7 @@ describe('Pictionary task sequence', () => {
     }
   });
 
-  it('replaces skips with text without changing the original deadline', () => {
+  it('locks on readiness but waits for the final receipt', () => {
     let state = dispatch(
       createFullLobby(),
       { type: 'pictionary.game.begin' },
@@ -502,22 +520,21 @@ describe('Pictionary task sequence', () => {
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(
         state,
-        { type: 'pictionary.task.empty.submit' },
+        { type: 'pictionary.task.ready', roundId: state.roundId!, stepIndex: 0, ready: true },
         userContext(`user-${seat}`, 11_000 + seat),
       );
     }
     expect(state.phase).toBe('answering');
-    expect(state.deadlineAt).toBe(16003);
+    expect(state.deadlineAt).toBeNull();
+    expect(state.collecting).toBe(true);
 
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(
         state,
         { type: 'pictionary.text.submit', text: `最终题目 ${seat + 1}` },
-        userContext(`user-${seat}`, 12_000 + seat),
+        userContext(`user-${seat}`, 17_000 + seat),
       );
     }
-    expect(state.deadlineAt).toBe(16003);
-    state = expireCurrentPhase(state);
     expect(state.phase).toBe('transition');
     expect(state.readySeats).toEqual([]);
     expect(state.chains.every((chain) => chain.entries[0]?.kind === 'text')).toBe(true);
@@ -530,6 +547,7 @@ describe('Pictionary task sequence', () => {
       { type: 'pictionary.game.begin' },
       userContext('user-0', 10_000),
     );
+    state = lockStage(state);
 
     state = dispatch(
       state,
