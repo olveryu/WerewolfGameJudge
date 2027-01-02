@@ -123,7 +123,7 @@ function settleStep(session: Session) {
       'host',
       seat === 0 ? null : seat,
     );
-  session.settle();
+  expect(session.state.collecting).toBe(true);
   for (let seat = 0; seat < 4; seat += 1) {
     const task = getStoryRelayTaskForSeat(session.state, seat);
     if (task === null) throw new Error(`no task for seat ${seat}`);

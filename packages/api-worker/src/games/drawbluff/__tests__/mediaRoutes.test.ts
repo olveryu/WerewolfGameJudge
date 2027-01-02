@@ -8,7 +8,7 @@ import {
 import { parseRoomCommandResult } from '@game-judge/game-engine/platform/protocol/commandResult';
 import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { PNG } from 'pngjs';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { deleteCurrentRoomAlarms } from '../../../../test/clearRoomAlarms';
 import { openRoomViewer } from '../../../../test/roomViewer';
@@ -160,17 +160,6 @@ async function startRoom() {
       },
       seat >= 2 ? seat : null,
     );
-  await runInDurableObject(
-    env.GAME_ROOM.get(env.GAME_ROOM.idFromString(room.roomId)),
-    async (instance: GameRoomRuntime) => {
-      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5001);
-      try {
-        await instance.alarm();
-      } finally {
-        now.mockRestore();
-      }
-    },
-  );
   return { room, host, player, gameSequence, prompts };
 }
 

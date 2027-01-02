@@ -62,7 +62,7 @@ function getPictionarySeatStatus(
   if (state.phase !== 'answering') return null;
   return submissionStatusBadge(
     {
-      done: state.collecting ? '已收稿' : '已准备',
+      done: state.skippedSeats.includes(seat) ? '已跳过' : state.collecting ? '已收稿' : '已准备',
       pending: state.collecting ? '待收稿' : '作答中',
     },
     state.readySeats.includes(seat),

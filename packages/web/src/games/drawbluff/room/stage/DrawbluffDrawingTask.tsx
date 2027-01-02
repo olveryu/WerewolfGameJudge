@@ -21,7 +21,6 @@ import { SubmissionControls } from '@/features/room/components/SubmissionControl
 import { TESTIDS } from '@/testids';
 
 export interface DrawbluffDrawingTaskProps {
-  readonly finalizing?: boolean;
   readonly prompt: string;
   readonly elements: readonly DrawingElement[];
   readonly tool: DrawingTool;
@@ -83,7 +82,6 @@ export function DrawbluffDrawingTask(props: DrawbluffDrawingTaskProps) {
       footer={
         <SubmissionControls
           local
-          finalizing={props.finalizing === true}
           remainingSeconds={props.remainingSeconds}
           editing
           busy={drawingInFlight}

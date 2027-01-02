@@ -160,8 +160,7 @@ export function PictionaryTextTask({
   });
   const [openingPromptExample] = useState(() => randomPick(PICTIONARY_OPENING_PROMPT_EXAMPLES));
   const isOpeningPrompt = state.stepIndex === 0;
-  const finalizing = state.readySeats.length === state.config.numberOfPlayers;
-  const editing = finalizing || !state.readySeats.includes(effectiveSeat);
+  const editing = !state.readySeats.includes(effectiveSeat);
   const { roundId } = state;
   if (!roundId) throw new Error('Missing text round');
   const ready = (value: boolean, actionKey: string | null) =>
@@ -245,7 +244,6 @@ export function PictionaryTextTask({
           disabled={!canComplete}
           submitKey={submitKey}
           local
-          finalizing={finalizing}
           editKey={commandSubmitKey('pictionary-edit', '继续编辑', (key) => ready(false, key))}
           submitTestId={TESTIDS.pictionaryTextSubmitButton}
           editTestId={TESTIDS.pictionaryTextSubmitButton}

@@ -1415,7 +1415,7 @@ export function pictionaryScreenFixture(
       );
     case 'collecting':
       return relayFixture(
-        playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'collecting' } }),
+        playPictionaryTestRound({ receipts: 3, stopAt: { stepIndex: 1, phase: 'collecting' } }),
         PICTIONARY_IDENTITY,
         0,
       );
@@ -1430,12 +1430,25 @@ export function pictionaryScreenFixture(
         PICTIONARY_IDENTITY,
         CAPTURE_REMAINING_MS,
       );
-    case 'prompt-ready':
+    case 'prompt-ready': {
+      const state = playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
+      if (!state.roundId) throw new Error('Missing Pictionary prompt round');
       return relayFixture(
-        playPictionaryTestRound({ stopAt: { stepIndex: 0, phase: 'countdown' } }),
+        drivePictionaryTestCommand(
+          state,
+          {
+            type: 'pictionary.task.ready',
+            ready: true,
+            roundId: state.roundId,
+            stepIndex: state.stepIndex,
+          },
+          0,
+          10000,
+        ),
         PICTIONARY_IDENTITY,
-        CAPTURE_SHORT_REMAINING_MS,
+        0,
       );
+    }
     case 'draw':
       return relayFixture(
         playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } }),
@@ -1499,12 +1512,10 @@ export function storyRelayScreenFixture(
   screen:
     | 'write-open'
     | 'bank-open'
-    | 'bank-finalizing'
     | 'bank-collecting'
     | 'write-ending'
     | 'write-ready'
     | 'collecting'
-    | 'countdown'
     | 'transition'
     | 'transition-last'
     | 'gallery'
@@ -1512,7 +1523,6 @@ export function storyRelayScreenFixture(
 ): RoomFixture {
   switch (screen) {
     case 'bank-open':
-    case 'bank-finalizing':
     case 'bank-collecting':
       return relayFixture(
         playStoryRelayTestRound({
@@ -1520,12 +1530,7 @@ export function storyRelayScreenFixture(
           stageLimitSeconds: 60,
           stopAt: {
             stepIndex: 0,
-            phase:
-              screen === 'bank-open'
-                ? 'answering'
-                : screen === 'bank-finalizing'
-                  ? 'countdown'
-                  : 'collecting',
+            phase: screen === 'bank-open' ? 'answering' : 'collecting',
           },
         }),
         STORY_RELAY_IDENTITY,
@@ -1547,7 +1552,7 @@ export function storyRelayScreenFixture(
       );
     case 'collecting':
       return relayFixture(
-        playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'collecting' } }),
+        playStoryRelayTestRound({ receipts: 3, stopAt: { stepIndex: 1, phase: 'collecting' } }),
         STORY_RELAY_IDENTITY,
         0,
       );
@@ -1564,12 +1569,6 @@ export function storyRelayScreenFixture(
         0,
       );
     }
-    case 'countdown':
-      return relayFixture(
-        playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'countdown' } }),
-        STORY_RELAY_IDENTITY,
-        CAPTURE_SHORT_REMAINING_MS,
-      );
     case 'transition':
       return relayFixture(
         playStoryRelayTestRound({ stopAt: { stepIndex: 1, phase: 'transition' } }),

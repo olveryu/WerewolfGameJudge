@@ -71,7 +71,9 @@ export function drawbluffSubmissionBadge(
   if (!isDrawbluffSubmissionStage(stage) || stage === 'voting') return null;
   if (isDrawbluffGuessingStage(stage) && requireDrawbluffArtistSeat(match) === seat) return null;
   return submissionStatusBadge(
-    match.collecting ? { done: '已收稿', pending: '待收稿' } : DRAWBLUFF_SUBMISSION_LABELS[stage],
+    match.collecting
+      ? { done: match.skippedSeats.includes(seat) ? '已跳过' : '已收稿', pending: '待收稿' }
+      : DRAWBLUFF_SUBMISSION_LABELS[stage],
     submittedSeats(match, stage).includes(seat),
   );
 }

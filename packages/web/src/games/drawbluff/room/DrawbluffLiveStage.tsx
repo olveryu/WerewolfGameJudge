@@ -318,10 +318,6 @@ function DrawbluffLiveStage({
       return true;
     });
   const stage = match.stage;
-  const finalizing =
-    stage === 'drawing'
-      ? match.submittedDrawingSeats.length === match.seats.length
-      : stage === 'writing' && match.submittedAnswerSeats.length === match.seats.length - 1;
   const ready = (value: boolean, actionKey: string | null) => {
     if (value && stage === 'drawing' && !drawbluffRenderer.hasVisibleInk(snapshot().elements)) {
       showDismissAlert('画布还是空白', '请先画出内容再完成编辑。');
@@ -340,6 +336,14 @@ function DrawbluffLiveStage({
     );
     return (
       <WorkCollection
+        theme="drawbluff"
+        subject={stage === 'drawing' ? '画作' : '答案'}
+        next={
+          stage === 'drawing'
+            ? '收齐后为画作编答案，没有画作则结束本轮'
+            : '收齐后进入投票或直接揭晓'
+        }
+        skipped={match.skippedSeats}
         live={screen.shellModel.connection.status.kind === 'live'}
         scope={scope}
         seats={seats}
@@ -372,7 +376,7 @@ function DrawbluffLiveStage({
   }
   if (match.stage === 'drawing') {
     if (seat === null) return <DrawbluffWaiting state={{ kind: 'spectatingDrawing' }} />;
-    if (match.submittedDrawingSeats.includes(seat) && !finalizing)
+    if (match.submittedDrawingSeats.includes(seat))
       return (
         <DrawbluffWaiting
           state={{ kind: 'drawn' }}
@@ -388,7 +392,6 @@ function DrawbluffLiveStage({
       );
     return (
       <DrawbluffDrawingTask
-        finalizing={finalizing}
         prompt={requireOwnPrompt(match, seat)}
         elements={draft.elements}
         tool={tool}
@@ -536,7 +539,7 @@ function DrawbluffLiveStage({
         viewer="guesser"
         reactionChips={reactionChipsFor(viewer.seat)}
         answer={
-          match.submittedAnswerSeats.includes(viewer.seat) && !finalizing
+          match.submittedAnswerSeats.includes(viewer.seat)
             ? {
                 kind: 'submitted',
                 line: submittedLine(answer),
@@ -547,7 +550,6 @@ function DrawbluffLiveStage({
                 composer: {
                   value: answer,
                   error: null,
-                  finalizing,
                   onChange: (value) => {
                     if (screen.remainingSeconds === 0) return;
                     localAnswer?.save({ kind: 'text', text: value });

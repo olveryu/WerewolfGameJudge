@@ -75,7 +75,6 @@ function game() {
             },
             index === 0 ? null : index,
           );
-        this.expire();
       }
       return send(
         { type: 'storyrelay.text.submit', ...taskIdentity(seat), text },
@@ -235,9 +234,9 @@ describe('Story Relay relay-chain contract', () => {
     const revision = () => session.state.phaseRevision;
     const afterStart = revision();
     session.submit(0, 'first');
-    expect(revision()).toBe(afterStart + 2);
+    expect(revision()).toBe(afterStart + 1);
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1) session.submit(seat, `seat-${seat}`);
-    expect(revision()).toBe(afterStart + 3);
+    expect(revision()).toBe(afterStart + 2);
     const before = session.state;
     // The settle command carries no revision (D3), so the stale-revision
     // pin lives on a real revisioned command: restart with the pre-round
@@ -248,9 +247,9 @@ describe('Story Relay relay-chain contract', () => {
     );
     expect(session.state).toBe(before);
     session.expire();
-    expect(revision()).toBe(afterStart + 4);
+    expect(revision()).toBe(afterStart + 3);
     session.send({ type: 'storyrelay.game.restart', phaseRevision: revision() });
-    expect(revision()).toBe(afterStart + 5);
+    expect(revision()).toBe(afterStart + 4);
     expect(session.state.phase).toBe('lobby');
   });
 });

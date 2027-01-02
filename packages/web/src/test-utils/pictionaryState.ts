@@ -26,6 +26,7 @@ export const PICTIONARY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米�
 
 /** One scripted round of `playPictionaryTestRound`. */
 export interface PictionaryTestRound {
+  readonly receipts?: number;
   readonly stageLimitSeconds?: number;
   readonly timedOutSeats?: readonly (readonly number[])[];
   readonly replay?: DrawingReplayReference;
@@ -34,7 +35,7 @@ export interface PictionaryTestRound {
   readonly missedSeats?: readonly (readonly number[])[];
   readonly stopAt?: {
     readonly stepIndex: number;
-    readonly phase: 'dealing' | 'answering' | 'countdown' | 'collecting' | 'transition' | 'gallery';
+    readonly phase: 'dealing' | 'answering' | 'collecting' | 'transition' | 'gallery';
   };
 }
 
@@ -197,10 +198,14 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
         },
       );
     }
-    if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'countdown') return read();
-    settle();
-    if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'collecting') return read();
+    if (!read().collecting) settle();
     for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+      if (
+        round.stopAt?.stepIndex === stepIndex &&
+        round.stopAt.phase === 'collecting' &&
+        seat === (round.receipts ?? 0)
+      )
+        return read();
       if (round.timedOutSeats?.[stepIndex]?.includes(seat))
         apply(
           { type: 'pictionary.task.skip', roundId, stepIndex, seat },

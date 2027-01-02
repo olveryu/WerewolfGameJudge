@@ -251,7 +251,7 @@ function commitStage(
   );
 }
 
-function prepare(
+function prepareVote(
   state: DrawbluffState,
   context: CommandContext,
   previous: DrawbluffMatch,
@@ -361,7 +361,12 @@ function decideTask(
   const readySeats = command.ready
     ? [...match.readySeats, seat]
     : match.readySeats.filter((value) => value !== seat);
-  return prepare(state, context, match, { kind: 'accepted', match: { ...match, readySeats } });
+  const prepared = { ...match, readySeats };
+  return updateMatch(
+    isDrawbluffStageComplete(prepared)
+      ? settleDrawbluffStage(prepared, context.randomSeed)
+      : { kind: 'accepted', match: prepared },
+  );
 }
 
 function currentMatch(
@@ -506,7 +511,12 @@ function decideCommand(
           context.nowMs,
           DRAWBLUFF_REASONS.deadline,
         ) ??
-        prepare(state, context, match, voteDrawbluffAnswer(match, actor.value, command.optionId))
+        prepareVote(
+          state,
+          context,
+          match,
+          voteDrawbluffAnswer(match, actor.value, command.optionId),
+        )
       );
     }
     case 'drawbluff.picture.advance': {

@@ -7,6 +7,7 @@ import {
 
 export interface DrawbluffMatchView {
   readonly collecting: boolean;
+  readonly skippedSeats: readonly number[];
   readonly directSeats: readonly number[];
   readonly voterCount: number;
   readonly ownVoterSeats: readonly number[];
@@ -91,6 +92,13 @@ export function projectDrawbluffMatch(
   const voters = match.stage === 'voting' ? drawbluffVoters(match) : [];
   return {
     collecting: match.collecting,
+    skippedSeats: match.collecting
+      ? match.readySeats.filter((seat) =>
+          match.stage === 'drawing'
+            ? !match.artworks.some((art) => art.artistSeat === seat && art.media !== null)
+            : !match.answers.some((answer) => answer.seat === seat),
+        )
+      : [],
     directSeats: revealed ? match.directSeats : [],
     voterCount: voters.length,
     ownVoterSeats: voters.filter((seat) => controlled.has(seat)),

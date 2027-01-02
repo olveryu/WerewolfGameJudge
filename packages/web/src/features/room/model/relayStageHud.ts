@@ -11,9 +11,7 @@ interface RelayStageInput {
     readonly phase: string;
     readonly collecting: boolean;
     readonly stepIndex: number;
-    readonly readySeats: readonly number[];
     readonly config: {
-      readonly numberOfPlayers: number;
       readonly stageLimitSeconds: number | null;
       readonly transitionDurationSeconds: number;
     };
@@ -41,26 +39,25 @@ export function createRelayStageHud(
     };
   }
   const titles = state.collecting
-    ? { acting: '待收稿', pending: '待收稿', done: '已收稿' }
+    ? { acting: '待收稿', pending: '待收稿', done: '已处理' }
     : groupTitles;
   const pendingLabel = titles.acting;
   const { done, total } = countRoomStageRoster(
     groupRoomStageRoster(seats, { actingSeat: null, pendingLabel }),
   );
-  const complete = state.readySeats.length === state.config.numberOfPlayers;
   const totalSeconds = state.config.stageLimitSeconds;
   return {
     chips,
     secondaryChips: [],
     roster: {
-      chipLabel: `${state.collecting ? '已收' : '已准备'} ${done}/${total}`,
+      chipLabel: state.collecting ? '收稿中' : `已准备 ${done}/${total}`,
       title: state.collecting ? '收稿情况' : '准备情况',
       sections: { kind: 'progress', groupTitles: titles, actingSeat: null },
       pendingLabel,
-      settlementSeconds: complete ? remainingSeconds : null,
+      settlementSeconds: null,
     },
     timer:
-      state.collecting || complete || totalSeconds === null
+      state.collecting || totalSeconds === null
         ? null
         : { label: '本棒', remainingSeconds, totalSeconds },
   };

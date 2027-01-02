@@ -36,7 +36,7 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
     { screen: 'drawing', ready: TESTIDS.drawbluffDrawingTask, drawings: 0 },
     { screen: 'drawn', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
     { screen: 'answer', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
-    { screen: 'answer-finalizing', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'answer-partial', ready: TESTIDS.workCollection, drawings: 0 },
     { screen: 'reveal-shared', ready: TESTIDS.drawbluffReveal, drawings: 1 },
     { screen: 'answer-submitted', ready: TESTIDS.drawbluffAnswerSubmitted, drawings: 1 },
     { screen: 'answer-artist', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
@@ -125,7 +125,7 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
     drawbluffPlan('answer-collecting'),
     async ({ page, playground }) => {
       await enterDrawbluffScene(page, playground, 'answer-collecting');
-      await expect(page.getByTestId(TESTIDS.workCollection)).toContainText('正在收稿 0/5');
+      await expect(page.getByTestId(TESTIDS.workCollection)).toContainText('已收 0/5 份');
       await page.mouse.move(0, 0);
       await expectPage(page, 'drawbluff-answer-collecting', { avatars: true });
     },
@@ -160,6 +160,7 @@ test.describe('Visual — relay stages', () => {
   const pictionaryScreens = [
     { screen: 'prompt', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
     { screen: 'prompt-ready', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: false },
+    { screen: 'collecting', ready: TESTIDS.workCollection, drawings: 0, randomInput: false },
     { screen: 'draw', ready: TESTIDS.pictionaryDrawingCanvas, drawings: 0, randomInput: false },
     { screen: 'guess', ready: TESTIDS.pictionaryTextInput, drawings: 1, randomInput: false },
     { screen: 'guess-missed', ready: TESTIDS.pictionaryTextInput, drawings: 0, randomInput: true },
@@ -192,7 +193,7 @@ test.describe('Visual — relay stages', () => {
     { screen: 'write-open', ready: TESTIDS.storyRelayEditor },
     { screen: 'write-ending', ready: TESTIDS.storyRelayEditor },
     { screen: 'write-ready', ready: TESTIDS.storyRelayReady },
-    { screen: 'countdown', ready: TESTIDS.storyRelayStage },
+    { screen: 'collecting', ready: TESTIDS.workCollection },
     { screen: 'transition', ready: TESTIDS.storyRelayStage },
     { screen: 'transition-last', ready: TESTIDS.storyRelayStage },
     { screen: 'gallery', ready: TESTIDS.storyRelayGallery },

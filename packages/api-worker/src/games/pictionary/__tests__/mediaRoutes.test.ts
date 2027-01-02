@@ -89,8 +89,9 @@ async function dispatchCommand(
 }
 
 async function lockStage(room: RoomIdentity, token: string, state: PictionaryState) {
+  let locked = state;
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1)
-    await dispatchCommand(
+    locked = await dispatchCommand(
       room,
       token,
       {
@@ -101,12 +102,11 @@ async function lockStage(room: RoomIdentity, token: string, state: PictionarySta
       },
       seat === 0 ? null : seat,
     );
-  const locked = await advancePhaseViaAlarm(room);
   expect(locked.collecting).toBe(true);
   return locked;
 }
 
-// Move past the submission deadline or drain the zero-duration transition.
+// Drain the zero-duration transition.
 async function advancePhaseViaAlarm(room: RoomIdentity): Promise<PictionaryState> {
   const stub = env.GAME_ROOM.get(env.GAME_ROOM.idFromString(room.roomId));
   await runInDurableObject(stub, async (instance: GameRoomRuntime) => {

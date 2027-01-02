@@ -21,8 +21,7 @@ import {
 } from '../../engine';
 import { resolveActingSeat } from '../actingSeat';
 import { rejectIfPastDeadline } from '../phaseDeadline';
-import { decideSettleCountdownArm } from '../settleCountdown';
-import { relayDeadline, relaySettleDueEffect } from './clock';
+import { collectRelayWork, relayDeadline, relaySettleDueEffect } from './clock';
 import type {
   RelayActorSlice,
   RelayEventKit,
@@ -161,16 +160,9 @@ export function decideRelayProgress<TEntry, TEvent extends GameEvent, TEffect ex
   const seats = command.ready
     ? [...state.readySeats, acting.value]
     : state.readySeats.filter((seat) => seat !== acting.value);
-  const events = [kit.progress(seats, false)];
-  const arm = decideSettleCountdownArm({
-    complete: seats.length === kit.shape.numberOfPlayers,
-    armedDeadlineAt: null,
-    nowMs: context.nowMs,
-  });
-  if (arm.type === 'noop') return kit.commit(events);
-  events.push(kit.phaseChanged('answering', arm.deadlineAt, state.stepIndex, null));
-  const effect = relaySettleDueEffect(kit, state, state.stepIndex, arm.deadlineAt);
-  return kit.commit(events, effect === null ? [] : [effect]);
+  return seats.length === kit.shape.numberOfPlayers
+    ? collectRelayWork(kit, state.stepIndex)
+    : kit.commit([kit.progress(seats, false)]);
 }
 
 /** Also used by drawing commits, never by an in-flight upload reservation. */

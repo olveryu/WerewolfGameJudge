@@ -5,7 +5,6 @@ import {
   STORY_RELAY_MIN_PLAYERS,
   STORY_RELAY_TEXT_MAX_LENGTH,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
@@ -27,7 +26,7 @@ export const STORY_RELAY_RULES = defineGameRules({
         {
           icon: 'checkmark-circle-outline',
           title: '收稿',
-          note: ['全员准备', `${SETTLE_COUNTDOWN_MS / 1000}秒定稿`],
+          note: ['全员准备', '立即收稿'],
         },
         { icon: 'book-outline', title: '揭晓', note: ['一起', '回放'] },
       ],
@@ -87,13 +86,13 @@ export const STORY_RELAY_RULES = defineGameRules({
         },
         {
           icon: 'checkmark-circle-outline',
-          title: '准备与定稿',
+          title: '准备与收稿',
           description: {
             ticks: [
               '每棒默认不限时，点「完成编辑」表示准备好。作品保存在本机。',
               '除选题开头外，也可交空白。',
-              `点「继续编辑」撤回准备。全员准备好后另计 ${SETTLE_COUNTDOWN_MS / 1000} 秒定稿，可直接修改。`,
-              '未齐就到时则立即锁定。锁定后自动上传，收齐才换棒。房主可确认跳过缺稿。',
+              '点「继续编辑」撤回准备。全员准备或限时结束，立即锁定并自动收稿。',
+              '收齐才换棒。房主可展开待收名单，确认跳过指定座位本次的作品。',
             ],
           },
         },

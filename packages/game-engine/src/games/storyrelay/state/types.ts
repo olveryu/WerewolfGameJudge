@@ -139,6 +139,7 @@ export interface StoryRelayState extends BaseGameState<typeof STORY_RELAY_GAME_T
   readonly stepIndex: number;
   readonly deadlineAt: number | null;
   readonly readySeats: readonly number[];
+  readonly skippedSeats: readonly number[];
   readonly collecting: boolean;
   readonly chains: readonly StoryRelayChain[];
   readonly gallery: StoryRelayGallery | null;

@@ -54,7 +54,7 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
     state = STORY_RELAY_STATE_CODEC.parse(result.result.snapshot.state);
     return { input, result };
   };
-  // Move past the submission deadline and drain the zero-duration transition.
+  // Drain the zero-duration transition.
   const advancePhaseViaAlarm = async () => {
     await runInDurableObject(stub, async (instance: GameRoomRuntime) => {
       const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 5001);
@@ -82,7 +82,6 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
         { type: 'storyrelay.task.ready', roundId: state.roundId!, stepIndex, ready: true },
         seat,
       );
-    await advancePhaseViaAlarm();
     expect(state.collecting).toBe(true);
     for (let seat = 0; seat < STORY_RELAY_MAX_PLAYERS; seat += 1) {
       const task = getStoryRelayTaskForSeat(state, seat);

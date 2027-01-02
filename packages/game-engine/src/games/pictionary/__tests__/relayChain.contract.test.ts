@@ -57,10 +57,11 @@ type PictionaryInput = PictionaryCommandInput | PictionaryInternalCommand;
 
 const NUMBER_OF_PLAYERS = 4;
 
-function game() {
+function game(stageLimitSeconds: number | null = null) {
   const session = createEngineSession(pictionaryEngine, {
     config: {
       ...DEFAULT_PICTIONARY_CONFIG,
+      stageLimitSeconds,
       wordSource: 'free',
       numberOfPlayers: NUMBER_OF_PLAYERS,
       transitionDurationSeconds: 0,
@@ -141,7 +142,7 @@ function game() {
   }
   function lock() {
     for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++) ready(seat);
-    expireCurrentPhase();
+    expect(session.state.collecting).toBe(true);
   }
   function playStep() {
     lock();
@@ -381,16 +382,15 @@ describe('Pictionary relay-chain contract', () => {
     expect(revision()).toBe(afterStart);
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1) session.ready(seat);
     expect(revision()).toBe(afterStart + 1);
-    session.expireCurrentPhase();
     session.send({ type: 'pictionary.text.submit', text: 'first' });
-    expect(revision()).toBe(afterStart + 2);
+    expect(revision()).toBe(afterStart + 1);
     for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1)
       session.send({ type: 'pictionary.text.submit', text: `seat-${seat}` }, `user-${seat}`);
-    expect(revision()).toBe(afterStart + 3);
+    expect(revision()).toBe(afterStart + 2);
     session.expireCurrentPhase();
-    expect(revision()).toBe(afterStart + 4);
+    expect(revision()).toBe(afterStart + 3);
     session.send({ type: 'pictionary.game.restart' });
-    expect(revision()).toBe(afterStart + 5);
+    expect(revision()).toBe(afterStart + 4);
     expect(session.state.phase).toBe('lobby');
   });
 
@@ -427,8 +427,8 @@ describe('Pictionary relay-chain contract', () => {
   });
 
   it('rejects settleExpired from any user actor — the channel is system-only', () => {
-    const session = game();
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++) session.ready(seat);
+    const session = game(30);
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat++) session.ready(seat);
     const deadline = session.state.deadlineAt;
     if (deadline === null) throw new Error('Missing answering deadline');
     session.setNow(deadline);
@@ -449,8 +449,8 @@ describe('Pictionary relay-chain contract', () => {
   });
 
   it('keeps its own submission gates on the shared machine', () => {
-    const session = game();
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++) session.ready(seat);
+    const session = game(30);
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat++) session.ready(seat);
     const answeringDeadline = session.state.deadlineAt;
     if (answeringDeadline === null) throw new Error('Missing answering deadline');
     session.setNow(answeringDeadline);

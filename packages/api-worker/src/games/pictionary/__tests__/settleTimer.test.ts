@@ -34,7 +34,7 @@ const HOST = 'pict-host';
 const CONFIG = {
   wordSource: 'free',
   includesAdultWords: false,
-  stageLimitSeconds: null,
+  stageLimitSeconds: 30,
   numberOfPlayers: 4,
   transitionDurationSeconds: 5,
   galleryItemDurationSeconds: 5,
@@ -124,7 +124,7 @@ async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<Pi
   }
   await send(stub, HOST, { type: 'pictionary.game.begin' });
   const started = await readState(stub);
-  expect(started.deadlineAt).toBeNull();
+  expect(started.deadlineAt).not.toBeNull();
   await submitAll(stub, started);
   const state = await readState(stub);
   if (state.phase !== 'answering' || state.deadlineAt === null || state.roundId === null) {
@@ -135,7 +135,7 @@ async function armedAnsweringRoom(stub: DurableObjectStub<GameRoom>): Promise<Pi
 
 async function submitAll(stub: DurableObjectStub<GameRoom>, state: PictionaryState): Promise<void> {
   if (state.roundId === null) throw new Error('Expected an armed round');
-  for (let seat = 0; seat < 4; seat += 1) {
+  for (let seat = 0; seat < (state.collecting ? 4 : 3); seat += 1) {
     const task = getPictionaryTaskForSeat(state, seat);
     if (task === null) throw new Error('Expected current drawing task');
     await send(

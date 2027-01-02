@@ -21,6 +21,7 @@ export const STORY_RELAY_TEST_PLAYER_NAMES = ['阿杰', '小雨', '大熊', '米
 /** One scripted round of `playStoryRelayTestRound`. */
 export interface StoryRelayTestRound {
   readonly bankOpening?: boolean;
+  readonly receipts?: number;
   readonly stageLimitSeconds?: number;
   readonly timedOutSeats?: readonly (readonly number[])[];
   readonly passage?: (stepIndex: number, seat: number) => string;
@@ -28,7 +29,7 @@ export interface StoryRelayTestRound {
   readonly blankSeats?: readonly (readonly number[])[];
   readonly stopAt?: {
     readonly stepIndex: number;
-    readonly phase: 'answering' | 'countdown' | 'collecting' | 'transition' | 'gallery';
+    readonly phase: 'answering' | 'collecting' | 'transition' | 'gallery';
   };
 }
 
@@ -156,10 +157,14 @@ export function playStoryRelayTestRound(round: StoryRelayTestRound = {}): StoryR
       if (!round.timedOutSeats?.[stepIndex]?.includes(seat))
         asSeat({ type: 'storyrelay.task.ready', roundId, stepIndex, ready: true }, seat);
     }
-    if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'countdown') return read();
-    settle();
-    if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'collecting') return read();
+    if (!read().collecting) settle();
     for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+      if (
+        round.stopAt?.stepIndex === stepIndex &&
+        round.stopAt.phase === 'collecting' &&
+        seat === (round.receipts ?? 0)
+      )
+        return read();
       if (round.timedOutSeats?.[stepIndex]?.includes(seat)) {
         asSeat({ type: 'storyrelay.task.skip', roundId, stepIndex, seat }, 0);
         continue;

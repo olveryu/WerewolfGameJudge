@@ -341,7 +341,11 @@ export const drawbluffPreview: PreviewGame = {
       {
         id: viewer,
         label:
-          seat === null ? '房主（旁观）' : `${seat + 1}号${viewer === 'host' ? '（房主）' : ''}`,
+          viewer === 'spectator'
+            ? '观众'
+            : seat === null
+              ? '房主（旁观）'
+              : `${seat + 1}号${viewer === 'host' ? '（房主）' : ''}`,
       },
     ];
   },

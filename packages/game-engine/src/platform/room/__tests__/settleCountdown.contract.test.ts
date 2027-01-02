@@ -125,16 +125,8 @@ const EXPECTED_DEADLINE_ARITHMETIC: readonly DeadlineArithmeticRegistration[] = 
     domain: 'relayClock',
   },
   {
-    // The scanner names the preceding function declaration: the actual
-    // arithmetic is inside the resolveTransition arrow in the hooks object.
-    file: 'games/pictionary/domain/relay.ts',
-    symbol: 'controlPictionaryGallery',
-    expression: 'nowMs + revealDurationMs',
-    domain: 'relayClock',
-  },
-  {
-    file: 'games/storyrelay/domain/relay.ts',
-    symbol: 'controlStoryRelayGallery',
+    file: 'platform/room/relay/gallery.ts',
+    symbol: 'openRelayGallery',
     expression: 'nowMs + revealDurationMs',
     domain: 'relayClock',
   },
@@ -326,14 +318,13 @@ describe('settle countdown registry', () => {
   it('registers the shared and direct settlement call sites', () => {
     const hosts = [
       ['platform/steps/progression.ts', ['werewolf:wolf-vote']],
-      ['platform/room/relay/tasks.ts', ['pictionary:answer', 'storyrelay:answer']],
       ['games/avalon/engine.ts', ['avalon:vote', 'avalon:quest', 'avalon:result']],
       ['games/secrethitler/domain/gameplay.ts', ['secrethitler:vote', 'secrethitler:result']],
       [
         'games/werewolf/domain/handlers/sheriffElectionHandler.ts',
         ['werewolf:sheriff-vote', 'werewolf:sheriff-result'],
       ],
-      ['games/drawbluff/engine.ts', ['drawbluff:drawing', 'drawbluff:writing', 'drawbluff:vote']],
+      ['games/drawbluff/engine.ts', ['drawbluff:vote']],
     ] as const;
     const calls = listProductionSourceFiles(engineSourceDirectory).flatMap((file) => {
       const source = stripComments(fs.readFileSync(path.join(engineSourceDirectory, file), 'utf8'));
@@ -344,8 +335,7 @@ describe('settle countdown registry', () => {
       hosts
         .map(([file, points]) => ({
           file,
-          count:
-            file.startsWith('platform/') || file.startsWith('games/drawbluff/') ? 1 : points.length,
+          count: points.length,
         }))
         .sort((a, b) => a.file.localeCompare(b.file)),
     );

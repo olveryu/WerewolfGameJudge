@@ -261,6 +261,7 @@ function createInitialPictionaryState(
     stepIndex: -1,
     deadlineAt: null,
     readySeats: [],
+    skippedSeats: [],
     collecting: false,
     reservations: [],
     chains: [],

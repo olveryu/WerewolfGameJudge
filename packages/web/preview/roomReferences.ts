@@ -160,12 +160,10 @@ const cases = {
         [
           'write-open',
           'bank-open',
-          'bank-finalizing',
           'bank-collecting',
           'write-ending',
           'write-ready',
           'collecting',
-          'countdown',
           'transition',
           'transition-last',
           'gallery',

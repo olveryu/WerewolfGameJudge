@@ -114,7 +114,6 @@ function drawingCollectionState(): PictionaryState {
         },
         seatContext(state, seat),
       );
-    state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, system(state.deadlineAt!));
   }
   lock();
 

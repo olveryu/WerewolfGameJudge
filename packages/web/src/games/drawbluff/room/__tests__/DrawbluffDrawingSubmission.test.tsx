@@ -331,7 +331,7 @@ it('freezes the drawing and counts only the projected receipt', async () => {
   ]);
   expect(uploadDrawing).toHaveBeenCalledWith('1234', 'submission-1', expect.any(Blob), null);
   expect(screen.queryByTestId('test-drawing')).toBeNull();
-  expect(screen.getByText('正在收稿 0/4')).toBeVisible();
+  expect(screen.getByText('0/4')).toBeVisible();
   expect(screen.queryByText('画好了')).not.toBeInTheDocument();
 
   await act(async () => {
@@ -342,7 +342,7 @@ it('freezes the drawing and counts only the projected receipt', async () => {
   expect(screen.queryByText('画好了')).not.toBeInTheDocument();
 
   publish(submittedView(), 3);
-  expect(screen.getByText('正在收稿 1/4')).toBeVisible();
+  expect(screen.getByText('1/4')).toBeVisible();
   expect(screen.queryByRole('button', { name: '继续编辑' })).toBeNull();
   expect(link.dispatch).toHaveBeenCalledTimes(1);
   expect(uploadDrawing).toHaveBeenCalledTimes(1);

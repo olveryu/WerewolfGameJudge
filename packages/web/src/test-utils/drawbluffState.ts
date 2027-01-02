@@ -136,7 +136,8 @@ export function playDrawbluffTestGameToStage(
     | 'wordSelect'
     | 'drawing'
     | 'writing'
-    | 'finalizing'
+    | 'partialCollection'
+    | 'voteCountdown'
     | 'collecting'
     | 'voting'
     | 'reveal'
@@ -205,7 +206,6 @@ export function playDrawbluffTestGameToStage(
         pictureIndex: 0,
         ready: true,
       });
-    system({ type: 'drawbluff.phase.settleExpired' });
     for (const seat of match.seats) {
       act(seat, { type: 'drawbluff.drawing.reserve', gameSequence: state.gameSequence, round });
       const reservation = state.match?.artworks.find(
@@ -238,10 +238,9 @@ export function playDrawbluffTestGameToStage(
           pictureIndex: artist,
           ready: true,
         });
-      if (target === 'finalizing') return state;
-      system({ type: 'drawbluff.phase.settleExpired' });
       if (target === 'collecting') return state;
       for (const seat of match.seats.filter((value) => value !== artist)) {
+        if (target === 'partialCollection' && seat === match.seats.at(-1)) return state;
         act(seat, {
           type: 'drawbluff.answer.submit',
           gameSequence: state.gameSequence,
@@ -267,6 +266,7 @@ export function playDrawbluffTestGameToStage(
           optionId: chooseVote({ seat, artistSeat: artist, choices }),
         });
       }
+      if (target === 'voteCountdown') return state;
       if (state.match?.stage === 'voting') system({ type: 'drawbluff.phase.settleExpired' });
       if (target === 'reveal' && artist >= picture) return state;
       state = driveDrawbluffTestCommand(state, {

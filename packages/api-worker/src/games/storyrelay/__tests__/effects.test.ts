@@ -28,7 +28,12 @@ function beginRound(
   includesAdultWords = false,
 ) {
   const created = storyRelayWorkerModule.createInitialState(
-    { ...DEFAULT_STORY_RELAY_CONFIG, wordSource, includesAdultWords },
+    {
+      ...DEFAULT_STORY_RELAY_CONFIG,
+      wordSource,
+      includesAdultWords,
+      stageLimitSeconds: wordSource === 'free' ? 30 : null,
+    },
     {
       roomCode: '1234',
       hostUserId: HOST,
@@ -72,7 +77,7 @@ function beginRound(
 
 function armedAnsweringState(): StoryRelayState {
   const round = beginRound('free');
-  for (let seat = 0; seat < round.state.config.numberOfPlayers; seat++) {
+  for (let seat = 0; seat < round.state.config.numberOfPlayers - 1; seat++) {
     const task = getStoryRelayTaskForSeat(round.state, seat)!;
     round.send(
       {
@@ -107,7 +112,7 @@ function settleEffectFor(
  * Effect context whose dispatchInternal runs the real engine internal
  * decide, so a settle delivery settles (or rejects) for real.
  */
-function settleContext(state: StoryRelayState, nowMs = 6000) {
+function settleContext(state: StoryRelayState, nowMs = 31000) {
   const box: { current: StoryRelayState; commands: StoryRelayInternalCommand[] } = {
     current: state,
     commands: [],
@@ -271,7 +276,7 @@ describe('Story Relay settle effect', () => {
       handleStoryRelayEffect(settleEffectFor(state), supersededContext),
     ).resolves.toBeUndefined();
 
-    const actorRejected = settleContext(state, 6000);
+    const actorRejected = settleContext(state, 31000);
     const actorContext: WorkerEffectContext<StoryRelayState, StoryRelayInternalCommand> = {
       ...actorRejected.context,
       dispatchInternal: (commandId) =>

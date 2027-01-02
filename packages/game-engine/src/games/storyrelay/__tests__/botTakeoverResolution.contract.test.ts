@@ -55,15 +55,6 @@ function answeringState(): StoryRelayState {
       { type: 'storyrelay.task.ready', roundId: state.roundId!, stepIndex: 0, ready: true },
       user(seat === 1 ? 'guest' : 'host', seat > 1 ? seat : null),
     );
-  dispatch(
-    { type: 'storyrelay.phase.settleExpired' },
-    {
-      ...user('host'),
-      controlledSeat: null,
-      actor: { kind: 'system', effectId: 'lock' },
-      nowMs: state.deadlineAt!,
-    },
-  );
   return state;
 }
 

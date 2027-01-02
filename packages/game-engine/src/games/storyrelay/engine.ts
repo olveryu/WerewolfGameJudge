@@ -63,6 +63,7 @@ function createInitialState(config: StoryRelayConfig, context: CreateGameContext
     stepIndex: -1,
     deadlineAt: null,
     readySeats: [],
+    skippedSeats: [],
     collecting: false,
     chains: [],
     gallery: null,

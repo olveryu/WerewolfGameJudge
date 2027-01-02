@@ -93,17 +93,16 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
     };
   }
   const labels = match.collecting
-    ? { done: '已收稿', pending: '待收稿', pendingGroup: '待收稿', doneGroup: '已收稿' }
+    ? { done: '已收稿', pending: '待收稿', pendingGroup: '待收稿', doneGroup: '已处理' }
     : DRAWBLUFF_SUBMISSION_LABELS[stage];
   const { done, total } = submissionCount(
     groupRoomStageRoster(seats, { actingSeat, pendingLabel: labels.pending }),
   );
   return {
-    chipLabel: `${match.collecting ? '已收' : labels.done} ${done}/${total}`,
+    chipLabel: match.collecting ? '收稿中' : `${labels.done} ${done}/${total}`,
     illustrated: true,
     progressArt: HAND_IN_ART[stage],
-    settlementSeconds: done === total ? input.remainingSeconds : null,
-    settlementVerb: '结算',
+    settlementSeconds: null,
     title: ROSTER_TITLE,
     sections: {
       kind: 'progress',

@@ -8,7 +8,6 @@ import type { SubmitKey } from '@/components/keyPress';
 type SubmissionControlsProps = {
   readonly remainingSeconds: number | null;
   readonly busy: boolean;
-  readonly finalizing?: boolean;
   readonly local?: boolean;
   readonly inlineField?: ReactElement | null;
   readonly formAction?: { readonly label: string; readonly name: string };
@@ -25,7 +24,6 @@ export function SubmissionControls({
   remainingSeconds,
   editing,
   busy,
-  finalizing,
   local,
   inlineField,
   formAction,
@@ -38,15 +36,11 @@ export function SubmissionControls({
   const locked = remainingSeconds === 0 || busy;
   return (
     <div className="submission-controls" data-inline={inlineField ? true : undefined}>
-      {editing && remainingSeconds !== null && remainingSeconds > 0 && (
-        <span className="submission-warning">
-          {local ? '到时自动收取本机作品' : '未提交的修改不会生效'}
-        </span>
+      {editing && !local && remainingSeconds !== null && remainingSeconds > 0 && (
+        <span className="submission-warning">未提交的修改不会生效</span>
       )}
       {inlineField}
-      {finalizing ? (
-        <span>定稿中，可直接修改，无需再点完成</span>
-      ) : editing ? (
+      {editing ? (
         <Button
           {...(formAction && { type: 'submit' as const, 'aria-label': formAction.name })}
           disabled={locked || disabled}

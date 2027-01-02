@@ -65,18 +65,6 @@ function botGame(seatHost: boolean) {
       'host',
       seatHost && seat === 0 ? null : seat,
     );
-  const lock = storyRelayEngine.decide(
-    state,
-    { type: 'storyrelay.phase.settleExpired' },
-    {
-      ...context('host', null),
-      controlledSeat: null,
-      actor: { kind: 'system', effectId: 'lock' },
-      nowMs: state.deadlineAt!,
-    },
-  );
-  if (lock.kind === 'reject') throw new Error(lock.reason);
-  state = storyRelayEngine.normalize(lock.events.reduce(storyRelayEngine.evolve, state));
   return {
     get state() {
       return state;

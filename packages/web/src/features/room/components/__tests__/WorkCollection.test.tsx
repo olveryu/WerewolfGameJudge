@@ -10,6 +10,8 @@ import * as pipeline from '@/utils/errorPipeline';
 import { frozenWork, openLocalWork, removeWork, workScope } from '../../services/localWork';
 import { WorkCollection } from '../WorkCollection';
 
+const display = { theme: 'storyrelay', subject: '故事', next: '收齐后续写', skipped: [] } as const;
+
 function Wrapper({ children }: { children: ReactNode }) {
   const group = useKeyGroup('房间');
   return <KeyGroupProvider group={group}>{children}</KeyGroupProvider>;
@@ -22,6 +24,7 @@ it('resumes after socket-only loss once RoomLink has synced, without an online e
   const upload = vi.fn(async () => true).mockResolvedValueOnce(false);
   const stage = () => (
     <WorkCollection
+      {...display}
       scope={scope}
       live={link.getSnapshot().status.kind === 'live'}
       seats={[0, 1]}
@@ -82,7 +85,16 @@ it('retries only the missing owned receipt, including explicit blank, without se
   const scope = workScope('game', 'room', 'user', 2, 1);
   openLocalWork(scope, 0, { kind: 'text', text: '' }).start();
   const upload = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
-  const props = { scope, seats: [0, 1, 2], received: [2], mine: 0, bots: [], upload, skip: null };
+  const props = {
+    ...display,
+    scope,
+    seats: [0, 1, 2],
+    received: [2],
+    mine: 0,
+    bots: [],
+    upload,
+    skip: null,
+  };
   const view = render(<WorkCollection {...props} />, { wrapper: Wrapper });
   expect(await screen.findByText('重新上传')).toBeVisible();
   expect(upload).toHaveBeenCalledWith(0, null, { kind: 'text', text: '' });
@@ -99,7 +111,16 @@ it('limits retries to three and does not overlap an in-flight upload on reconnec
     const scope = workScope('game', 'room', 'user', 3, 1);
     openLocalWork(scope, 0, { kind: 'text', text: '' }).start();
     const upload = vi.fn(async () => false);
-    const props = { scope, seats: [0, 1], received: [], mine: 0, bots: [], upload, skip: null };
+    const props = {
+      ...display,
+      scope,
+      seats: [0, 1],
+      received: [],
+      mine: 0,
+      bots: [],
+      upload,
+      skip: null,
+    };
     const view = render(<WorkCollection {...props} />, { wrapper: Wrapper });
     await act(() => vi.advanceTimersByTimeAsync(60000));
     expect(upload).toHaveBeenCalledTimes(4);
@@ -128,6 +149,7 @@ it('does not schedule network retries or expose a retry button for a missing slo
   const upload = vi.fn(async () => true);
   render(
     <WorkCollection
+      {...display}
       scope={workScope('missing')}
       seats={[0]}
       mine={0}
@@ -141,6 +163,29 @@ it('does not schedule network retries or expose a retry button for a missing slo
   expect(await screen.findByText(/请用原设备/)).toBeVisible();
   expect(screen.queryByText('重新上传')).toBeNull();
   expect(upload).not.toHaveBeenCalled();
+});
+
+it('counts only real receipts and never stamps a skipped author or a spectator', () => {
+  const props = {
+    ...display,
+    scope: workScope('skipped'),
+    seats: [0, 1, 2],
+    received: [0, 1],
+    skipped: [0],
+    bots: [],
+    upload: vi.fn(),
+    skip: null,
+  };
+  const view = render(<WorkCollection {...props} mine={0} />, { wrapper: Wrapper });
+  expect(screen.getByRole('status')).toHaveTextContent('已收 1/3 份 · 已跳过 1 份');
+  expect(screen.getByText('本次已跳过')).toBeVisible();
+  expect(screen.queryByText('我已交稿')).toBeNull();
+  view.rerender(<WorkCollection {...props} mine={1} />);
+  expect(screen.getByText('我已交稿')).toBeVisible();
+  view.rerender(<WorkCollection {...props} mine={null} />);
+  expect(screen.queryByText('我已交稿')).toBeNull();
+  expect(screen.queryByText(/待收名单/)).toBeNull();
+  expect(props.upload).not.toHaveBeenCalled();
 });
 
 it('uses the newest in-memory work on quota failure and warns once', () => {

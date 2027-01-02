@@ -105,7 +105,8 @@ function lock(state: PictionaryState) {
       },
       userContext('host', seat === getPictionaryUserSeat(state, 'host') ? null : seat),
     );
-  return expireCurrentPhase(state);
+  expect(state.collecting).toBe(true);
+  return state;
 }
 
 function advanceToDrawingCollection(state: PictionaryState): PictionaryState {

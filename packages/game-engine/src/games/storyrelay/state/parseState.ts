@@ -116,6 +116,7 @@ export function parseStoryRelayState(value: unknown): StoryRelayState {
         stepIndex: parseInteger(raw.stepIndex, `${path}.stepIndex`),
         deadlineAt: parseNullable(raw.deadlineAt, `${path}.deadlineAt`, parseInteger),
         readySeats: parseArray(raw.readySeats, `${path}.readySeats`, parseSeat),
+        skippedSeats: parseArray(raw.skippedSeats, `${path}.skippedSeats`, parseSeat),
         collecting: parseBoolean(raw.collecting, `${path}.collecting`),
         chains: parseArray(raw.chains, `${path}.chains`, chain),
         gallery: parseNullable(raw.gallery, `${path}.gallery`, gallery),

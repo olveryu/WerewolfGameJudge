@@ -5,8 +5,10 @@ import './PictionaryStage.css';
 import {
   createPictionaryCommand,
   getBotSeats,
+  getPictionaryExpectedKind,
   getPictionaryTaskForSeat,
   getPictionaryUserSeat,
+  isPictionaryFinalStep,
   isValidPictionaryText,
   type PictionaryPublicCommand,
   type PictionaryState,
@@ -84,6 +86,10 @@ function PictionaryStageContent({
   if (state.collecting && roundId !== null)
     return (
       <WorkCollection
+        theme="pictionary"
+        subject={getPictionaryExpectedKind(stepIndex) === 'drawing' ? '画作' : '描述'}
+        next={isPictionaryFinalStep(state) ? '收齐后一起翻开画册' : '收齐后传给下一棒'}
+        skipped={state.skippedSeats}
         live={live}
         selectWork={(seat, work) => {
           const task = getPictionaryTaskForSeat(state, seat);

@@ -16,6 +16,14 @@ import { stageDeadlineAt } from '../settleCountdown';
 import { moveRelayGallery } from './gallery';
 import type { RelayEventKit, RelayRoundSlice } from './types';
 
+/** Preparation and timeout enter the same new revision without arming another clock. */
+export function collectRelayWork<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
+  kit: RelayEventKit<TEntry, TEvent, TEffect>,
+  stepIndex: number,
+) {
+  return kit.commit([kit.phaseChanged('answering', null, stepIndex, null), kit.progress([], true)]);
+}
+
 /** Converts a supported duration into an absolute server deadline. */
 export function relayDeadline(nowMs: number, seconds: number | null): number | null {
   return stageDeadlineAt(seconds, nowMs);
@@ -74,10 +82,7 @@ export function expireRelayPhase<
   switch (state.phase) {
     case 'answering': {
       if (state.collecting) return reject(kit.reasons.phase);
-      return kit.commit([
-        kit.phaseChanged('answering', null, state.stepIndex, null),
-        kit.progress([], true),
-      ]);
+      return collectRelayWork(kit, state.stepIndex);
     }
     case 'transition':
       return hooks.resolveTransition(kit, state, nowMs);

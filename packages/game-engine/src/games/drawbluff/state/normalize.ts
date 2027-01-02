@@ -59,11 +59,13 @@ export function normalizeDrawbluffState(state: DrawbluffState): DrawbluffState {
     const timed = drawbluffStageLimit(state.config, match.stage) !== null;
     invariant(
       (match.deadlineAt !== null) ===
-        (!match.collecting && (isDrawbluffStageComplete(match) || timed)),
+        (!match.collecting &&
+          ((match.stage === 'voting' && isDrawbluffStageComplete(match)) || timed)),
       'settlement deadline',
     );
     invariant(
-      new Set(match.readySeats).size === match.readySeats.length &&
+      (match.stage === 'voting' || !isDrawbluffStageComplete(match)) &&
+        new Set(match.readySeats).size === match.readySeats.length &&
         match.readySeats.every(
           (seat) =>
             match.seats.includes(seat) &&

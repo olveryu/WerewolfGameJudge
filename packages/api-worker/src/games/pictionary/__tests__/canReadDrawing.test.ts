@@ -40,6 +40,7 @@ function createMinimalState(
     stepIndex: 1,
     deadlineAt: null,
     readySeats: [],
+    skippedSeats: [],
     reservations: [],
     chains: [],
     gallery: null,

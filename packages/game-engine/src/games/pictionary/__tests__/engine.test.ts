@@ -82,7 +82,6 @@ function game(
         },
         `user-${seat}`,
       );
-    expireCurrentPhase();
   };
   /** Authors real content for every seat, so all seats earn the completion roster. */
   const completeCurrentStep = () => {

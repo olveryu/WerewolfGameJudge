@@ -5,7 +5,8 @@ import { expect, type Page } from '@playwright/test';
 import { TESTIDS } from '../../packages/web/src/testids';
 import { ROUTE_CHUNK_LOAD_MS } from '../helpers/budgets';
 
-type PictionaryDurationField = 'transitionDurationSeconds' | 'galleryItemDurationSeconds';
+type PictionaryDurationField =
+  'stageLimitSeconds' | 'transitionDurationSeconds' | 'galleryItemDurationSeconds';
 
 const PLAYER_COUNT = TESTIDS.gameConfigField('pictionary', 'numberOfPlayers');
 const SUBMIT = TESTIDS.gameConfigSubmit('pictionary');

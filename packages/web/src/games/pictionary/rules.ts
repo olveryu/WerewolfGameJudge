@@ -3,7 +3,6 @@ import {
   PICTIONARY_MAX_PLAYERS,
   PICTIONARY_MIN_PLAYERS,
 } from '@game-judge/game-engine/games/pictionary/public';
-import { SETTLE_COUNTDOWN_MS } from '@game-judge/game-engine/platform/room/settleCountdown';
 
 import { defineGameRules } from '@/components/GameRules';
 import { formatRange } from '@/utils/formatRange';
@@ -33,7 +32,7 @@ export const PICTIONARY_RULES = defineGameRules({
         art: 'people-outline',
         rows: [
           ['action', '要做', '看到字就画，看到画就猜'],
-          ['condition', '规则', { focus: '只看上一棒', after: '，定稿前可修改' }],
+          ['condition', '规则', { focus: '只看上一棒', after: '，未齐可修改' }],
         ],
       },
       {
@@ -79,7 +78,7 @@ export const PICTIONARY_RULES = defineGameRules({
             ticks: [
               'N 人共 N 棒，文字和绘画交替，同一本画册每人只参与一次。',
               '完成编辑只表示准备好，继续编辑会撤回准备。作品保存在本机。',
-              `全员准备好后另计 ${SETTLE_COUNTDOWN_MS / 1000} 秒定稿，可直接修改。未齐就到时则立即锁定。`,
+              '全员准备或限时结束，立即锁定并自动收稿。',
               '锁定后自动上传，收齐才换棒。房主可确认跳过缺稿，下一棒可自由发挥。',
             ],
           },

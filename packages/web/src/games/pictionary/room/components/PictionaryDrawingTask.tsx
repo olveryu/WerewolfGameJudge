@@ -82,8 +82,7 @@ export function PictionaryDrawingTask({
     }
   };
 
-  const finalizing = state.readySeats.length === state.config.numberOfPlayers;
-  const editing = finalizing || !state.readySeats.includes(effectiveSeat);
+  const editing = !state.readySeats.includes(effectiveSeat);
   const { roundId } = state;
   if (!roundId) throw new Error('Missing drawing round');
   const ready = (value: boolean, actionKey: string | null) =>
@@ -198,7 +197,6 @@ export function PictionaryDrawingTask({
           disabled={!canComplete}
           submitKey={submitKey}
           local
-          finalizing={finalizing}
           editKey={commandSubmitKey('pictionary-edit', '继续编辑', (key) => ready(false, key))}
           submitTestId={TESTIDS.pictionaryDrawingSubmitButton}
           editTestId={TESTIDS.pictionaryDrawingSubmitButton}

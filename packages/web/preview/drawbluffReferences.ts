@@ -142,8 +142,15 @@ export function buildDrawbluffReference(screen: DrawbluffScreen): DrawbluffState
     case 'answer-drawing-failed':
     case 'answer':
       return play(sixAt(1), 'writing');
-    case 'answer-finalizing':
-      return play(sixAt(1), 'finalizing');
+    case 'answer-partial':
+      return play(sixAt(1), 'partialCollection');
+    case 'answer-many':
+      return play(
+        buildDrawbluffTestLobby({ ...DRAWBLUFF_FIFTEEN, hostSeat: null }),
+        'partialCollection',
+      );
+    case 'vote-countdown':
+      return play(sixAt(1), 'voteCountdown');
     case 'answer-collecting':
       return play(sixAt(1), 'collecting');
     case 'reveal-shared':

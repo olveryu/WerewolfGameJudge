@@ -158,7 +158,7 @@ function settleStep(session: Session) {
       },
       seatUser(seat),
     );
-  session.settle();
+  expect(session.state.collecting).toBe(true);
   for (let seat = 0; seat < 4; seat += 1) {
     session.dispatch({ type: 'pictionary.task.empty.submit' }, seatUser(seat));
   }

@@ -68,8 +68,6 @@ function game(stageLimitSeconds: number | null = null) {
     );
   const lock = () => {
     for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) ready(seat);
-    session.setNow(session.state.deadlineAt!);
-    session.sendAs({ type: 'pictionary.phase.settleExpired' }, session.systemContext('lock'));
     expect(session.state.collecting).toBe(true);
   };
   return { session, send, ready, lock };
@@ -149,6 +147,7 @@ describe('Pictionary settle arming invariant', () => {
     expect(session.decide(skip(0), 'user-0').kind).toBe('reject');
     expect(session.decide(skip(2), 'user-1').kind).toBe('reject');
     session.send(skip(2), 'user-0');
+    expect(session.state.skippedSeats).toEqual([1, 2]);
     const context = session.context('user-0');
     const late = bindPictionaryCommand(
       session.state,
@@ -189,7 +188,7 @@ describe('Pictionary settle arming invariant', () => {
     expect(session.state.stepIndex).toBe(0);
   });
 
-  it('arms once on the last submission, not on replacement', () => {
+  it('enters collection once on the last preparation without scheduling a timer', () => {
     const { session, send, ready } = game();
     send({ type: 'pictionary.game.begin' });
     for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat += 1) {
@@ -201,10 +200,8 @@ describe('Pictionary settle arming invariant', () => {
     const effects = effectsOf(session, () => {
       ready(3);
     });
-    expectSingleSettle(session, effects);
-    expect(session.state.phase).toBe('answering');
-    const deadline = session.state.deadlineAt!;
-    session.setNow(deadline - 1);
+    expectNoSettle(effects);
+    expect(session.state).toMatchObject({ phase: 'answering', collecting: true, deadlineAt: null });
     expectNoSettle(
       effectsOf(session, () => {
         expect(
@@ -220,7 +217,7 @@ describe('Pictionary settle arming invariant', () => {
         ).toBe('reject');
       }),
     );
-    expect(session.state.deadlineAt).toBe(deadline);
+    expect(session.state.deadlineAt).toBeNull();
   });
 
   it('leaves each new step untimed and arms transition and gallery on expiry', () => {
@@ -452,9 +449,9 @@ describe('Pictionary settle arming invariant', () => {
   });
 
   it('arms nothing on restart, and rejects an early internal settle', () => {
-    const { session, send } = game();
+    const { session, send } = game(30);
     send({ type: 'pictionary.game.begin' });
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat++)
       session.send(
         {
           type: 'pictionary.task.ready',
@@ -486,9 +483,9 @@ describe('Pictionary settle arming invariant', () => {
   });
 
   it('dispatches the internal settle at the deadline through the system channel', () => {
-    const { session, send } = game();
+    const { session, send } = game(30);
     send({ type: 'pictionary.game.begin' });
-    for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat++)
+    for (let seat = 0; seat < NUMBER_OF_PLAYERS - 1; seat++)
       session.send(
         {
           type: 'pictionary.task.ready',

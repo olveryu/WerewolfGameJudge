@@ -117,8 +117,8 @@ export const NIGHT_STEP_WAIT_MS = 120_000;
 /** Upper bound for the wolf step (and a group confirmation step) to become actionable. */
 export const WOLF_STEP_WAIT_MS = 30_000;
 
-/** Both relay journeys use zero transition time after the fixed submission countdown. */
-export const RELAY_STEP_ADVANCE_MS = SETTLE_COUNTDOWN_MS + BROADCAST_SETTLE_MS;
+/** Both relay journeys use zero transition time. Allow a work upload and a broadcast. */
+export const RELAY_STEP_ADVANCE_MS = CLIENT_COMMAND_TIMEOUT_MS + BROADCAST_SETTLE_MS;
 
 /**
  * FibKing word preparation after a deal (`fibking.roles.assign`): the server picks the word and

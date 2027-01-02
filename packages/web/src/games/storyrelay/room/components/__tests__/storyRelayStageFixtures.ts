@@ -83,7 +83,6 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
           { type: 'storyrelay.task.ready', roundId: state.roundId!, stepIndex, ready: true },
           seat,
         );
-      expire();
       for (let seat = 0; seat < 4; seat += 1) {
         asSeat(
           { type: 'storyrelay.text.submit', ...taskOf(seat), text: `第${stepIndex + 1}棒` },

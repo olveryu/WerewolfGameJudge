@@ -227,9 +227,10 @@ export const storyPreview = enginePreview(
       build: () => playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } }),
     },
     {
-      id: 'countdown',
-      label: '交稿倒计时',
-      build: () => playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'countdown' } }),
+      id: 'collecting',
+      label: '故事收稿',
+      build: () =>
+        playStoryRelayTestRound({ receipts: 3, stopAt: { stepIndex: 0, phase: 'collecting' } }),
     },
     {
       id: 'transition',

@@ -82,9 +82,12 @@ describe('createPictionaryStageHud', () => {
     });
     const complete = playPictionaryTestRound({
       stageLimitSeconds: 60,
-      stopAt: { stepIndex: 0, phase: 'countdown' },
+      stopAt: { stepIndex: 0, phase: 'collecting' },
     });
-    expect(hud(complete, 3)).toMatchObject({ roster: { settlementSeconds: 3 }, timer: null });
+    expect(hud(complete, null)).toMatchObject({
+      roster: { chipLabel: '收稿中', settlementSeconds: null },
+      timer: null,
+    });
   });
 
   it('is null outside the relay steps', () => {

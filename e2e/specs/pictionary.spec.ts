@@ -13,7 +13,6 @@ import {
   PICTIONARY_ALBUM_END_HOLD_CAP_MS,
   PICTIONARY_ALBUM_END_HOLD_MS,
   POLL_INTERVAL_MS,
-  SETTLE_COUNTDOWN_MS,
 } from '../helpers/budgets';
 import { awaitCommit } from '../helpers/command-frames';
 import { drawColorRows, expectColorRows } from '../helpers/drawing';
@@ -69,7 +68,7 @@ test.describe('Pictionary', () => {
   definePhaseExpiryTests({
     gameType: 'pictionary',
     playerCount: PLAYER_COUNT,
-    deadlineSeconds: SETTLE_COUNTDOWN_MS / 1000,
+    deadlineSeconds: 30,
     collectsFinalInputs: true,
     async reachDeadlineStep({ pages }) {
       const rooms = pages.map((page) => new PictionaryRoomPage(page));
@@ -78,6 +77,7 @@ test.describe('Pictionary', () => {
       const config = new PictionaryConfigPage(pages[0]);
       await config.waitForCreateMode();
       await config.configureFourPlayerManualGame();
+      await config.selectDuration('stageLimitSeconds', 30);
       await config.createRoom();
       await host.waitForReady('created');
       const code = await host.getRoomCode();
@@ -86,8 +86,11 @@ test.describe('Pictionary', () => {
         await room.seatAt(seat);
       }
       await host.startRound();
-      await promptForEveryPlayer(rooms, OPENING_PROMPTS);
-      await expect(pages[0].getByTestId(TESTIDS.roomStageRosterChip)).toContainText('秒后结算');
+      await Promise.all(
+        pages.map((page, seat) =>
+          page.getByTestId(TESTIDS.pictionaryTextInput).fill(OPENING_PROMPTS[seat]!),
+        ),
+      );
     },
     async expectAdvanced({ pages }, budgetMs) {
       for (const page of pages) {
@@ -213,10 +216,7 @@ test.describe('Pictionary', () => {
           await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
           if (guessIndex === 0) await rooms[1]!.expectFullscreenDrawingPreview();
           await guessForEveryPlayer(rooms, guesses);
-          await expect(hostPage.getByTestId(TESTIDS.pictionaryTextInput)).toBeEditable();
-          await expect(hostPage.getByTestId(TESTIDS.pictionaryStageFrame)).toContainText(
-            '定稿中，可直接修改',
-          );
+          await expect(hostPage.getByTestId(TESTIDS.pictionaryTextInput)).toBeHidden();
           await Promise.all(
             rooms.map((room) => room.expectDrawingStep(drawingStep, RELAY_STEP_COUNT)),
           );

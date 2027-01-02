@@ -112,8 +112,7 @@ export function StoryRelayTaskEditor({
   const invalidOpening =
     task.promptChoices.length > 0 &&
     (!isValidStoryRelayText(draft.text) || !matchesStoryRelayPrompt(draft, task.promptChoices));
-  const finalizing = state.readySeats.length === state.config.numberOfPlayers;
-  const editing = finalizing || !state.readySeats.includes(task.authorSeat);
+  const editing = !state.readySeats.includes(task.authorSeat);
   const ready = (value: boolean, actionKey: string | null) =>
     submit(
       value ? '完成编辑' : '继续编辑',
@@ -182,7 +181,6 @@ export function StoryRelayTaskEditor({
           disabled={count > STORY_RELAY_TEXT_MAX_LENGTH}
           submitKey={submitKey}
           local
-          finalizing={finalizing}
           editKey={commandSubmitKey('storyrelay-edit', '继续编辑', (key) => ready(false, key))}
           submitTestId={TESTIDS.storyRelayReady}
           editTestId={TESTIDS.storyRelayReady}

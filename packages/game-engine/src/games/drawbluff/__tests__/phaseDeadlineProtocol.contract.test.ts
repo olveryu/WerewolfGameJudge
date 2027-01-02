@@ -74,20 +74,19 @@ it('chooses only from the missing seats’ own candidates after 15 seconds and r
   expect(session.state.match?.deadlineAt).toBe(deadlineAt + 180000);
 });
 
-it('gives five full seconds once, never accepts content before lock and ignores the old alarm', () => {
-  const { session, choose, expire } = game();
+it('locks at the last preparation, rejects earlier content and ignores the old alarm', () => {
+  const { session, choose } = game();
   seats.forEach(choose);
-  const start = session.now();
+  expect(session.decide(reserve, 'host', 1).kind).toBe('reject');
   session.send(ready, 'host', 0);
   session.send({ ...ready, ready: false }, 'host', 0);
   session.advance(177000);
   seats.forEach((seat) => session.send(ready, 'host', seat));
-  expect(session.state.match?.deadlineAt).toBe(start + 182000);
+  expect(session.state.match).toMatchObject({ collecting: true, readySeats: [], deadlineAt: null });
+  expect(session.decide(reserve, 'host', 1).kind).toBe('commit');
   session.advance(3000);
   expect(session.decideAs(due, session.systemContext('old')).kind).toBe('reject');
-  expect(session.decide(reserve, 'host', 1).kind).toBe('reject');
   expect(session.decide({ ...ready, ready: false }, 'host', 1).kind).toBe('reject');
-  expire();
   expect(session.state.match).toMatchObject({ collecting: true, readySeats: [], deadlineAt: null });
   expect(session.decideAs(due, session.systemContext('again')).kind).toBe('reject');
 });
@@ -109,6 +108,11 @@ it('does not lose a painting on timeout; host skip and receipt are first-writer-
   expect(session.decide({ ...skip, seat: 0 }).kind).toBe('reject');
   expect(session.decideAs(winning, session.systemContext('retry')).kind).toBe('reject');
   session.send(blank, 'host', 2);
+  expect(projectDrawbluffMatch(session.state.match!, [])).toMatchObject({
+    submittedDrawingSeats: [1, 0, 2],
+    skippedSeats: [1, 2],
+    privatePictures: [],
+  });
   session.send(blank, 'host', 3);
   expect(session.state.match).toMatchObject({
     stage: 'writing',

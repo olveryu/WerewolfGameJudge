@@ -106,8 +106,6 @@ function playToEnd(session: ReturnType<typeof game>, humanCount: number): void {
           round,
           ready: true,
         });
-    session.session.advance(5000);
-    system({ type: 'drawbluff.phase.settleExpired' });
     expect(session.state.match?.collecting).toBe(true);
   };
   collect('drawing', 0);

@@ -55,7 +55,7 @@ function previousPassageOf(state: StoryRelayState): string {
 }
 
 describe('StoryRelayStage', () => {
-  it.each(['natural', 'finalizing'])(
+  it.each(['natural', 'ready'])(
     'sends only the last valid pair after switching prompts, refresh and deletion (%s)',
     async (path) => {
       const driver = createStoryRelayDriver({ wordSource: 'normal', stageLimitSeconds: 30 });
@@ -69,15 +69,6 @@ describe('StoryRelayStage', () => {
       fireEvent.click(screen.getByRole('radio', { name: '题词2' }));
       expect(screen.getByText(/最后合规稿/)).toHaveTextContent('题词1');
       cleanup();
-      if (path === 'finalizing') {
-        const { roundId } = driver.read();
-        if (!roundId) throw new Error('Missing round');
-        for (let seat = 0; seat < 4; seat++)
-          driver.asSeat(
-            { type: 'storyrelay.task.ready', roundId, stepIndex: 0, ready: true },
-            seat,
-          );
-      }
       renderStage(driver.read());
       expect(screen.getByRole('textbox')).toHaveValue('旧题词1');
       expect(screen.getByRole('radio', { checked: true })).toHaveTextContent('题词2');
@@ -86,7 +77,15 @@ describe('StoryRelayStage', () => {
       edit('');
       expect(screen.getByText(/最后合规稿/)).toHaveTextContent('题词2');
       cleanup();
-      driver.expire();
+      if (path === 'ready') {
+        const { roundId } = driver.read();
+        if (!roundId) throw new Error('Missing round');
+        for (let seat = 0; seat < 4; seat++)
+          driver.asSeat(
+            { type: 'storyrelay.task.ready', roundId, stepIndex: 0, ready: true },
+            seat,
+          );
+      } else driver.expire();
       const { submit } = renderStage(driver.read());
       await waitFor(() =>
         expect(submit).toHaveBeenCalledWith(

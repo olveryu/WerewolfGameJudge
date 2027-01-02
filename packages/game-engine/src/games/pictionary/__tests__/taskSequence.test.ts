@@ -161,7 +161,8 @@ function lockStage(state: PictionaryState) {
       },
       userContext(`user-${seat}`),
     );
-  return expireCurrentPhase(state);
+  expect(state.collecting).toBe(true);
+  return state;
 }
 
 describe('Pictionary task sequence', () => {
@@ -509,7 +510,7 @@ describe('Pictionary task sequence', () => {
     }
   });
 
-  it('separates the readiness deadline from the final receipt', () => {
+  it('locks on readiness but waits for the final receipt', () => {
     let state = dispatch(
       createFullLobby(),
       { type: 'pictionary.game.begin' },
@@ -524,8 +525,7 @@ describe('Pictionary task sequence', () => {
       );
     }
     expect(state.phase).toBe('answering');
-    expect(state.deadlineAt).toBe(16003);
-    state = expireCurrentPhase(state);
+    expect(state.deadlineAt).toBeNull();
     expect(state.collecting).toBe(true);
 
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {

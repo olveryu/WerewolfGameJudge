@@ -86,7 +86,11 @@ export function createStoryRelaySeatDataSource(
       return player !== null && state.phase === 'answering'
         ? submissionStatusBadge(
             {
-              done: state.collecting ? '已收稿' : '已准备',
+              done: state.skippedSeats.includes(seat)
+                ? '已跳过'
+                : state.collecting
+                  ? '已收稿'
+                  : '已准备',
               pending: state.collecting ? '待收稿' : '写作中',
             },
             state.readySeats.includes(seat),

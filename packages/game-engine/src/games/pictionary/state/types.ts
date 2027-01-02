@@ -162,6 +162,7 @@ export interface PictionaryState extends BaseGameState<PictionaryGameType> {
   readonly deadlineAt: number | null;
   /** Seats with an accepted submission for the current answering step. */
   readonly readySeats: readonly number[];
+  readonly skippedSeats: readonly number[];
   readonly collecting: boolean;
   readonly reservations: readonly PictionaryDrawingReservation[];
   readonly chains: readonly PictionaryChain[];

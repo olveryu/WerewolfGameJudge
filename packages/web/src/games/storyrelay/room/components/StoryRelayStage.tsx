@@ -139,6 +139,14 @@ function StoryRelayStageContent({
   if (state.collecting && roundId !== null)
     return (
       <WorkCollection
+        theme="storyrelay"
+        subject="故事"
+        next={
+          stepIndex + 1 === state.config.numberOfPlayers
+            ? '收齐后一起读完整的故事'
+            : '收齐后交给下一棒续写'
+        }
+        skipped={state.skippedSeats}
         live={live}
         selectWork={(seat, work) => {
           const current = getStoryRelayTaskForSeat(state, seat);

@@ -43,8 +43,6 @@ function game(numberOfPlayers = 4, humanCount = 1) {
         },
         seat === 0 ? null : seat,
       );
-    session.setNow(session.state.deadlineAt!);
-    session.sendAs({ type: 'storyrelay.phase.settleExpired' }, session.systemContext('lock'));
   }
   lock();
   return {
@@ -134,7 +132,6 @@ describe('Story Relay engine', () => {
         seat === 1 ? 'other' : 'host',
         seat > 1 ? seat : null,
       );
-    expire();
     const submit = (seat: number, text: string) => ({
       type: 'storyrelay.text.submit' as const,
       roundId,
@@ -177,7 +174,6 @@ describe('Story Relay engine', () => {
         seat === 1 ? 'other' : 'host',
         seat > 1 ? seat : null,
       );
-    expire();
     session.expectReject({ ...submit(0, '词0'), prompt: '词0' }, 'storyrelay_text_invalid');
     session.send(submit(0, '续写不再需要题词'));
   });

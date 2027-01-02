@@ -32,6 +32,7 @@ function makeSession(): PhaseDeadlineSession {
     {
       ...DEFAULT_STORY_RELAY_CONFIG,
       numberOfPlayers: 4,
+      stageLimitSeconds: 30,
       wordSource: 'free',
       transitionDurationSeconds: 3,
     },
@@ -87,7 +88,7 @@ function makeSession(): PhaseDeadlineSession {
   takeSeat(1, 'player-1', 'Player 2');
   send({ type: 'room.seat.fillBots' });
   send({ type: 'storyrelay.game.begin' });
-  for (let seat = 0; seat < 4; seat++) {
+  for (let seat = 0; seat < 3; seat++) {
     const task = getStoryRelayTaskForSeat(state, seat)!;
     const result = attempt(
       {
@@ -184,6 +185,7 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
       {
         ...DEFAULT_STORY_RELAY_CONFIG,
         numberOfPlayers: 4,
+        stageLimitSeconds: 30,
         wordSource: 'free',
         transitionDurationSeconds: 3,
       },
@@ -198,7 +200,7 @@ describe('storyrelay.phase.retrySettle (host self-rescue)', () => {
     send({ type: 'room.seat.take', seat: 1, profile: { displayName: 'Player 2' } }, 'player-1');
     send({ type: 'room.seat.fillBots' }, hostUserId);
     send({ type: 'storyrelay.game.begin' }, hostUserId);
-    for (let seat = 0; seat < 4; seat++) {
+    for (let seat = 0; seat < 3; seat++) {
       const task = getStoryRelayTaskForSeat(state, seat)!;
       const result = attempt(
         {

@@ -317,7 +317,6 @@ describe('Pictionary persistence round-trip', () => {
             seat === BOT_SEAT ? room.hostForSeat(seat, now) : room.user(user, now),
           ),
         ).toBeNull();
-      room.expire(now + 5000);
       expect(room.peek().collecting).toBe(true);
     };
     lock(60000);
