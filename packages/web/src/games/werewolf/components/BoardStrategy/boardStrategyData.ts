@@ -140,18 +140,18 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     difficulty: 3,
     recommendLevel: '进阶',
     tags: ['狼王', '经典'],
-    oneLine: s`${'darkWolfKing'}出局可开枪带人，好人别让他带走神牌`,
+    oneLine: s`${'darkWolfKing'}被袭击或被投票放逐出局才能开枪`,
     goodHeadline: s`${'witch'}毒${'darkWolfKing'}，被毒他就不能开枪`,
     goodStrategy: [
       s`${'guard'}首夜空守，第二晚守${'seer'}`,
       s`${'witch'}首夜不救，毒药用在${'darkWolfKing'}身上`,
       s`${'seer'}验出查杀优先推查杀`,
     ],
-    wolfHeadline: s`${'darkWolfKing'}悍跳，出局带走${'witch'}或${'guard'}`,
+    wolfHeadline: s`${'darkWolfKing'}悍跳，被投出带走${'witch'}或${'guard'}`,
     wolfStrategy: [
-      s`${'darkWolfKing'}可悍跳${'seer'}，出局带走${'witch'}`,
+      s`${'darkWolfKing'}可悍跳${'seer'}，被投票放逐时带走${'witch'}`,
       s`安排倒钩狼，关键轮次冲票`,
-      s`白天抗推好人，${'darkWolfKing'}出局带走${'guard'}`,
+      s`白天抗推好人，${'darkWolfKing'}被投票放逐时可带走${'guard'}`,
     ],
     firstNight: [s`${'guard'}首夜空守`, s`狼人首夜刀高配玩家`],
     pitfalls: [s`${'guard'}同守同救`, s`${'darkWolfKing'}过早暴露被毒`, s`${'hunter'}开枪带走好人`],
@@ -203,7 +203,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`其余狼人出局后${'scarletWolfKing'}可在夜间发动袭击，尽量隐藏到后期`,
     ],
     firstNight: [
-      s`${'scarletWolfKing'}首夜附着第一名猩红之子`,
+      s`${'scarletWolfKing'}在狼队行动后单独睁眼，附着第一名猩红之子`,
       s`${'beeHunter'}首夜不能蜂刺，第二晚起才行动`,
       s`狼人首夜刀高配玩家`,
     ],
@@ -232,7 +232,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`狼队悍跳${'seer'}，抗推好人`,
       s`${'gargoyle'}可跳${'graveyardKeeper'}混淆好人视线`,
     ],
-    firstNight: [s`${'gargoyle'}首夜验人，优先验高配`, s`狼人首夜刀高配玩家`],
+    firstNight: [s`狼人首夜刀高配玩家`, s`${'gargoyle'}在狼队行动后单独验人，优先验高配`],
     pitfalls: [
       s`${'graveyardKeeper'}过早跳身份被刀`,
       s`${'gargoyle'}验人信息递话失误`,
@@ -258,9 +258,12 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`狼队悍跳${'seer'}，抗推好人`,
       s`${'nightmare'}第二晚恐惧${'witch'}或${'guard'}`,
     ],
-    firstNight: [s`${'nightmare'}首夜恐惧${'seer'}`, s`${'guard'}首夜空守`],
+    firstNight: [
+      s`${'nightmare'}先恐惧再与狼队互认，首夜可选疑似${'seer'}的玩家`,
+      s`${'guard'}首夜空守`,
+    ],
     pitfalls: [
-      s`${'nightmare'}恐惧错人`,
+      s`${'nightmare'}首夜还不知道队友是谁，误恐惧狼人会让狼队当晚不能袭击`,
       s`${'guard'}守人被恐惧导致无效`,
       s`${'witch'}被恐惧无法开药`,
     ],
@@ -306,7 +309,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     ],
     wolfHeadline: s`夜刀${'dreamcatcher'}，一刀连带梦游者`,
     wolfStrategy: [
-      s`${'darkWolfKing'}可悍跳${'seer'}，出局带走${'dreamcatcher'}`,
+      s`${'darkWolfKing'}可悍跳${'seer'}，被投票放逐时带走${'dreamcatcher'}`,
       s`刀${'dreamcatcher'}可连带杀死梦游者，一夜追两轮次`,
       s`白天投出${'dreamcatcher'}不触发连带——尽量引导白天推出${'dreamcatcher'}`,
     ],
@@ -322,7 +325,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     difficulty: 5,
     recommendLevel: '高手',
     tags: ['狼王', '强控制'],
-    oneLine: s`${'magician'}每晚换两人号码牌，当晚技能跟着换`,
+    oneLine: s`${'magician'}可交换两人号码牌，后续技能和袭击跟着换`,
     goodHeadline: s`${'magician'}首夜别换，关键轮换号保神`,
     goodStrategy: [
       s`${'magician'}首夜不要换号码牌，避免换死好人`,
@@ -330,9 +333,9 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`${'magician'}关键轮次换号码牌保护神牌`,
       s`${'witch'}开毒前先排除${'hunter'}：被毒杀的${'hunter'}不能开枪`,
     ],
-    wolfHeadline: s`先找${'magician'}刀掉，${'darkWolfKing'}出局带他`,
+    wolfHeadline: s`先刀${'magician'}，${'darkWolfKing'}被投出可带他`,
     wolfStrategy: [
-      s`${'darkWolfKing'}可悍跳${'seer'}，出局带走${'magician'}`,
+      s`${'darkWolfKing'}可悍跳${'seer'}，被投票放逐时带走${'magician'}`,
       s`狼队优先找${'magician'}并刀掉`,
       s`安排悍跳狼，抗推好人`,
     ],
@@ -356,13 +359,16 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     ],
     wolfHeadline: s`${'wolfRobot'}学神技，冒充${'witch'}或${'hunter'}`,
     wolfStrategy: [
-      s`${'wolfRobot'}首夜学习神牌技能，伪装成神牌`,
+      s`${'wolfRobot'}首夜学习神牌技能，学到的主动技能从第二夜起才能使用`,
       s`狼队悍跳${'psychic'}，抗推好人`,
       s`${'wolfRobot'}可跳${'witch'}或${'hunter'}混淆视线`,
     ],
-    firstNight: [s`${'wolfRobot'}首夜学习神牌技能`, s`${'psychic'}首夜验高配玩家`],
+    firstNight: [
+      s`${'wolfRobot'}不与狼队见面，在狼队行动后单独学习技能`,
+      s`${'psychic'}首夜验高配玩家`,
+    ],
     pitfalls: [
-      s`${'wolfRobot'}学习平民技能浪费机会`,
+      s`误以为${'wolfRobot'}学狼就能加刀：其他狼人全部出局后才能额外袭击一次`,
       s`${'psychic'}验人信息报错`,
       s`${'witch'}毒了${'wolfRobot'}守护的人，毒药反弹到自己（${'wolfRobot'}学到${'guard'}时）`,
     ],
@@ -432,7 +438,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     goodHeadline: s`比对两个${'seer'}，矛盾处找${'mirrorSeer'}`,
     goodStrategy: [
       s`真${'seer'}坚持报查验，通过多轮验人建立逻辑链`,
-      s`好人对比两个${'seer'}的查验结果，结果矛盾时其中必有${'mirrorSeer'}`,
+      s`比对同一目标的查验结果，既要考虑${'mirrorSeer'}的反转，也要提防狼人悍跳`,
       s`${'witch'}首夜优先救刀口，毒药用在对跳中逻辑崩塌的一方`,
       s`${'guard'}守护挡不住毒药，与${'witch'}解药救同一人仍会出局，守人前要考虑撞药`,
       s`${'knight'}白天翻牌决斗，决斗到好人自己出局，信息足够再选目标`,
@@ -445,7 +451,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`${'darkWolfKing'}被放逐出局可开枪带人，被${'witch'}毒杀则不能开枪，身份暴露后要防毒`,
     ],
     firstNight: [
-      s`真${'seer'}和${'mirrorSeer'}同时验人，${'mirrorSeer'}不知自己结果相反`,
+      s`${'mirrorSeer'}看到的身份是${'seer'}，查验结果却与正常查验结果相反`,
       s`狼人首夜刀高配玩家`,
     ],
     pitfalls: [
@@ -463,7 +469,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     goodHeadline: s`${'dancer'}自己入池，毒药留给普通狼`,
     goodStrategy: [
       s`${'dancer'}选人共舞时确保自己参与，舞池3人可免疫狼刀`,
-      s`${'dancer'}选3人分属不同阵营时少数方出局，利用此机制精确淘汰狼人`,
+      s`共舞时第三方按好人处理，少数方出局，三人判定相同则无人因共舞出局`,
       s`${'witch'}毒药对${'masquerade'}和${'dancer'}均无效（两者免疫毒药），需用在普通狼身上`,
       s`${'idiot'}被投票放逐时可翻牌免死，但翻牌后失去投票权，好人要把之后少的一票算进去`,
       s`${'seer'}可优先验疑似${'masquerade'}的位置：${'masquerade'}免疫${'witch'}毒药，先靠查验锁定，再用投票或${'dancer'}共舞淘汰`,
@@ -475,11 +481,11 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`普通狼优先刀${'dancer'}，${'masquerade'}免疫毒药可存活到后期搅局`,
     ],
     firstNight: [
-      s`${'masquerade'}和${'dancer'}首夜均无技能，只有普通狼刀人`,
+      s`${'masquerade'}和${'dancer'}首夜均不睁眼，但仍免疫${'witch'}毒药`,
       s`好人首夜靠发言建立初步逻辑`,
     ],
     pitfalls: [
-      s`${'dancer'}选人不含自己导致舞池无免疫效果`,
+      s`${'dancer'}未参与共舞，舞池中的玩家就不能靠共舞免疫狼人袭击`,
       s`${'masquerade'}赐予面具后好人在舞池结算中被反转阵营出局`,
       s`好人忘记${'masquerade'}和${'dancer'}都免疫毒药，浪费毒药`,
     ],
@@ -557,36 +563,36 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     difficulty: 3,
     recommendLevel: '进阶',
     tags: ['变身转化'],
-    oneLine: s`${'wildChild'}的榜样被投出，${'wildChild'}就变狼`,
-    goodHeadline: s`先推狼，疑似榜样别投`,
+    oneLine: s`榜样因任何原因出局，仍存活的${'wildChild'}就变狼`,
+    goodHeadline: s`先推狼，留意榜样是否出局`,
     goodStrategy: [
       s`优先找狼推狼，避免误投好人触发${'wildChild'}变身`,
       s`${'witch'}首夜优先救刀口，毒药用在明狼身上`,
-      s`如果怀疑某人是榜样，避免投票放逐该玩家`,
+      s`疑似榜样的好人夜间出局后，也要留意${'wildChild'}是否改变站边`,
       s`${'witch'}开毒前先排除${'hunter'}：被毒杀的${'hunter'}不能开枪`,
       s`${'idiot'}被投票放逐时可翻牌免死，但翻牌后失去投票权，好人要把之后少的一票算进去`,
     ],
-    wolfHeadline: s`悍跳带票，引好人投出榜样`,
+    wolfHeadline: s`找准榜样，白天可推夜里可刀`,
     wolfStrategy: [
       s`安排悍跳${'seer'}，引导好人投票放逐${'wildChild'}的榜样`,
-      s`刀人无法触发${'wildChild'}变身，必须通过白天投票推出榜样`,
+      s`夜间也可袭击疑似榜样的玩家，榜样出局且${'wildChild'}存活就能为狼队增加一人`,
       s`${'wildChild'}变狼后一起刀人，加速消耗好人`,
     ],
     extraStrategy: {
       kind: 'role',
       roleId: 'wildChild',
-      headline: s`选难被投出的榜样，变狼前帮好人`,
+      headline: s`选能活得久的榜样，变狼前帮好人`,
       items: [
-        s`${'wildChild'}首夜选择不容易被投票出局的玩家作为榜样`,
+        s`${'wildChild'}首夜必须选择一名其他玩家作为榜样，既要考虑投票也要考虑夜间风险`,
         s`榜样存活时${'wildChild'}属好人阵营，正常帮好人`,
-        s`榜样被投票出局后变为狼人，转而帮助狼队获胜`,
+        s`无论榜样因何种原因出局，只要你仍存活，就变为狼人，转而帮助狼队获胜`,
       ],
     },
     firstNight: [s`${'wildChild'}首夜选择榜样`, s`狼人首夜刀高配玩家`],
     pitfalls: [
-      s`好人投票放逐了榜样，触发${'wildChild'}变狼增加狼队人数`,
-      s`${'wildChild'}先于榜样出局则始终为好人——狼人不必刻意保护`,
-      s`误以为榜样被狼刀也会触发变身——仅投票放逐才触发`,
+      s`误以为只有投票放逐才会触发变身：榜样被狼刀或毒杀出局，存活的${'wildChild'}也会变狼`,
+      s`${'wildChild'}先于榜样或与榜样同时出局，都不会变狼`,
+      s`榜样受到袭击但获救，没有出局，${'wildChild'}就不会变狼`,
     ],
   },
 
@@ -598,7 +604,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     goodHeadline: s`先验狼人邻座，${'graveyardKeeper'}辅助判断`,
     goodStrategy: [
       s`${'seer'}优先验狼人座位相邻的玩家，找出被转化者`,
-      s`${'graveyardKeeper'}可验证白天出局者阵营，辅助判断转化目标`,
+      s`${'graveyardKeeper'}从第二夜起可获知上一个白天被投票放逐者的阵营，辅助判断转化目标`,
       s`${'guard'}优先保护${'seer'}，好人阵营多了一个隐藏敌人需加速验人`,
       s`${'witch'}首夜优先救刀口，毒药留给已确认的狼`,
     ],
@@ -609,7 +615,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`普通狼配合转化者发言，保护其不被推出`,
     ],
     firstNight: [
-      s`${'awakenedGargoyle'}必须选择与狼人座位相邻的一名好人转化`,
+      s`${'awakenedGargoyle'}先与狼队共同袭击，再单独转化一名与狼人相邻的神职或平民`,
       s`被转化者天亮前收到通知，知道自己变为狼人阵营`,
     ],
     pitfalls: [
@@ -623,11 +629,11 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     difficulty: 4,
     recommendLevel: '高手',
     tags: ['强控制', '高爆发'],
-    oneLine: s`${'warden'}次夜起拉两人交易，一交一叛则交易者出局`,
-    goodHeadline: s`被选交易时，按对方身份推断`,
+    oneLine: s`${'warden'}次夜起拉两人交易，亲自参与时规则不同`,
+    goodHeadline: s`交易只知座位，回想对方发言`,
     goodStrategy: [
       s`${'dreamcatcher'}首夜保护高配好人，第二夜后注意交易目标`,
-      s`被选为交易对象时，根据对方身份推断选择策略`,
+      s`交易时只知道对方座位号，不知道身份，可根据之前的发言判断对方会如何选择`,
       s`${'seer'}优先验高配，结合交易结果缩小狼坑`,
       s`${'witch'}首夜优先救刀口，毒药留给已确认的狼`,
       s`${'witch'}开毒前先排除${'hunter'}：被毒杀的${'hunter'}不能开枪`,
@@ -679,9 +685,9 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`${'slacker'}首夜选择榜样`,
     ],
     pitfalls: [
-      s`把${'avenger'}当普通好人：他查验为好人；未与${'shadow'}绑定时，${'shadow'}模仿狼人阵营他才属于好人，模仿其他阵营他属于狼人`,
-      s`不知道${'avenger'}非绑定时出局可刺杀一人，且刺杀不受毒杀影响`,
-      s`忽略${'shadow'}继承：模仿目标出局后${'shadow'}会接过其身份和技能`,
+      s`未绑定时，${'shadow'}模仿狼人阵营或是底牌，${'avenger'}属好人阵营，否则属狼人阵营`,
+      s`未绑定的${'avenger'}白天或夜间出局均可刺杀一人，即使被毒杀也能刺杀`,
+      s`未绑定的${'shadow'}在模仿目标出局后继承其身份和技能状态，变身前后胜利条件都与目标相同`,
     ],
   },
 
@@ -701,7 +707,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     wolfStrategy: [
       s`${'darkWolfKing'}配合${'treasureMaster'}（虽不见面），优先刀能验身份的${'psychic'}`,
       s`普通狼悍跳身份时注意${'treasureMaster'}可能也在冒充同一身份`,
-      s`狼队全灭后${'treasureMaster'}可主导袭击，争取在此之前制造足够优势`,
+      s`其他狼人全部出局后${'treasureMaster'}可主导袭击，争取在此之前制造足够优势`,
     ],
     extraStrategy: {
       kind: 'role',
@@ -713,11 +719,15 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
         s`被查验时以当夜身份为准，可利用此机制迷惑验人角色`,
       ],
     },
-    firstNight: [s`${'treasureMaster'}查看3张底牌并选择当夜身份`, s`狼人首夜刀高配玩家`],
+    firstNight: [
+      s`${'treasureMaster'}在狼队之前单独查看三张底牌并选择当晚身份`,
+      s`${'poisoner'}在场，狼队首夜见面但不能袭击`,
+    ],
     pitfalls: [
       s`好人以为${'treasureMaster'}会"偷技能"——实际只从底牌选，不影响场上玩家`,
       s`${'treasureMaster'}选神职牌后冒充该神牌，好人难以分辨真假`,
-      s`狼队全灭后${'treasureMaster'}接管袭击，好人放松警惕被翻盘`,
+      s`其他狼人全部出局后，${'treasureMaster'}若选${'maskedMan'}且未触发过负伤免死，被投票放逐时可免死`,
+      s`${'treasureMaster'}触发这次免死后，当晚袭击两名不同玩家，随后立即出局`,
     ],
   },
 
@@ -803,22 +813,22 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`${'seer'}首验可优先验${'eclipseWolfQueen'}位置，若对方未锁自己则直接获得查杀`,
       s`${'guard'}不要守疑似被放逐的玩家，否则守护效果反弹到自己`,
       s`${'sequencePrince'}的逆转投票是关键翻盘手段，首次投票出现误判时立即发动`,
-      s`${'witch'}毒药谨慎使用，毒被放逐者会毒到自己`,
+      s`${'witch'}毒被放逐者会毒到自己，但解药正常生效，不会被反弹`,
     ],
     wolfHeadline: s`${'eclipseWolfQueen'}锁人护队友，首投冲票`,
     wolfStrategy: [
       s`${'eclipseWolfQueen'}首夜锁自己，避免${'seer'}首验查杀暴露狼队`,
-      s`第二夜起锁发言聊不好的狼队友，防其被${'witch'}毒掉或被${'seer'}查验为查杀`,
+      s`若首夜没有反弹，第二夜可改锁发言不佳的狼队友，不能连续两晚锁同一人`,
       s`利用${'sequencePrince'}存在的心理压力，首次投票大胆冲票试探`,
-      s`${'eclipseWolfQueen'}技能成功触发后永久失去技能，需把握一次性窗口`,
+      s`${'eclipseWolfQueen'}同一晚可反弹多个技能，成功反弹后从下一夜起永久失去放逐能力`,
     ],
     firstNight: [
-      s`${'eclipseWolfQueen'}首夜通常锁自己——防止${'seer'}首验查杀，对狼队最稳`,
+      s`${'eclipseWolfQueen'}首夜放逐时尚未与狼队互认，可锁自己防${'seer'}查验`,
       s`狼人首夜刀高配玩家，配合放逐制造信息混乱`,
       s`${'guard'}首夜空守或守${'seer'}，但需警惕放逐反弹`,
     ],
     pitfalls: [
-      s`神职技能打到被放逐者导致效果反弹到自身——${'seer'}/${'guard'}/${'witch'}全可能中招`,
+      s`误以为第一次反弹就会解除放逐，同晚后续神职技能仍可能反弹`,
       s`${'sequencePrince'}过早发动逆转浪费唯一机会，应留在关键放逐轮`,
       s`${'eclipseWolfQueen'}暴露后被针对，放逐技能只有一次有效窗口`,
       s`好人不知道谁被放逐，盲目操作容易全线崩盘`,
@@ -902,7 +912,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
     wolfHeadline: s`表白发言强的人，自爆前先判断`,
     wolfStrategy: [
       s`${'wolfGirl'}表白时优先选发言强、难被抗推的玩家：若是平民就成为狼伴侣，白天能替狼队带票`,
-      s`${'wolfGirl'}白天发言环节或被投票放逐后可自爆带走被表白者`,
+      s`${'wolfGirl'}白天发言阶段或投票放逐后可自爆带走被表白者，后者会让本轮投票作废并直接入夜`,
       s`自爆前先听发言判断：被表白者可能是神，也可能是自己的狼伴侣`,
     ],
     firstNight: [
@@ -915,7 +925,7 @@ export const BOARD_STRATEGY: Readonly<Record<PresetName, BoardStrategy>> = {
       s`把狼伴侣当成第四头狼：他不见其他狼、不参狼票、无刀，只知${'wolfGirl'}一人`,
       s`误以为被表白的神牌会帮狼队：神牌技能与阵营不变，仍帮好人玩`,
       s`${'wolfGirl'}以为表白后就知道目标身份：她只知目标座位，不知其为神为民`,
-      s`以为首夜狼刀是${'wolfGirl'}定的：刀人由狼队 4 票多数决，首夜不刀是${'poisoner'}在场`,
+      s`误以为被${'wolfGirl'}自爆带走的${'hunter'}能开枪：这种出局方式不能开枪`,
     ],
   },
 };

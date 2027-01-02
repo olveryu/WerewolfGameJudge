@@ -4,7 +4,7 @@ import { createPassiveRole } from './passiveRole';
 const COPY = defineCopy({
   name: '守墓人',
   shortName: '墓',
-  description: '每晚可得知上一个白天被放逐玩家的阵营（好人/狼人）',
+  description: '从第二夜起，每晚可获知上一个白天被投票放逐的玩家是好人还是狼人',
 });
 
 export const graveyardKeeper = createPassiveRole(

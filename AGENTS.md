@@ -17,6 +17,7 @@ Skills supplement rules, never grant permission. Apply only at their step.
 - Diagnose defects first: `debug-issue`. Remote CI: `ci-recovery`. Production lookup: `query-prod-data` (read-only).
 - Start/resume playable integration: `new-game`, not routine maintenance. Werewolf role: `new-role`; preset: `new-board`; read-only audit: `review-werewolf-addition`.
 - Browser platform work: `modern-web-guidance` first. UI design, shared components or visual acceptance: `ui-design`.
+- Unless explicitly asked to change the draggable 小助手 bubble itself, ignore it and its default overlap in [game UI work](docs/DESIGN.md#game-ui-review-scope) and omit both from titles, questions, progress updates, explanations and reports.
 - Functional Playwright: `new-e2e-spec`; screenshots only: [screenshot gate](e2e/AGENTS.md#screenshot-gate). Apply [test admission](e2e/AGENTS.md#test-admission) first.
 - Staged architecture review: `engineering-audit` from the project ledger. Manual local feedback: `engineering-feedback`.
 - Substantial independent streams: `parallel-orchestration`. Keep one investigation together.
@@ -54,7 +55,7 @@ Set `CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV=false` for local tests.
 - Start long-running checks once and save logs and final exit codes. A tool timeout is not a check failure. Inspect the original process, logs and exit status first. Rerun only the necessary scope when a confirmed failure needs retesting, relevant inputs changed or the result cannot be recovered.
 - Cover `origin/main...HEAD` plus local and untracked files. Repeat lint, format and affected types across the branch after base changes.
 - Before ordinary pushes run `pnpm run preflight` on clean HEAD; supply dynamic/file-based test paths. A changed root ESLint config requires full lint. Check affected packages separately. CI never trusts local results.
-- Visual delivery only: follow [design authority](docs/DESIGN.md#design-authority), one user design confirmation from completed Playground captures, then lead [same-revision comparison and per-image acceptance](docs/game-ui-mock-design.md#visual-preview-ci) within scope. No routine preview before push.
+- Visual delivery only: follow [design authority](docs/DESIGN.md#design-authority). Get one user confirmation from completed Playground captures, then [review same-revision GitHub Actions candidates per image in Playground](docs/game-ui-mock-design.md#visual-preview-ci). No routine Docker probe or pre-push preview.
 - Separate operation permissions; never change PR status without permission. [PR delivery](docs/game-ui-mock-design.md#pr-交付) defaults to Ready with acceptance summary. Draft for staged work runs non-browser checks but fails `ci-gate`. Follow full Ready CI through gate, failures, self-review and required independent review. User decides merge.
 - Releases need full PR and main CI. Publish or recover only the gated main push SHA. Never tag locally.
 - Use actual exit status and CI `conclusion`. Summarize counts, failures, excerpts, locations and unrun checks. Keep full failure logs on disk, report paths and read only failure sections.

@@ -243,6 +243,11 @@ export interface WerewolfRoleDefinition<TId extends string = string> {
   readonly wolfAttackLock?: WerewolfWolfAttackLock;
   /** How this role turns another player into a different role. */
   readonly conversion?: WerewolfConversionDeclaration;
+  /** The surviving actor changes identity only after the selected player's death is final. */
+  readonly onTargetDeath?: {
+    readonly becomesRoleId: string;
+    readonly view: WerewolfPersonalDaytimeViewDeclaration;
+  };
   readonly announcement?: WerewolfAnnouncementDeclaration;
   readonly personalDaytimeView?: WerewolfPersonalDaytimeViewDeclaration;
   readonly passiveDeathEffects?: (

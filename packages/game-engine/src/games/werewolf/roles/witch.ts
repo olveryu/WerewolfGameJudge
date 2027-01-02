@@ -18,10 +18,10 @@ const COPY = defineCopy({
   shortName: '女',
   emoji: '🧙‍♀️',
   description:
-    '拥有一瓶解药和一瓶毒药；每晚可救活被狼人袭击的玩家或毒杀一名玩家；每瓶药限用一次；默认不能自救，房间开启「女巫可自救」时可以；被毒杀的角色无法开枪',
-  skillText: '拥有一瓶解药和一瓶毒药；每晚可救活被狼人袭击的玩家或毒杀一名玩家',
-  restrictionText: '每瓶药限用一次；默认不能自救，房间开启「女巫可自救」时可以',
-  specialText: '被毒杀的角色无法开枪',
+    '你拥有一瓶解药和一瓶毒药；解药：救活当晚被狼人袭击的玩家；毒药：毒杀一名玩家；每瓶药整局限用一次；每晚最多使用一瓶药，也可以不使用；默认不能自救，房间开启「女巫可自救」时可以自救',
+  skillText: '你拥有一瓶解药和一瓶毒药；解药：救活当晚被狼人袭击的玩家；毒药：毒杀一名玩家',
+  restrictionText:
+    '每瓶药整局限用一次；每晚最多使用一瓶药，也可以不使用；默认不能自救，房间开启「女巫可自救」时可以自救',
   stepTitle: '女巫行动',
   antidote: '用解药',
   antidoteOn: '对{seat}用解药',
@@ -159,7 +159,6 @@ export const witch = defineRole({
     sections: {
       skill: COPY.skillText,
       restriction: COPY.restrictionText,
-      special: COPY.specialText,
     },
     tags: ['protect', 'kill'],
   },

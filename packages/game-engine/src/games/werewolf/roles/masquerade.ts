@@ -5,11 +5,11 @@ const COPY = defineCopy({
   name: '假面',
   shortName: '假',
   description:
-    '从第二夜起可查看一名玩家是否在舞池中，并可赐予一名玩家面具；被赐予面具的玩家共舞结算时阵营反转；与其他狼人互不相认；免疫女巫毒药；其他狼人全部出局后可主导袭击',
-  skillText:
-    '从第二夜起可查看一名玩家是否在舞池中，并可赐予一名玩家面具；被赐予面具的玩家共舞结算时阵营反转',
-  passiveText: '与其他狼人互不相认；免疫女巫毒药',
-  specialText: '其他狼人全部出局后可主导袭击',
+    '从第二夜起，每晚单独睁眼，可查看一名玩家是否在舞池中；你可以赐予一名玩家面具；你与其他狼人互不相认；不参与狼队的共同袭击；你免疫女巫毒药；被赐予面具的玩家在共舞结算时阵营反转，好人视为狼人，狼人视为好人；其他狼人全部出局后，你可以主导袭击',
+  skillText: '从第二夜起，每晚单独睁眼，可查看一名玩家是否在舞池中；你可以赐予一名玩家面具',
+  passiveText: '你与其他狼人互不相认；不参与狼队的共同袭击；你免疫女巫毒药',
+  triggerText: '被赐予面具的玩家在共舞结算时阵营反转，好人视为狼人，狼人视为好人',
+  specialText: '其他狼人全部出局后，你可以主导袭击',
 });
 
 export const masquerade = createPassiveRole(
@@ -19,7 +19,12 @@ export const masquerade = createPassiveRole(
     shortName: COPY.shortName,
     emoji: '🎭🐺',
     description: COPY.description,
-    sections: { skill: COPY.skillText, passive: COPY.passiveText, special: COPY.specialText },
+    sections: {
+      skill: COPY.skillText,
+      passive: COPY.passiveText,
+      trigger: COPY.triggerText,
+      special: COPY.specialText,
+    },
     tags: ['check', 'control', 'immune'],
   },
   {

@@ -131,10 +131,12 @@ to choose evidence for the affected scope:
 
 Record the confirmed scope and capture revision. Register fixed game scenes in Playground only.
 Use its actual viewer and scene for both lossless PNGs and CI recapture; thumbnails and reports
-are not capture sources. Preserve distinct live flows. For intentional changes prepare the pinned
-local candidates before committing; import exact approved files without a second comparison.
-If the renderer is incompatible, use one manual `update=true` after authorized push. Reproduce
-known failures on the exact fixture first. Follow
+are not capture sources. Preserve distinct live flows. Reproduce known failures on the exact fixture first.
+For intentional changes reuse the existing branch and check for same-revision evidence or runs.
+By default generate candidates in GitHub Actions after authorized push (`Full`, `update=true`).
+Review each difference in [Playground CI review](../../../docs/game-ui-mock-design.md#本地预览与清单)
+and import only accepted files. Use the offline report as a backup. Do not probe Docker unless
+local rendering or diagnostics are explicitly requested. Follow
 [PR delivery](../../../docs/game-ui-mock-design.md#pr-交付) and include the acceptance summary
 in the [PR template](../../../.github/PULL_REQUEST_TEMPLATE.md). Report blockers immediately.
 

@@ -56,7 +56,7 @@ Name the regression, existing overlap and lowest reliable layer. Justify real br
 ## Visual preflight
 
 Start with [Visual Preview CI](../docs/game-ui-mock-design.md#visual-preview-ci) for diagnosis or acceptance.
-Local Docker is optional, not the default or a push gate. To plan local diagnostics for committed
+Do not probe Docker unless local diagnostics or local candidate generation are explicitly requested. It is not a push gate. To plan local diagnostics for committed
 HEAD against the merge base, keep `origin/main` current and run `node scripts/visual-preflight.mjs`.
 
 - Ordinary Markdown, unit tests and known non-UI Worker observability changes skip visual comparison.
@@ -70,7 +70,7 @@ cannot replace CI, authorize changes or approve baselines.
 
 ## Screenshot gate
 
-- For intentional UI changes use `pnpm run visual:prepare` before commit or direct manual `update=true` on an incompatible host. Reproduce existing failures on their real fixtures first. Never repeat a strict run just to obtain candidates. PR and main remain strict.
+- For intentional UI changes default to GitHub Actions (`Full`, `update=true`) on the authorized branch. Reuse same-revision evidence and in-flight runs. Reproduce existing failures on their real fixtures first. Never repeat a strict run just to obtain candidates. PR and main remain strict.
 
 - Follow [Web visual approval](../packages/web/AGENTS.md#visual-approval), including when fixing CI. The agent reviews each candidate against the user-confirmed design, not the old screenshots alone. Accept only clear in-scope differences without another user review; stop on ambiguity or changed intent.
 - For explicit local comparisons run `pnpm run e2e:visual` through the pinned image, not host browsers. Use the [shared colour tolerance](visual-comparison/pixelBudget.ts) for raster noise only. Allow no above-threshold pixels or retries. Keep explicit geometry, clipping, control state, permission and accessibility assertions strict: anti-aliasing can mask edge changes.
@@ -80,7 +80,7 @@ cannot replace CI, authorize changes or approve baselines.
 - Put isolated controls in `components.spec.ts`, geometry in `layout.spec.ts` / `viewports.spec.ts`, and live flows in `journeys.spec.ts`. The visual config discovers every `e2e/visual/*.spec.ts`; do not maintain a second list in CI.
 - Register fixed rooms in [Playground](../packages/web/preview/previewGames.ts), including viewer variants and clock inputs. Use the same embedded scene and readiness for PNGs and strict recapture, never JPEG thumbnails. Match the planned viewer and phase to the rendered session. Keep actual route, BGM, takeover and multiplayer checks on their production paths. Compare the actual title for every verified Playground projection and registered fixed production fixture, regardless of entry point. Hide only genuinely random fields in live journeys; use `randomText: 'hide'` under open sheets.
 - Keep test-ID exceptions local to existing measurements: reveal readiness, HUD fit, Decrypto pinned geometry, sheet scroll rows and avatar probes. Wait for avatar geometry and image decoding; do not hide clipping, missing assets or timeouts.
-- CI renders once. After shard, duplicate and missing checks, publish `visual-baselines` (full) or `visual-preview-candidates` (manual subset) before comparison. On drift inspect `visual-diff-review` and the [offline index](../docs/game-ui-mock-design.md#visual-preview-ci); on render failure inspect the shard. A subset never replaces PR/main CI.
+- CI renders once. After shard, duplicate and missing checks, publish `visual-baselines` (full) or `visual-preview-candidates` (manual subset) before comparison. Review `visual-diff-review` through [Playground CI review](../docs/game-ui-mock-design.md#本地预览与清单) by default; the offline index is a backup. On render failure inspect the shard. A subset never replaces PR/main CI.
 - Follow [Visual Preview CI](../docs/game-ui-mock-design.md#visual-preview-ci) for approval, candidate reuse and regeneration limits. Never hand-edit baselines to pass. Include before/after evidence.
 
 ## Investigate a failure

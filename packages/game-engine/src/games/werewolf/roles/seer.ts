@@ -11,7 +11,7 @@ import {
 const COPY = defineCopy({
   name: '预言家',
   shortName: '预',
-  description: '每晚可查验一名玩家的阵营，获知其是好人还是狼人',
+  description: '每晚可查验一名其他玩家，获知其查验结果为好人还是狼人',
   action: '查验',
   resultTitle: '查验结果',
 });

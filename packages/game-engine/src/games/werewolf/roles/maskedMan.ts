@@ -7,9 +7,10 @@ const COPY = defineCopy({
   name: '蒙面人',
   shortName: '蒙',
   description:
-    '首次在夜晚因狼人袭击、毒杀或摄梦连带受到致命伤害时负伤免死，转为负伤状态而非出局；进入负伤状态后，于下一次白天自己发言结束后强制出局',
-  triggerText: '首次在夜晚因狼人袭击、毒杀或摄梦连带受到致命伤害时负伤免死，转为负伤状态而非出局',
-  restrictionText: '进入负伤状态后，于下一次白天自己发言结束后强制出局',
+    '首次在夜间因狼人袭击、毒杀或摄梦连带即将出局时，你不会立即出局，而是进入负伤状态；进入负伤状态后，你将在下一个白天自己的发言结束时强制出局；负伤免死整局只能触发一次',
+  passiveText: '首次在夜间因狼人袭击、毒杀或摄梦连带即将出局时，你不会立即出局，而是进入负伤状态',
+  triggerText: '进入负伤状态后，你将在下一个白天自己的发言结束时强制出局',
+  restrictionText: '负伤免死整局只能触发一次',
   viewLabel: '查看负伤状态',
   viewPrompt: '请在自己发言结束后再查看',
   viewTitle: '负伤状态',
@@ -32,7 +33,11 @@ export const maskedMan = createPassiveRole(
     shortName: COPY.shortName,
     emoji: '🥷',
     description: COPY.description,
-    sections: { trigger: COPY.triggerText, restriction: COPY.restrictionText },
+    sections: {
+      passive: COPY.passiveText,
+      trigger: COPY.triggerText,
+      restriction: COPY.restrictionText,
+    },
     tags: ['immune'],
   },
   {
