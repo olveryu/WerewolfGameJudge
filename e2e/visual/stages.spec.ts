@@ -184,6 +184,8 @@ test.describe('Visual — relay stages', () => {
       await enterFixtureRoom(page, 'pictionary', roomReference('pictionary', `ref-${screen}`));
       await expect(page.getByTestId(ready)).toBeVisible();
       await expect(page.getByTestId(TESTIDS.pictionaryDrawingImage)).toHaveCount(drawings);
+      if (screen === 'prompt-ready')
+        await expect(page.getByTestId(TESTIDS.pictionaryTextInput)).toHaveValue('第1棒·阿杰的文字');
       await expectDrawingsDecoded(page);
       await expectPage(page, `pictionary-${screen}`, {
         avatars: true,
@@ -208,6 +210,10 @@ test.describe('Visual — relay stages', () => {
       const { page } = app;
       await enterFixtureRoom(page, 'storyrelay', roomReference('storyrelay', `ref-${screen}`));
       await expect(page.getByTestId(ready)).toBeVisible();
+      if (screen === 'write-ready')
+        await expect(page.getByTestId(TESTIDS.storyRelayEditor)).toHaveValue(
+          '第2棒·阿杰写下的段落',
+        );
       await expectPage(page, `storyrelay-${screen}`, { avatars: true });
     });
   }

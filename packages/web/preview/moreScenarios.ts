@@ -182,7 +182,7 @@ const drawGuess = enginePreview(
   ],
   (state) => timedStage(state.gameType, state.phase),
 );
-const pictionary = enginePreview(
+export const pictionary = enginePreview(
   pictionaryEngine,
   PICTIONARY_STATE_CODEC,
   [
