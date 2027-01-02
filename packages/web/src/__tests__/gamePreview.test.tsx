@@ -136,23 +136,38 @@ describe('offline game preview', () => {
       'fixture',
       0,
     );
-    const submit = (seat: number) => {
+    const dispatchTask = (seat: number, action: 'ready' | 'submit') => {
       const task = getStoryRelayTaskForSeat(initial, seat);
       if (!task) throw new Error('missing task');
       const { stepIndex, roundId, chainId } = task;
       return session.dispatch(
-        { type: 'storyrelay.text.submit', stepIndex, roundId, chainId, text: `第${seat + 1}段` },
+        action === 'ready'
+          ? { type: 'storyrelay.task.ready', stepIndex, roundId, ready: true }
+          : {
+              type: 'storyrelay.text.submit',
+              stepIndex,
+              roundId,
+              chainId,
+              text: `第${seat + 1}段`,
+            },
         { kind: 'user', userId: seat === 0 ? initial.hostUserId : `u${seat}` },
         null,
       );
     };
-    for (const seat of initial.seatOrder) expect(submit(seat).kind).toBe('committed');
-    expect(session.read().state.readySeats).toHaveLength(4);
-    session.advance();
+    expect(dispatchTask(0, 'submit').kind).toBe('rejected');
+    for (const seat of initial.seatOrder) {
+      expect(session.read().state.collecting).toBe(false);
+      expect(dispatchTask(seat, 'ready').kind).toBe('committed');
+    }
+    expect(session.read().state.collecting).toBe(true);
+    expect(session.read().state.readySeats).toHaveLength(0);
+    for (const seat of initial.seatOrder) {
+      expect(dispatchTask(seat, 'submit').kind).toBe('committed');
+    }
     expect(session.read().state.phase).toBe('transition');
     session.advance();
     expect(session.read().state.stepIndex).toBe(1);
-    expect(submit(0).kind).toBe('rejected');
+    expect(dispatchTask(0, 'submit').kind).toBe('rejected');
     expect(initial.readySeats).toHaveLength(0);
   });
   it('lets a member retry a failed join without reconnecting', async () => {
