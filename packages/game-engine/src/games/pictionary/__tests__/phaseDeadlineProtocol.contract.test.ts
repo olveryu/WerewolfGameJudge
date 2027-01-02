@@ -86,7 +86,10 @@ function makeSession(hostUserId = 'user-0'): PhaseDeadlineSession {
   }
   send({ type: 'pictionary.game.begin' }, hostUserId);
   for (let seat = 0; seat < 4; seat++)
-    attempt({ type: 'pictionary.task.empty.submit' }, userContext(`user-${seat}`, null, 1000));
+    attempt(
+      { type: 'pictionary.task.ready', roundId: state.roundId!, stepIndex: 0, ready: true },
+      userContext(`user-${seat}`, null, 1000),
+    );
   const armedPhase = state.phase;
 
   const expireSettle = (context: CommandContext) => {
@@ -109,7 +112,7 @@ function makeSession(hostUserId = 'user-0'): PhaseDeadlineSession {
       if (state.deadlineAt === null) throw new Error('Expected an armed deadline');
       return state.deadlineAt;
     },
-    hasAdvanced: () => state.phase !== armedPhase,
+    hasAdvanced: () => state.phase !== armedPhase || state.collecting,
   };
 }
 
@@ -189,7 +192,10 @@ describe('pictionary.phase.retrySettle (host self-rescue)', () => {
     const begun = attempt({ type: 'pictionary.game.begin' }, userContext('user-0', null, 1000));
     if (begun.kind === 'reject') throw new Error(`rejected: ${begun.reason}`);
     for (let seat = 0; seat < 4; seat++)
-      attempt({ type: 'pictionary.task.empty.submit' }, userContext(`user-${seat}`, null, 1000));
+      attempt(
+        { type: 'pictionary.task.ready', roundId: state.roundId!, stepIndex: 0, ready: true },
+        userContext(`user-${seat}`, null, 1000),
+      );
   });
 
   it('rejects the host before the deadline', () => {
@@ -222,14 +228,14 @@ describe('pictionary.phase.retrySettle (host self-rescue)', () => {
   it('settles the phase for the host after the deadline', () => {
     const armedPhase = state.phase;
     expect(retry('user-0', null, deadlineAt()).kind).toBe('commit');
-    expect(state.phase).not.toBe(armedPhase);
+    expect(state).toMatchObject({ phase: armedPhase, collecting: true });
   });
 
   it('is a no-op once the phase has advanced', () => {
     const armedPhase = state.phase;
     const armedDeadline = deadlineAt();
     expect(retry('user-0', null, armedDeadline).kind).toBe('commit');
-    expect(state.phase).not.toBe(armedPhase);
+    expect(state).toMatchObject({ phase: armedPhase, collecting: true });
     expect(retry('user-0', null, armedDeadline + 1_000).kind).toBe('reject');
   });
 

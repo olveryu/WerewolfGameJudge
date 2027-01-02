@@ -89,14 +89,30 @@ it('hides but preserves the bank preference across free mode', async () => {
   });
 });
 
+it('keeps an immediate handoff distinct from an unlimited leg', async () => {
+  const { session, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);
+  fireEvent.click(screen.getByRole('button', { name: '每棒间隔 0 秒' }));
+  fireEvent.click(screen.getByRole('button', { name: '揭晓后停留 7 秒' }));
+  fireEvent.click(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay')));
+  await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  expect(session.dispatch.mock.calls[0]?.[0]).toMatchObject({
+    config: {
+      stageLimitSeconds: null,
+      transitionDurationSeconds: 0,
+      galleryItemDurationSeconds: 7,
+    },
+  });
+});
+
 it('saves the enabled leg limit in the existing room and closes the dialog', async () => {
   const { session, onClose } = renderDialog(DEFAULT_STORY_RELAY_CONFIG);
   fireEvent.click(screen.getByRole('button', { name: '每棒限时 60 秒' }));
+  fireEvent.click(screen.getByRole('button', { name: '每棒间隔 7 秒' }));
   fireEvent.click(screen.getByTestId(TESTIDS.gameConfigSubmit('storyrelay')));
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   expect(session.dispatch).toHaveBeenCalledOnce();
   expect(session.dispatch.mock.calls[0]?.[0]).toMatchObject({
-    config: { stageLimitSeconds: 60 },
+    config: { stageLimitSeconds: 60, transitionDurationSeconds: 7 },
   });
 });
 

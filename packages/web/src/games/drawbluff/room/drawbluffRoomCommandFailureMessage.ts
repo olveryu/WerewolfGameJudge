@@ -19,7 +19,7 @@ import {
 /** 把房间命令的失败原因翻译成用户可读的中文。 */
 export const getDrawbluffRoomCommandFailureMessage = createRoomCommandFailureMessage<DrawbluffView>(
   {
-    [DRAWBLUFF_REASONS.config]: '配置无效，请检查人数、轮数和阶段限时',
+    [DRAWBLUFF_REASONS.config]: '配置无效，请检查人数、轮数和各阶段限时',
     [DRAWBLUFF_REASONS.phase]: ROOM_COMMAND_FAILURE_WRONG_PHASE,
     [DRAWBLUFF_REASONS.deadline]: '本阶段已截止，无法修改',
     [DRAWBLUFF_REASONS.notHostStart]: '只有房主可以开始游戏',
@@ -32,7 +32,6 @@ export const getDrawbluffRoomCommandFailureMessage = createRoomCommandFailureMes
     [DRAWBLUFF_REASONS.alreadySubmitted]: '你已经提交过了',
     [DRAWBLUFF_REASONS.answerEmpty]: '请输入答案',
     [DRAWBLUFF_REASONS.answerTooLong]: '答案不能超过32个字',
-    [DRAWBLUFF_REASONS.answerDuplicate]: '答案重复，请换一个',
     [DRAWBLUFF_REASONS.optionInvalid]: '选项已失效，请重新选择',
     [DRAWBLUFF_REASONS.ownAnswer]: '不能选择自己写的答案',
     [DRAWBLUFF_REASONS.alreadyReacted]: '每幅画只能送一次互动',

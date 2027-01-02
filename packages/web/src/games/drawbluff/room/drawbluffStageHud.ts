@@ -60,6 +60,23 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
     ? requireDrawbluffArtistSeat(match)
     : null;
   const { stage } = match;
+  if (stage === 'voting') {
+    const labels = DRAWBLUFF_SUBMISSION_LABELS.voting;
+    return {
+      chipLabel: `${labels.done} ${match.voteCount}/${match.voterCount}`,
+      illustrated: true,
+      progressArt: HAND_IN_ART.voting,
+      settlementSeconds: match.voteCount === match.voterCount ? input.remainingSeconds : null,
+      settlementVerb: '揭晓',
+      title: ROSTER_TITLE,
+      sections: {
+        kind: 'progress',
+        groupTitles: { acting: ARTIST_GROUP_TITLE, pending: IDLE_LABEL, done: IDLE_LABEL },
+        actingSeat,
+      },
+      pendingLabel: IDLE_LABEL,
+    };
+  }
   if (!isDrawbluffSubmissionStage(stage)) {
     const groups = groupRoomStageRoster(seats, { actingSeat, pendingLabel: IDLE_LABEL });
     const total = groups.acting.length + groups.pending.length + groups.done.length;
@@ -75,16 +92,18 @@ function createRoster(input: DrawbluffStageHudInput): RoomStageRosterModel {
       pendingLabel: IDLE_LABEL,
     };
   }
-  const labels = DRAWBLUFF_SUBMISSION_LABELS[stage];
+  const labels = match.collecting
+    ? { done: '已收稿', pending: '待收稿', pendingGroup: '待收稿', doneGroup: '已收稿' }
+    : DRAWBLUFF_SUBMISSION_LABELS[stage];
   const { done, total } = submissionCount(
     groupRoomStageRoster(seats, { actingSeat, pendingLabel: labels.pending }),
   );
   return {
-    chipLabel: `${labels.done} ${done}/${total}`,
+    chipLabel: `${match.collecting ? '已收' : labels.done} ${done}/${total}`,
     illustrated: true,
     progressArt: HAND_IN_ART[stage],
     settlementSeconds: done === total ? input.remainingSeconds : null,
-    settlementVerb: stage === 'voting' ? '揭晓' : '结算',
+    settlementVerb: '结算',
     title: ROSTER_TITLE,
     sections: {
       kind: 'progress',
@@ -107,8 +126,7 @@ export function createDrawbluffStageHud(input: DrawbluffStageHudInput): RoomStag
     input.stageLimitSeconds !== null &&
     input.remainingSeconds !== null &&
     roster.settlementSeconds === null &&
-    isDrawbluffSubmissionStage(stage) &&
-    stage !== 'wordSelect';
+    isDrawbluffSubmissionStage(stage);
   return {
     chips: [
       { key: 'progress', label: progressLabel(input.match), detail: null, tone: 'neutral' },

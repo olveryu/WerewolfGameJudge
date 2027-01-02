@@ -100,7 +100,8 @@ function FakeAnswers({ answers }: { readonly answers: readonly DrawingFake[] }) 
           <div className="drawing-author">
             <Brush />
             <span className="visually-hidden">作者</span>
-            {fake.author.displayName}
+            {fake.authors.map((author) => author.displayName).join('、')}
+            {fake.authors.length > 1 ? '（每人）' : ''}
           </div>
           <div className="drawing-fooled">
             <span className="visually-hidden">骗到</span>
@@ -129,6 +130,7 @@ function BallotResult({ result, live }: { readonly result: Ballot; readonly live
           : correct.map((person) => (
               <span key={person.seat}>
                 <bdi>{person.displayName}</bdi> 猜中 +{formatRankingNumber(result.base)}
+                {person.direct > 0 && ` · 神猜 +${formatRankingNumber(person.direct)}`}
                 {person.bonus > 0 && ` · 连猜 +${formatRankingNumber(person.bonus)}`}
               </span>
             ))}
@@ -167,7 +169,14 @@ function BallotResult({ result, live }: { readonly result: Ballot; readonly live
           )}
         </>
       )}
-      {unpicked > 0 && <div className="drawing-unpicked">{unpicked} 条假答案没人选</div>}
+      {unpicked.length > 0 && (
+        <div className="drawing-unpicked">{unpicked.length} 条假答案没人选</div>
+      )}
+      {unpicked.map((fake) => (
+        <div className="drawing-unpicked" key={fake.id}>
+          {fake.text} · {fake.authors.map((author) => author.displayName).join('、')} · 0 分
+        </div>
+      ))}
     </>
   );
 }

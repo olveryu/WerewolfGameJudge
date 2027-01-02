@@ -1,8 +1,9 @@
-/** Pure per-drawing scoring rules. A null author identifies the true answer. */
+/** The truth has no bluff authors. */
 
 export const DRAWBLUFF_ANSWER_MAX_LENGTH = 32;
 export const DRAWBLUFF_POINTS = {
   correct: 1000,
+  direct: 500,
   artist: 1000,
   bluff: 500,
   streak: 250,
@@ -11,7 +12,7 @@ export const DRAWBLUFF_POINTS = {
 
 export interface DrawbluffScoringOption {
   readonly id: string;
-  readonly authorSeat: number | null;
+  readonly authorSeats: readonly number[];
 }
 
 export interface DrawbluffVote {
@@ -26,13 +27,18 @@ export interface DrawbluffDrawingScore {
   readonly fooledBySeat: Readonly<Record<number, number>>;
 }
 
-/** Reject exact duplicates without revealing whether the conflict is the real answer. */
-export function isDuplicateDrawbluffAnswer(
-  answer: string,
-  truth: string,
-  submittedAnswers: readonly string[],
-): boolean {
-  return answer === truth || submittedAnswers.includes(answer);
+/** Never award a point for the sole remaining choice. */
+export function canVoteDrawbluff(
+  seat: number,
+  artistSeat: number,
+  direct: readonly number[],
+  choices: readonly DrawbluffScoringOption[],
+) {
+  return (
+    seat !== artistSeat &&
+    !direct.includes(seat) &&
+    choices.filter((choice) => !choice.authorSeats.includes(seat)).length >= 2
+  );
 }
 
 function addSeatValue(values: Record<number, number>, seat: number, amount: number): void {
@@ -50,6 +56,7 @@ export function scoreDrawbluffDrawing(input: {
   readonly artistSeat: number;
   readonly options: readonly DrawbluffScoringOption[];
   readonly votes: readonly DrawbluffVote[];
+  readonly directSeats: readonly number[];
   readonly streaks: Readonly<Record<number, number>>;
 }): DrawbluffDrawingScore {
   const seats = new Set(input.seats);
@@ -62,14 +69,11 @@ export function scoreDrawbluffDrawing(input: {
   }
   const guessers = input.seats.filter((seat) => seat !== input.artistSeat);
   const byId = new Map(input.options.map((option) => [option.id, option]));
-  const authors = input.options
-    .map((option) => option.authorSeat)
-    .filter((seat): seat is number => seat !== null);
+  const authors = [...input.directSeats, ...input.options.flatMap((option) => option.authorSeats)];
   if (
-    authors.length === 0 ||
     byId.size !== input.options.length ||
     input.options.some((option) => option.id.length === 0) ||
-    input.options.filter((option) => option.authorSeat === null).length !== 1 ||
+    input.options.filter((option) => option.authorSeats.length === 0).length !== 1 ||
     new Set(authors).size !== authors.length ||
     authors.some((seat) => !guessers.includes(seat))
   ) {
@@ -80,7 +84,10 @@ export function scoreDrawbluffDrawing(input: {
     input.votes.some((vote) => {
       const option = byId.get(vote.optionId);
       return (
-        !guessers.includes(vote.seat) || option === undefined || option.authorSeat === vote.seat
+        !guessers.includes(vote.seat) ||
+        option === undefined ||
+        option.authorSeats.includes(vote.seat) ||
+        !canVoteDrawbluff(vote.seat, input.artistSeat, input.directSeats, input.options)
       );
     })
   ) {
@@ -100,10 +107,13 @@ export function scoreDrawbluffDrawing(input: {
     fooledBySeat[seat] = 0;
   }
   const correctSeats: number[] = [];
-  for (const vote of input.votes) {
+  const truth = input.options.find((choice) => !choice.authorSeats.length);
+  if (!truth) throw new Error('Missing Drawbluff truth');
+  const guesses = input.directSeats.map((seat) => ({ seat, optionId: truth.id }));
+  for (const vote of [...guesses, ...input.votes]) {
     const option = byId.get(vote.optionId);
     if (option === undefined) throw new Error('Drawbluff scoring option disappeared');
-    if (option.authorSeat === null) {
+    if (!option.authorSeats.length) {
       const streak = input.streaks[vote.seat];
       if (streak === undefined) throw new Error('Drawbluff scoring streak disappeared');
       const nextStreak = streak + 1;
@@ -112,14 +122,17 @@ export function scoreDrawbluffDrawing(input: {
         gains,
         vote.seat,
         DRAWBLUFF_POINTS.correct +
+          (input.directSeats.includes(vote.seat) ? DRAWBLUFF_POINTS.direct : 0) +
           Math.min((nextStreak - 1) * DRAWBLUFF_POINTS.streak, DRAWBLUFF_POINTS.streakLimit),
       );
       addSeatValue(gains, input.artistSeat, DRAWBLUFF_POINTS.artist);
       correctSeats.push(vote.seat);
     } else {
       streaks[vote.seat] = 0;
-      addSeatValue(gains, option.authorSeat, DRAWBLUFF_POINTS.bluff);
-      addSeatValue(fooledBySeat, option.authorSeat, 1);
+      for (const author of option.authorSeats) {
+        addSeatValue(gains, author, DRAWBLUFF_POINTS.bluff);
+        addSeatValue(fooledBySeat, author, 1);
+      }
     }
   }
   return { gains, streaks, correctSeats, fooledBySeat };

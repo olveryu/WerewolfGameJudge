@@ -230,13 +230,20 @@ async function submitAll(
     if (task === null) throw new Error('Expected current writing task');
     await send(
       stub,
-      {
-        type: 'storyrelay.text.submit',
-        roundId: task.roundId,
-        chainId: task.chainId,
-        stepIndex: task.stepIndex,
-        text: `step-${step}-seat-${seat}`,
-      },
+      state.collecting
+        ? {
+            type: 'storyrelay.text.submit',
+            roundId: task.roundId,
+            chainId: task.chainId,
+            stepIndex: task.stepIndex,
+            text: `step-${step}-seat-${seat}`,
+          }
+        : {
+            type: 'storyrelay.task.ready',
+            roundId: task.roundId,
+            stepIndex: task.stepIndex,
+            ready: true,
+          },
       seat === 0 ? null : seat,
     );
   }
@@ -249,6 +256,11 @@ async function settlePhase(
 ): Promise<StoryRelayState> {
   await fastForwardArmedDeadline(stub, settleKey(state), Date.now() - 1000);
   await fireAlarm(stub);
+  if (state.phase === 'answering') {
+    const locked = await readState(stub);
+    expect(locked).toMatchObject({ collecting: true, deadlineAt: null });
+    await submitAll(stub, locked, locked.stepIndex);
+  }
   return readState(stub);
 }
 
@@ -284,7 +296,17 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     await send(stub, { type: 'room.seat.fillBots' });
     const opening = await send(stub, { type: 'storyrelay.game.begin' });
     expect((await readSettleRow(stub, settleKey(opening)))?.available_at).toBe(opening.deadlineAt);
-    const transition = await settlePhase(stub, opening);
+    await fastForwardArmedDeadline(stub, settleKey(opening), Date.now() - 1000);
+    await fireAlarm(stub);
+    expect((await readState(stub)).collecting).toBe(true);
+    for (let seat = 0; seat < 4; seat += 1)
+      await send(stub, {
+        type: 'storyrelay.task.skip',
+        seat,
+        roundId: opening.roundId!,
+        stepIndex: 0,
+      });
+    const transition = await readState(stub);
     expect(transition.phase).toBe('transition');
     expect(transition.chains.map((chain) => chain.entries[0]?.kind)).toEqual(
       Array(4).fill('timeout'),
@@ -320,15 +342,14 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     await fireAlarm(stub);
 
     const settled = await readState(stub);
-    expect(settled.phase).toBe('transition');
-    expect(settled.deadlineAt).not.toBeNull();
+    expect(settled).toMatchObject({ collecting: true, deadlineAt: null });
     expect(await readSettleRow(stub, key)).toBeNull();
     const revisionAfter = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
     expect(revisionAfter).toBe((revisionBefore ?? 0) + 1);
 
     // A repeated alarm never settles twice.
     await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('transition');
+    expect((await readState(stub)).collecting).toBe(true);
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfter);
   });
 
@@ -353,14 +374,14 @@ describe('Story Relay scheduled settle (Durable Object)', () => {
     const stub = getStub();
     const armed = await armedAnsweringRoom(stub);
     const key = settleKey(armed);
-    await submitAll(stub, armed, 1);
+    expect(armed.chains.every((chain) => chain.entries.length === 0)).toBe(true);
     const updated = await readState(stub);
     expect(settleKey(updated)).toBe(key);
     expect((await readSettleRow(stub, key))?.available_at).toBe(armed.deadlineAt);
     const settled = await settlePhase(stub, updated);
     expect(settled.phase).toBe('transition');
     for (const chain of settled.chains)
-      expect(chain.entries).toMatchObject([{ text: `step-1-seat-${chain.originSeat}` }]);
+      expect(chain.entries).toMatchObject([{ text: `step-0-seat-${chain.originSeat}` }]);
   });
 
   it('settles the gallery cell on alarm and advances playback', async () => {

@@ -22,14 +22,14 @@ describe('PictionaryRoomSummary', () => {
       '成人内容',
       '每棒限时',
       '每棒间隔',
-      '揭晓停留',
+      '揭晓后停留',
     ]);
     expect(screen.getAllByRole('definition').map((definition) => definition.textContent)).toEqual([
       '8 棒',
       '正常',
       '关',
       '60 秒',
-      '5 秒',
+      '3 秒',
       '5 秒',
     ]);
     await user.click(screen.getByRole('button', { name: '收起配置' }));
@@ -46,6 +46,6 @@ describe('PictionaryRoomSummary', () => {
       />,
     );
 
-    expect(screen.getByText('揭晓停留').nextElementSibling).toHaveTextContent('7 秒');
+    expect(screen.getByText('揭晓后停留').nextElementSibling).toHaveTextContent('7 秒');
   });
 });

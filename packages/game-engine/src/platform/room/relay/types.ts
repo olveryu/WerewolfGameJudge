@@ -81,6 +81,7 @@ export interface RelayRoundSlice<TEntry> {
   readonly stepIndex: number;
   readonly deadlineAt: number | null;
   readonly readySeats: readonly number[];
+  readonly collecting: boolean;
   readonly chains: readonly RelayChain<TEntry>[];
   readonly gallery: RelayGalleryState | null;
 }
@@ -137,6 +138,7 @@ export interface RelayEventKit<
     gallery: RelayGalleryState | null,
   ): TEvent;
   entryAppended(chainId: string, entry: TEntry): TEvent;
+  progress(readySeats: readonly number[], collecting: boolean): TEvent;
   roundCompleted?(completedAt: number): TEvent;
   completionEffect(payload: TCompletionPayload): TEffect;
   /**

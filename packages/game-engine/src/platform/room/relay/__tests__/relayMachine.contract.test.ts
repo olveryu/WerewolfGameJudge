@@ -31,6 +31,11 @@ interface TestEntry {
 
 type TestEvent =
   | {
+      readonly type: 'progress';
+      readonly readySeats: readonly number[];
+      readonly collecting: boolean;
+    }
+  | {
       readonly type: 'phase.changed';
       readonly phase: RelayPhase;
       readonly stepIndex: number;
@@ -55,6 +60,7 @@ const REASONS = {
 function testKit(shape: RelayShape): RelayEventKit<TestEntry, TestEvent, TestEffect> {
   return {
     reasons: REASONS,
+    progress: (readySeats, collecting) => ({ type: 'progress', readySeats, collecting }),
     shape,
     revealDuration: (entry) => relayTextRevealDuration(entry.text),
     commit: (events, effects = []) => commit({ events, effects }),
@@ -119,6 +125,7 @@ describe('relay task projection contract', () => {
     stepIndex: 2,
     deadlineAt: null,
     readySeats: [],
+    collecting: false,
     chains: [0, 1, 2, 3].map((chainIndex) => ({
       id: `chain-${chainIndex}`,
       originSeat: chainIndex,
@@ -168,6 +175,7 @@ describe('relay gallery contract', () => {
       stepIndex: 3,
       deadlineAt,
       readySeats: [],
+      collecting: false,
       chains: [0, 1, 2, 3].map((index) => ({
         id: `chain-${index}`,
         originSeat: index,

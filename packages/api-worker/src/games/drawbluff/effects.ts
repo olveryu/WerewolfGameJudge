@@ -39,7 +39,8 @@ export const drawbluffEffectSchema: z.ZodType<DrawbluffEffect> = z.union([
     type: z.literal('drawbluff.settle.due'),
     payload: z.strictObject({
       gameSequence: z.int().positive(),
-      phase: z.enum(['drawing', 'writing', 'voting']),
+      phase: z.enum(['wordSelect', 'drawing', 'writing', 'voting']),
+      stepIndex: z.int().nonnegative(),
       round: z.int().positive(),
       deadlineAt: z.int().nonnegative(),
     }),
@@ -78,6 +79,7 @@ const handleSettle = createSettleDueHandler<
     gameSequence === pin.gameSequence &&
     match?.stage === pin.phase &&
     match.round === pin.round &&
+    match.pictureIndex === pin.stepIndex &&
     match.deadlineAt === pin.deadlineAt,
 });
 

@@ -17,6 +17,7 @@ import {
 } from '../../platform/room/phaseDeadline';
 import { buildRelayChains, buildRelayParticipants } from '../../platform/room/relay/assignment';
 import { openRelayStage } from '../../platform/room/relay/stage';
+import { decideRelayProgress } from '../../platform/room/relay/tasks';
 import { relayDealEffect, relayDealRejection } from '../../platform/room/relay/words';
 import { findRosterSeatByUserId } from '../../platform/room/seating';
 import type { PictionaryCommand } from './commands/types';
@@ -36,9 +37,11 @@ import {
   appendPictionaryExternalEntry,
   controlPictionaryGallery,
   createPictionaryAssignment,
+  createPictionaryRelayKit,
   decidePictionaryTask,
   expirePictionaryPhase,
   resolvePictionaryDrawingGate,
+  toPictionaryRelaySlice,
 } from './domain/relay';
 import { decidePictionaryRoom } from './domain/seating';
 import { getPictionaryTaskForSeat } from './domain/visibility';
@@ -258,6 +261,7 @@ function createInitialPictionaryState(
     stepIndex: -1,
     deadlineAt: null,
     readySeats: [],
+    collecting: false,
     reservations: [],
     chains: [],
     gallery: null,
@@ -326,6 +330,21 @@ export function decidePictionaryCommand(
         ? commitPictionary([{ type: 'pictionary.words.unavailable' }])
         : createRound(state, context, command.roundId, command.words);
     }
+    case 'pictionary.task.ready':
+    case 'pictionary.task.skip':
+      return decideRelayProgress(
+        createPictionaryRelayKit(state),
+        toPictionaryRelaySlice(state),
+        command,
+        context,
+        (authorSeat) => ({
+          kind: 'missed' as const,
+          id: `pictionary-missed:${context.commandId}`,
+          authorSeat,
+          expectedKind: getPictionaryExpectedKind(state.stepIndex),
+          timedOut: true as const,
+        }),
+      );
     case 'pictionary.task.empty.submit':
     case 'pictionary.text.submit':
       return decidePictionaryTask(state, command, context);

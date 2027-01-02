@@ -9,7 +9,7 @@ import { relayAuthor, type RelayLeg, type RelayWork } from '@/features/room/mode
 
 /** A blank hand-off, as the gallery and the review print it. */
 export function storyRelayBlankText(kind: 'empty' | 'timeout') {
-  return kind === 'timeout' ? '超时未提交' : '（空白）';
+  return kind === 'timeout' ? '未提交' : '（空白）';
 }
 
 /** Reveals only the monotonic server-authorized prefix, or the complete terminal fragments. */

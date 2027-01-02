@@ -18,6 +18,18 @@ type PictionaryRoomCommand =
   RoomSeatCommand<PictionarySeatProfile> | RoomProfileUpdateCommand<PictionaryProfileUpdate>;
 
 export type PictionaryCommandInput =
+  | {
+      readonly type: 'pictionary.task.ready';
+      readonly roundId: string;
+      readonly stepIndex: number;
+      readonly ready: boolean;
+    }
+  | {
+      readonly type: 'pictionary.task.skip';
+      readonly roundId: string;
+      readonly stepIndex: number;
+      readonly seat: number;
+    }
   | PictionaryRoomCommand
   | { readonly type: 'pictionary.config.update'; readonly config: PictionaryConfig }
   | { readonly type: 'pictionary.game.begin' }

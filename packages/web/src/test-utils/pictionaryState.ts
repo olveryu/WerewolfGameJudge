@@ -34,7 +34,7 @@ export interface PictionaryTestRound {
   readonly missedSeats?: readonly (readonly number[])[];
   readonly stopAt?: {
     readonly stepIndex: number;
-    readonly phase: 'dealing' | 'answering' | 'countdown' | 'transition' | 'gallery';
+    readonly phase: 'dealing' | 'answering' | 'countdown' | 'collecting' | 'transition' | 'gallery';
   };
 }
 
@@ -184,9 +184,30 @@ export function playPictionaryTestRound(round: PictionaryTestRound = {}): Pictio
   };
   for (let stepIndex = 0; stepIndex < stepCount; stepIndex += 1) {
     if (isStopAt(stepIndex, 'answering')) return read();
-    for (let seat = 0; seat < numberOfPlayers; seat += 1) handIn(stepIndex, seat);
+    const roundId = read().roundId;
+    if (!roundId) throw new Error('Missing Pictionary fixture round');
+    for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+      if (round.timedOutSeats?.[stepIndex]?.includes(seat)) continue;
+      apply(
+        { type: 'pictionary.task.ready', roundId, stepIndex, ready: true },
+        {
+          actor: { kind: 'user', userId: seat === 0 ? HOST_USER_ID : `u${seat}` },
+          controlledSeat: null,
+          ...execution(),
+        },
+      );
+    }
     if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'countdown') return read();
     settle();
+    if (round.stopAt?.stepIndex === stepIndex && round.stopAt.phase === 'collecting') return read();
+    for (let seat = 0; seat < numberOfPlayers; seat += 1) {
+      if (round.timedOutSeats?.[stepIndex]?.includes(seat))
+        apply(
+          { type: 'pictionary.task.skip', roundId, stepIndex, seat },
+          { actor: { kind: 'user', userId: HOST_USER_ID }, controlledSeat: null, ...execution() },
+        );
+      else handIn(stepIndex, seat);
+    }
     if (isStopAt(stepIndex, 'transition')) return read();
     settle();
   }

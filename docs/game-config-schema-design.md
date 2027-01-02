@@ -206,9 +206,9 @@ export function isValidConfig<TConfig extends object>(schema, config): boolean;
 
 `count` 字段校验 `typeof number` + `Number.isSafeInteger` + 闭区间；`choice` / `duration` 校验值 ∈ options/values；`choiceSet` 校验值是非空、不重复、按 `options` 顺序排列的数组，且每项 ∈ options；`fixed` 校验全等；`toggle` 校验 `typeof === 'boolean'`。
 
-画画接龙、轮流讲故事、画里有话共用 `stageLimitField`（`kind: 'stageLimit'`）。`stageLimitSeconds` 默认为 `null`，对应滑条最左侧的「不限时」，右侧可选 30–180 秒的整数。每棒或每阶段独立计时，全员交齐只会将截止时间提前到最多 5 秒后，不会延长原时限。
+画画接龙、轮流讲故事各有一项 `stageLimitSeconds`，画里有话分别使用 `drawingLimitSeconds`、`writingLimitSeconds`、`votingLimitSeconds`。五项限时共用 `stageLimitField`（`kind: 'stageLimit'`），默认 `null`，对应滑条最左侧的「不限时」，右侧可选 30–180 秒的整数。每棒或每阶段独立计时。不限时或原截止前全员准备（投票阶段为投齐）后，另计完整 5 秒取代原截止，修改不重置；例如第 177 秒齐则第 182 秒锁定。未齐自然到期则直接锁定。画里有话选题固定 15 秒，不在设置中。
 
-三项限时和两款接龙的四项间隔、停留设置共用 `GameSettingsDuration`，标题右侧显示减键、当前值和加键，下方是可点刻度的滑条。限时每 30 秒一处刻度，松手时距刻度不超过 2 秒则吸附；加减键和方向键在不限时与 30 秒之间直接切换，在计时区逐秒调整，不吸附。短时设置按 `duration.values` 等距排列，每次加减一个档位。揭晓后停留仅选 3、5、7、10 秒，默认 5 秒，播放时房主仍可暂停。
+五项限时加两款接龙各自的每棒间隔 `transitionDurationSeconds` 和揭晓后停留 `galleryItemDurationSeconds`，共九项设置共用 `GameSettingsDuration`。标题右侧显示减键、当前值和加键，下方是可点刻度的滑条。限时每 30 秒一处刻度，松手时距刻度不超过 2 秒则吸附；加减键和方向键在不限时与 30 秒之间直接切换，在计时区逐秒调整，不吸附。短时设置按 `duration.values` 等距排列，每次加减一个档位。每棒间隔可选 0、3、5、7、10 秒，默认 3 秒；揭晓后停留仅选 3、5、7、10 秒，默认 5 秒，播放时房主仍可暂停。
 
 「成人内容」开关下说明可能抽到的题材，包括性暗示、暴力和黑帮犯罪。说明仅针对系统抽题，实际题目由后台分类决定。
 

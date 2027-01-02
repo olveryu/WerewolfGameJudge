@@ -139,6 +139,9 @@ const cases = {
         [
           'prompt',
           'prompt-ready',
+          'bank-prompt',
+          'bank-collecting',
+          'collecting',
           'draw',
           'guess',
           'guess-missed',
@@ -156,8 +159,12 @@ const cases = {
       (
         [
           'write-open',
+          'bank-open',
+          'bank-finalizing',
+          'bank-collecting',
           'write-ending',
           'write-ready',
+          'collecting',
           'countdown',
           'transition',
           'transition-last',

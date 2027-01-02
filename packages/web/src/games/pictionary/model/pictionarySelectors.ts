@@ -14,7 +14,7 @@ import { relayAuthor, type RelayLeg, type RelayWork } from '@/features/room/mode
 
 /** A missed relay leg, as the gallery and the review print it. */
 export function pictionaryMissedText(entry: PictionaryMissedEntry) {
-  return entry.timedOut ? '超时未提交' : '这一棒交了空白';
+  return entry.timedOut ? '未提交' : '这一棒交了空白';
 }
 
 export function pictionaryAlbum(

@@ -77,6 +77,13 @@ it('persists 400 maximum-length paragraphs and replays the final receipt without
     '\u20dd',
   );
   for (let stepIndex = 0; stepIndex < STORY_RELAY_MAX_PLAYERS; stepIndex += 1) {
+    for (let seat = 0; seat < STORY_RELAY_MAX_PLAYERS; seat += 1)
+      await send(
+        { type: 'storyrelay.task.ready', roundId: state.roundId!, stepIndex, ready: true },
+        seat,
+      );
+    await advancePhaseViaAlarm();
+    expect(state.collecting).toBe(true);
     for (let seat = 0; seat < STORY_RELAY_MAX_PLAYERS; seat += 1) {
       const task = getStoryRelayTaskForSeat(state, seat);
       if (task === null) throw new Error('Expected current writing task');

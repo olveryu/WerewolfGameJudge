@@ -90,7 +90,22 @@ function createBotRound(): PictionaryState {
     userContext('host'),
   );
   state = dispatch(state, { type: 'room.seat.fillBots' }, userContext('host'));
-  return dispatch(state, { type: 'pictionary.game.begin' }, userContext('host'));
+  return lock(dispatch(state, { type: 'pictionary.game.begin' }, userContext('host')));
+}
+
+function lock(state: PictionaryState) {
+  for (let seat = 0; seat < state.config.numberOfPlayers; seat++)
+    state = dispatch(
+      state,
+      {
+        type: 'pictionary.task.ready',
+        roundId: state.roundId!,
+        stepIndex: state.stepIndex,
+        ready: true,
+      },
+      userContext('host', seat === getPictionaryUserSeat(state, 'host') ? null : seat),
+    );
+  return expireCurrentPhase(state);
 }
 
 function advanceToDrawingCollection(state: PictionaryState): PictionaryState {
@@ -108,7 +123,7 @@ function advanceToDrawingCollection(state: PictionaryState): PictionaryState {
     { type: 'pictionary.phase.settleExpired' },
     systemContext(nextState.deadlineAt),
   );
-  nextState = expireCurrentPhase(nextState);
+  nextState = lock(nextState);
   expect(nextState.phase).toBe('answering');
   expect(getPictionaryExpectedKind(nextState.stepIndex)).toBe('drawing');
   return nextState;
@@ -222,11 +237,11 @@ describe('Pictionary bot control', () => {
     );
     state = dispatch(state, { type: 'room.seat.fillBots' }, userContext('host'));
     state = dispatch(state, { type: 'pictionary.game.begin' }, userContext('host'));
+    state = lock(state);
 
     for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
       state = dispatch(state, { type: 'pictionary.task.empty.submit' }, userContext('host', seat));
     }
-    state = expireCurrentPhase(state);
     expect(state.phase).toBe('transition');
     state = expireCurrentPhase(state);
 

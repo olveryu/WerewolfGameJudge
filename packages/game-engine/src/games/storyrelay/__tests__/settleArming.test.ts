@@ -128,6 +128,20 @@ function driver(options: DriverOptions = {}) {
     expectPinMatchesState,
     submitAll(step: number) {
       let last: StoryRelayDecision | null = null;
+      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
+        last = send(
+          {
+            type: 'storyrelay.task.ready',
+            roundId: taskIdentity(seat).roundId,
+            stepIndex: step,
+            ready: true,
+          },
+          seat === 0 ? null : seat,
+        );
+      return last!;
+    },
+    receiveAll(step: number) {
+      let last: StoryRelayDecision | null = null;
       for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
         last = send(
           {
@@ -156,13 +170,14 @@ function driver(options: DriverOptions = {}) {
     playStep(step: number) {
       this.submitAll(step);
       this.expireSettle();
+      this.receiveAll(step);
       return this.expireSettle();
     },
   };
 }
 
 describe('Story Relay settle arming', () => {
-  it('starts timing only after the deal, then advances even if nobody ever submits', () => {
+  it('starts timing after the deal and only advances after explicit skips for missing seats', () => {
     const session = driver({ stageLimitSeconds: 30, wordSource: 'normal' });
     expect(session.settleOf(session.begin())).toHaveLength(0);
     session.setNow(12_000);
@@ -178,7 +193,15 @@ describe('Story Relay settle arming', () => {
     );
     for (let step = 0; step < NUMBER_OF_PLAYERS; step += 1) {
       expect(session.state.deadlineAt).toBe(session.now + 30_000);
-      session.expectPinMatchesState(session.expireSettle());
+      expect(session.settleOf(session.expireSettle())).toHaveLength(0);
+      expect(session.state.collecting).toBe(true);
+      for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1) {
+        const skipped = session.decide(
+          { type: 'storyrelay.task.skip', roundId: session.state.roundId!, stepIndex: step, seat },
+          { ...session.systemContext(), actor: { kind: 'user', userId: 'host' } },
+        );
+        if (seat === NUMBER_OF_PLAYERS - 1) session.expectPinMatchesState(skipped);
+      }
       expect(session.state.phase).toBe('transition');
       expect(getStoryRelayTaskForSeat(session.state, 0)?.isSubmitted).toBe(false);
       for (const chain of session.state.chains) {
@@ -189,17 +212,22 @@ describe('Story Relay settle arming', () => {
     expect(session.state.phase).toBe('gallery');
   });
 
-  it('shortens early completion but never extends a near deadline', () => {
+  it('replaces the original deadline with a complete five seconds even near expiry', () => {
     const session = driver({ stageLimitSeconds: 60 });
     session.expectPinMatchesState(session.begin());
     session.expectPinMatchesState(session.submitAll(0));
     expect(session.state.deadlineAt).toBe(session.now + 5000);
     session.expireSettle();
+    session.receiveAll(0);
     session.expireSettle();
     const deadline = session.state.deadlineAt!;
-    session.setNow(deadline - 1000);
-    expect(session.settleOf(session.submitAll(1))).toHaveLength(0);
-    expect(session.state.deadlineAt).toBe(deadline);
+    session.setNow(deadline - 3000);
+    session.expectPinMatchesState(session.submitAll(1));
+    expect(session.state.deadlineAt).toBe(deadline + 2000);
+    session.setNow(deadline);
+    expect(
+      session.decide({ type: 'storyrelay.phase.settleExpired' }, session.systemContext()).kind,
+    ).toBe('reject');
   });
 
   it('arms once when all seats submit, then starts an untimed step after transition', () => {
@@ -209,9 +237,10 @@ describe('Story Relay settle arming', () => {
     session.expectPinMatchesState(session.submitAll(0));
     expect(session.state.deadlineAt).toBe(6000);
     session.setNow(5900);
-    expect(session.settleOf(session.submitAll(1))).toHaveLength(0);
+    expect(session.state.chains.every((chain) => chain.entries.length === 0)).toBe(true);
     expect(session.state.deadlineAt).toBe(6000);
-    session.expectPinMatchesState(session.expireSettle());
+    session.expireSettle();
+    session.expectPinMatchesState(session.receiveAll(0));
     expect(session.state.phase).toBe('transition');
     expect(session.state.deadlineAt).toBe(9000);
     expect(session.settleOf(session.expireSettle())).toHaveLength(0);
@@ -228,7 +257,7 @@ describe('Story Relay settle arming', () => {
     session.submitAll(0);
     const decision = session.expireSettle();
     expect(decision.kind).toBe('commit');
-    expect(session.state.phase).toBe('transition');
+    expect(session.state.collecting).toBe(true);
 
     const second = driver();
     second.begin();
@@ -254,6 +283,7 @@ describe('Story Relay settle arming', () => {
     session.submitAll(NUMBER_OF_PLAYERS - 1);
     expect(session.state.completedAt).toBeNull();
     session.expireSettle();
+    session.receiveAll(NUMBER_OF_PLAYERS - 1);
     expect(session.state.completedAt).toBe(session.now);
     expect(session.state.phase).toBe('transition');
     const galleryDecision = session.expireSettle();

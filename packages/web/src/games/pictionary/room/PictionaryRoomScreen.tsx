@@ -69,6 +69,8 @@ function PictionaryRoomContent({ entryController, ...props }: PictionaryRoomCont
   const openConfiguration = () => setInformation('configuration');
   const stage = (
     <PictionaryStage
+      live={screen.shellModel.connection.status.kind === 'live'}
+      roomId={props.room.roomId}
       state={screen.state}
       effectiveSeat={screen.effectiveSeat}
       controlledSeat={screen.controlledSeat}

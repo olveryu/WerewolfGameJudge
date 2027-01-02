@@ -6,10 +6,11 @@ import {
   type StateInvariant,
 } from '../../../platform/protocol/stateInvariant';
 import { isBotOccupant } from '../../../platform/room/seating';
-import { isDrawbluffStageComplete, isDrawbluffTimedStage } from '../domain/match';
+import { drawbluffVoters, isDrawbluffStageComplete } from '../domain/match';
 import {
   type DrawbluffHumanSeat,
   type DrawbluffRoomBase,
+  drawbluffStageLimit,
   type DrawbluffState,
   isValidDrawbluffConfig,
 } from './types';
@@ -55,19 +56,33 @@ export function normalizeDrawbluffState(state: DrawbluffState): DrawbluffState {
   invariant((state.phase.kind === 'lobby') === (state.match === null), 'match lifecycle');
   if (state.match !== null) {
     const { match } = state;
-    const timed = state.config.stageLimitSeconds !== null;
+    const timed = drawbluffStageLimit(state.config, match.stage) !== null;
     invariant(
       (match.deadlineAt !== null) ===
-        (isDrawbluffStageComplete(match) || (timed && isDrawbluffTimedStage(match.stage))),
+        (!match.collecting && (isDrawbluffStageComplete(match) || timed)),
       'settlement deadline',
     );
-    if (!timed) {
-      invariant(match.skippedPrompts.length === 0, 'unlimited skipped drawings');
-      if (match.stage === 'voting' || match.stage === 'reveal')
-        invariant(match.answers.length === match.seats.length - 1, 'missing answers');
-      if (match.stage === 'reveal')
-        invariant(match.votes.length === match.seats.length - 1, 'missing votes');
-    }
+    invariant(
+      new Set(match.readySeats).size === match.readySeats.length &&
+        match.readySeats.every(
+          (seat) =>
+            match.seats.includes(seat) &&
+            (match.stage !== 'writing' || match.artworks[match.pictureIndex]?.artistSeat !== seat),
+        ),
+      'invalid submission seats',
+    );
+    invariant(
+      match.stage === 'drawing' ||
+        match.stage === 'writing' ||
+        (!match.collecting && !match.readySeats.length),
+      'unexpected collection',
+    );
+    if (
+      state.config.votingLimitSeconds === null &&
+      match.stage === 'reveal' &&
+      match.answers.length > 0
+    )
+      invariant(match.votes.length === drawbluffVoters(match).length, 'missing votes');
     invariant(state.match.seats.length === state.config.numberOfPlayers, 'match player count');
     invariant(
       state.match.seats.every((seat) => state.roster[seat] != null),

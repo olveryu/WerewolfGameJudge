@@ -73,13 +73,11 @@ export function expireRelayPhase<
 ): Decision<TEvent, TEffect> {
   switch (state.phase) {
     case 'answering': {
-      const deadlineAt = relayDeadline(nowMs, kit.shape.transitionDurationSeconds);
-      const events = [kit.phaseChanged('transition', deadlineAt, state.stepIndex, null)];
-      const effect = relaySettleDueEffect(kit, state, state.stepIndex, deadlineAt);
-      if (state.stepIndex === kit.shape.numberOfPlayers - 1 && kit.roundCompleted !== undefined) {
-        events.push(kit.roundCompleted(nowMs));
-      }
-      return kit.commit(events, effect === null ? [] : [effect]);
+      if (state.collecting) return reject(kit.reasons.phase);
+      return kit.commit([
+        kit.phaseChanged('answering', null, state.stepIndex, null),
+        kit.progress([], true),
+      ]);
     }
     case 'transition':
       return hooks.resolveTransition(kit, state, nowMs);

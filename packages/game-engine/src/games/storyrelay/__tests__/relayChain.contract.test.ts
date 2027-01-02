@@ -64,6 +64,19 @@ function game() {
       );
     },
     submit(seat: number, text: string) {
+      if (!session.state.collecting) {
+        for (let index = 0; index < NUMBER_OF_PLAYERS; index++)
+          send(
+            {
+              type: 'storyrelay.task.ready',
+              roundId: session.state.roundId!,
+              stepIndex: session.state.stepIndex,
+              ready: true,
+            },
+            index === 0 ? null : index,
+          );
+        this.expire();
+      }
       return send(
         { type: 'storyrelay.text.submit', ...taskIdentity(seat), text },
         seat === 0 ? null : seat,
@@ -79,7 +92,6 @@ function game() {
       for (let step = 0; step < NUMBER_OF_PLAYERS; step += 1) {
         for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
           this.submit(seat, `step-${step}-seat-${seat}`);
-        this.expire();
         this.expire();
       }
     },
@@ -180,7 +192,6 @@ describe('Story Relay relay-chain contract', () => {
       for (let seat = 0; seat < NUMBER_OF_PLAYERS; seat += 1)
         session.submit(seat, `step-${step}-seat-${seat}`);
       session.expire();
-      session.expire();
     }
     expect(session.state.phase).toBe('gallery');
   });
@@ -224,13 +235,9 @@ describe('Story Relay relay-chain contract', () => {
     const revision = () => session.state.phaseRevision;
     const afterStart = revision();
     session.submit(0, 'first');
-    expect(revision()).toBe(afterStart);
-    for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1) session.submit(seat, `seat-${seat}`);
-    expect(revision()).toBe(afterStart + 1);
-    session.submit(0, 'replacement');
-    expect(revision()).toBe(afterStart + 1);
-    session.expire();
     expect(revision()).toBe(afterStart + 2);
+    for (let seat = 1; seat < NUMBER_OF_PLAYERS; seat += 1) session.submit(seat, `seat-${seat}`);
+    expect(revision()).toBe(afterStart + 3);
     const before = session.state;
     // The settle command carries no revision (D3), so the stale-revision
     // pin lives on a real revisioned command: restart with the pre-round
@@ -241,9 +248,9 @@ describe('Story Relay relay-chain contract', () => {
     );
     expect(session.state).toBe(before);
     session.expire();
-    expect(revision()).toBe(afterStart + 3);
-    session.send({ type: 'storyrelay.game.restart', phaseRevision: revision() });
     expect(revision()).toBe(afterStart + 4);
+    session.send({ type: 'storyrelay.game.restart', phaseRevision: revision() });
+    expect(revision()).toBe(afterStart + 5);
     expect(session.state.phase).toBe('lobby');
   });
 });

@@ -28,26 +28,11 @@ export function openRelayStage<TGame extends string>(
   return { deadlineAt, effects };
 }
 
-/** On handoff only, fill missing slots using the same rotation as task assignment. */
+/** A handoff requires a receipt or explicit skip for every chain. */
 export function finishRelayStage<TEntry>(
-  state: Pick<
-    RelayRoundSlice<TEntry>,
-    'chains' | 'stepIndex' | 'stepOffsets' | 'seatOrder' | 'deadlineAt'
-  > & {
-    readonly config: { readonly stageLimitSeconds: number | null };
-  },
-  timeout: (id: string, authorSeat: number, deadlineAt: number) => TEntry,
+  state: Pick<RelayRoundSlice<TEntry>, 'chains' | 'stepIndex'>,
 ) {
-  const { chains, stepIndex, stepOffsets, seatOrder, deadlineAt } = state;
-  return chains.map((chain, index) => {
-    if (chain.entries[stepIndex] !== undefined) return chain;
-    const offset = stepOffsets[stepIndex];
-    if (offset === undefined || deadlineAt === null || state.config.stageLimitSeconds === null) {
-      throw new Error('Cannot close incomplete relay stage without a time limit');
-    }
-    const authorSeat = seatOrder[(index + offset) % seatOrder.length];
-    if (authorSeat === undefined) throw new Error('Missing relay timeout author');
-    const entry = timeout(`timeout:${chain.id}:${stepIndex}`, authorSeat, deadlineAt);
-    return { ...chain, entries: [...chain.entries, entry] };
-  });
+  if (state.chains.some((chain) => chain.entries[state.stepIndex] === undefined))
+    throw new Error('Cannot close incomplete relay stage');
+  return state.chains;
 }

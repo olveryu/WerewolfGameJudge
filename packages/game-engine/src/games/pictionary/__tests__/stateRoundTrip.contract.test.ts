@@ -304,6 +304,23 @@ describe('Pictionary persistence round-trip', () => {
     // Begin: round.started freezes participants, seat order, offsets, chains.
     expect(room.dispatch({ type: 'pictionary.game.begin' }, room.user(HOST, 10_000))).toBeNull();
     expect(room.peek().phase).toBe('answering');
+    const lock = (now: number) => {
+      for (const [seat, user] of [HOST, 'u1', 'u2', HOST].entries())
+        expect(
+          room.dispatch(
+            {
+              type: 'pictionary.task.ready',
+              roundId: room.peek().roundId!,
+              stepIndex: room.peek().stepIndex,
+              ready: true,
+            },
+            seat === BOT_SEAT ? room.hostForSeat(seat, now) : room.user(user, now),
+          ),
+        ).toBeNull();
+      room.expire(now + 5000);
+      expect(room.peek().collecting).toBe(true);
+    };
+    lock(60000);
 
     expect(
       room.dispatch({ type: 'pictionary.text.submit', text: '苹果' }, room.user(HOST, 71_000)),
@@ -313,7 +330,7 @@ describe('Pictionary persistence round-trip', () => {
     ).toBeNull();
     expect(
       room.dispatch({ type: 'pictionary.text.submit', text: '再来' }, room.user('u1', 72_500)),
-    ).toBeNull();
+    ).not.toBeNull();
     expect(room.peek().readySeats).toEqual([0, 1]);
     expect(
       room.dispatch({ type: 'pictionary.text.submit', text: '橙子' }, room.user('u2', 73_000)),
@@ -321,16 +338,16 @@ describe('Pictionary persistence round-trip', () => {
     expect(
       room.dispatch({ type: 'pictionary.task.empty.submit' }, room.hostForSeat(BOT_SEAT, 74_000)),
     ).toBeNull();
-    room.expire(79000);
     expect(room.peek().phase).toBe('transition');
 
     room.expire(82000);
+    lock(83000);
     expect(room.peek().phase).toBe('answering');
     commitDrawings(room, 90_000);
-    room.expire(98500);
     expect(room.peek().phase).toBe('transition');
 
     room.expire(101500);
+    lock(102000);
     expect(room.peek().phase).toBe('answering');
     for (const [seat, userId] of [
       [0, HOST],
@@ -344,10 +361,10 @@ describe('Pictionary persistence round-trip', () => {
     expect(
       room.dispatch({ type: 'pictionary.task.empty.submit' }, room.hostForSeat(BOT_SEAT, 160_003)),
     ).toBeNull();
-    room.expire(165003);
     expect(room.peek().phase).toBe('transition');
 
     room.expire(168003);
+    lock(170000);
     expect(room.peek().phase).toBe('answering');
     reserveAndCommit(room, 0, 260_000);
     reserveAndCommit(room, 1, 261_000);
@@ -357,7 +374,6 @@ describe('Pictionary persistence round-trip', () => {
     expect(
       room.dispatch({ type: 'pictionary.task.empty.submit' }, room.hostForSeat(BOT_SEAT, 263_000)),
     ).toBeNull();
-    room.expire(268000);
     expect(room.peek().phase).toBe('transition');
 
     // The gallery is produced by the transition expiry; controls move it.

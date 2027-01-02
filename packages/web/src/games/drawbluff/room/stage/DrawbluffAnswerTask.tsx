@@ -33,6 +33,7 @@ export interface DrawbluffSubmittedLine {
 }
 
 export interface DrawbluffAnswerComposerProps {
+  readonly finalizing?: boolean;
   readonly value: string;
   readonly error: string | null;
   readonly onChange: (value: string) => void;
@@ -52,7 +53,7 @@ export type DrawbluffAnswerTaskProps = {
         | {
             readonly kind: 'submitted';
             readonly line: DrawbluffSubmittedLine;
-            readonly onEdit: () => void;
+            readonly editKey: SubmitKey;
           };
     }
   | { readonly viewer: 'artist'; readonly prompt: string }
@@ -87,7 +88,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
     props.viewer !== 'guesser' ? null : props.answer.kind === 'submitted' ? (
       <>
         <DrawbluffSubmittedFooter
-          title={`答案已交：${props.answer.line.text}`}
+          title={`已准备：${props.answer.line.text}`}
           testId={TESTIDS.drawbluffAnswerSubmitted}
           focus={props.answer.line.focus}
           onFocused={props.answer.line.onFocused}
@@ -97,7 +98,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
           editing={false}
           busy={false}
           editTestId={TESTIDS.drawbluffAnswerEdit}
-          onEdit={props.answer.onEdit}
+          editKey={props.answer.editKey}
         />
       </>
     ) : (
@@ -109,7 +110,7 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
       header={header}
       inset="wide"
       testId={TESTIDS.drawbluffAnswerTask}
-      footer={footer}
+      footer={footer && <AnswerFooter>{footer}</AnswerFooter>}
     >
       <div className="drawbluff-answer-paper">
         <DrawbluffArtworkCard
@@ -120,6 +121,15 @@ export function DrawbluffAnswerTask(props: DrawbluffAnswerTaskProps) {
         />
       </div>
     </RoomTaskFrame>
+  );
+}
+
+function AnswerFooter({ children }: { readonly children: ReactNode }) {
+  const isKeyboardOpen = useRoomTaskKeyboard();
+  return (
+    <div className="drawbluff-answer-footer" data-keyboard={isKeyboardOpen || undefined}>
+      {children}
+    </div>
   );
 }
 
@@ -143,6 +153,7 @@ function AnswerHeading({ artist }: { readonly artist: string }) {
 
 /** Keep the answer and its count together, including when the keyboard hides the heading. */
 function AnswerComposer({
+  finalizing,
   value,
   error,
   onChange,
@@ -152,7 +163,7 @@ function AnswerComposer({
   const submitting = useGroupHold('画里有话答案', 'any');
   const errorId = useId();
   return (
-    <div className="drawbluff-composer">
+    <div className="drawbluff-composer" data-finalizing={finalizing || undefined}>
       {error !== null && (
         <p
           id={errorId}
@@ -165,6 +176,8 @@ function AnswerComposer({
         </p>
       )}
       <SubmissionControls
+        local
+        finalizing={finalizing === true}
         remainingSeconds={remainingSeconds}
         editing
         busy={submitting}

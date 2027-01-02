@@ -220,9 +220,7 @@ function FieldView({
       const hint =
         spec.kind === 'duration'
           ? spec.hint
-          : value === null
-            ? undefined
-            : '到时按最后一次提交结算，未提交则跳过。';
+          : (spec.hint ?? (value === null ? undefined : '到时按最后一次提交结算，未提交则跳过。'));
       return (
         <GameSettingsSection>
           <GameSettingsDuration

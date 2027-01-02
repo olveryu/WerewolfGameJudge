@@ -4,11 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { recordRoomEvent, type RoomActionBlockReason } from '@/platform/diagnostics/roomEvents';
 import { showNoticeToast } from '@/utils/alertPresets';
 
-import type {
-  ReadyRoomStep,
-  ReadyRoomSubmitOptions,
-  ReadySequenceOptions,
-} from '../controllers/useReadyRoomSession';
+import type { ReadyRoomSubmitOptions } from '../controllers/useReadyRoomSession';
 import { isNarrationSuspended, type RoomNarrationState } from '../model/audioPlaybackLock';
 import { HOST_ACTION_KEYS } from '../model/hostManagementActions';
 import { hostZoneKeyId, playerZoneKeyId } from '../model/RoomActionZone';
@@ -285,24 +281,6 @@ export function taskSubmit<C extends { readonly type: string }>(
     const taskId = owner.begin();
     if (!taskId) return Promise.resolve(false);
     return submit(label, command, { ...options, taskId });
-  };
-}
-
-type Sequence<C extends object, S> = (
-  label: string,
-  options: ReadySequenceOptions,
-  work: (step: ReadyRoomStep<C, S>) => Promise<boolean>,
-) => Promise<boolean>;
-
-/** A drawing reservation and its hand-in share the original sequence owner. */
-export function taskSequence<C extends object, S>(
-  submit: Sequence<C, S>,
-  task: RoomInteractionTask | undefined,
-): Sequence<C, S> {
-  return (label, options, work) => {
-    if (!task) throw new Error('[FAIL-FAST] No active hand-in');
-    const taskId = task.begin();
-    return taskId ? submit(label, { ...options, taskId }, work) : Promise.resolve(false);
   };
 }
 

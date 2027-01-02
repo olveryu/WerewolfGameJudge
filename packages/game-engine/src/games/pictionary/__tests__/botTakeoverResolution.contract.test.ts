@@ -102,6 +102,21 @@ function drawingCollectionState(): PictionaryState {
   );
   state = dispatch(state, { type: 'room.seat.fillBots' }, user('host'));
   state = dispatch(state, { type: 'pictionary.game.begin' }, user('host'));
+  function lock() {
+    for (let seat = 0; seat < 4; seat++)
+      state = dispatch(
+        state,
+        {
+          type: 'pictionary.task.ready',
+          roundId: state.roundId!,
+          stepIndex: state.stepIndex,
+          ready: true,
+        },
+        seatContext(state, seat),
+      );
+    state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, system(state.deadlineAt!));
+  }
+  lock();
 
   for (let seat = 0; seat < state.config.numberOfPlayers; seat += 1) {
     state = dispatch(
@@ -112,7 +127,7 @@ function drawingCollectionState(): PictionaryState {
   }
   if (state.deadlineAt === null) throw new Error('Pictionary transition deadline is missing');
   state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, system(state.deadlineAt));
-  state = dispatch(state, { type: 'pictionary.phase.settleExpired' }, system(state.deadlineAt!));
+  lock();
   if (state.phase !== 'answering' || getPictionaryExpectedKind(state.stepIndex) !== 'drawing') {
     throw new Error('Expected the drawing collection answering phase');
   }

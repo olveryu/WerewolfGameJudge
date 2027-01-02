@@ -1,6 +1,15 @@
-import type { DrawbluffMatch, DrawbluffMatchVote, DrawbluffReaction } from './match';
+import {
+  type DrawbluffMatch,
+  type DrawbluffMatchVote,
+  type DrawbluffReaction,
+  drawbluffVoters,
+} from './match';
 
 export interface DrawbluffMatchView {
+  readonly collecting: boolean;
+  readonly directSeats: readonly number[];
+  readonly voterCount: number;
+  readonly ownVoterSeats: readonly number[];
   readonly deadlineAt: number | null;
   readonly stage: DrawbluffMatch['stage'];
   readonly round: number;
@@ -26,12 +35,13 @@ export interface DrawbluffMatchView {
   readonly submittedDrawingSeats: readonly number[];
   readonly submittedAnswerSeats: readonly number[];
   readonly submittedVoteSeats: readonly number[];
+  readonly voteCount: number;
   readonly ownAnswers: readonly { readonly seat: number; readonly text: string }[];
   readonly choices: readonly {
     readonly id: string;
     readonly text: string;
     readonly ownSeats: readonly number[];
-    readonly authorSeat: number | null;
+    readonly authorSeats: readonly number[];
     readonly isTruth: boolean | null;
   }[];
   readonly votes: readonly DrawbluffMatchVote[];
@@ -41,13 +51,14 @@ export interface DrawbluffMatchView {
   readonly history: readonly {
     readonly round: number;
     readonly artistSeat: number;
+    readonly directSeats: readonly number[];
     readonly prompt: string;
     readonly entryId: string;
     readonly hasReplay?: boolean;
     readonly choices: readonly {
       readonly id: string;
       readonly text: string;
-      readonly authorSeat: number | null;
+      readonly authorSeats: readonly number[];
     }[];
     readonly votes: readonly DrawbluffMatchVote[];
     readonly reactions: Readonly<Record<number, DrawbluffReaction>>;
@@ -77,7 +88,12 @@ export function projectDrawbluffMatch(
   if (current !== undefined && current.media === null)
     throw new Error('Current Drawbluff picture has no committed media');
   const revealed = match.stage === 'reveal';
+  const voters = match.stage === 'voting' ? drawbluffVoters(match) : [];
   return {
+    collecting: match.collecting,
+    directSeats: revealed ? match.directSeats : [],
+    voterCount: voters.length,
+    ownVoterSeats: voters.filter((seat) => controlled.has(seat)),
     deadlineAt: match.deadlineAt,
     stage: match.stage,
     round: match.round,
@@ -103,19 +119,24 @@ export function projectDrawbluffMatch(
         ...(artwork.media?.replay ? { hasReplay: true } : {}),
         reservation: artwork.reservation,
       })),
-    submittedDrawingSeats: match.artworks
-      .filter((artwork) => artwork.media !== null)
-      .map((artwork) => artwork.artistSeat),
-    submittedAnswerSeats: match.answers.map((answer) => answer.seat),
-    submittedVoteSeats: match.votes.map((vote) => vote.seat),
+    submittedDrawingSeats:
+      match.stage === 'drawing'
+        ? match.readySeats
+        : match.artworks
+            .filter((artwork) => artwork.media !== null)
+            .map((artwork) => artwork.artistSeat),
+    submittedAnswerSeats: match.stage === 'writing' ? match.readySeats : [],
+    voteCount: match.votes.length,
+    submittedVoteSeats: match.votes
+      .filter((vote) => revealed || controlled.has(vote.seat))
+      .map((vote) => vote.seat),
     ownAnswers: match.answers.filter((answer) => controlled.has(answer.seat)),
     choices: match.choices.map((choice) => ({
       id: choice.id,
       text: choice.text,
-      ownSeats:
-        choice.authorSeat !== null && controlled.has(choice.authorSeat) ? [choice.authorSeat] : [],
-      authorSeat: revealed ? choice.authorSeat : null,
-      isTruth: revealed ? choice.authorSeat === null : null,
+      ownSeats: choice.authorSeats.filter((seat) => controlled.has(seat)),
+      authorSeats: revealed ? choice.authorSeats : [],
+      isTruth: revealed ? choice.authorSeats.length === 0 : null,
     })),
     votes: revealed ? match.votes : match.votes.filter((vote) => controlled.has(vote.seat)),
     reactions: match.reactions,
@@ -126,6 +147,7 @@ export function projectDrawbluffMatch(
         throw new Error('Revealed Drawbluff picture has no media');
       return {
         round: picture.round,
+        directSeats: picture.directSeats,
         artistSeat: picture.artwork.artistSeat,
         prompt: picture.artwork.prompt,
         entryId: picture.artwork.media.entryId,

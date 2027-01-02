@@ -76,10 +76,10 @@ function armedAnsweringState(): StoryRelayState {
     const task = getStoryRelayTaskForSeat(round.state, seat)!;
     round.send(
       {
-        type: 'storyrelay.task.empty.submit',
+        type: 'storyrelay.task.ready',
         roundId: task.roundId,
         stepIndex: task.stepIndex,
-        chainId: task.chainId,
+        ready: true,
       },
       seat === 0 ? null : seat,
     );
@@ -256,8 +256,7 @@ describe('Story Relay settle effect', () => {
     const { context, box } = settleContext(state);
     await handleStoryRelayEffect(settleEffectFor(state), context);
     expect(box.commands).toEqual([{ type: 'storyrelay.phase.settleExpired' }]);
-    expect(box.current.phase).toBe('transition');
-    expect(box.current.deadlineAt).not.toBeNull();
+    expect(box.current).toMatchObject({ phase: 'answering', collecting: true, deadlineAt: null });
   });
 
   it('treats a superseded rejection as done, and fails fast on an actor rejection', async () => {

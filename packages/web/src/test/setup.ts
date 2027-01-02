@@ -5,6 +5,14 @@ import { afterEach } from 'vitest';
 
 import { settleUnmountedWork } from './settleUnmountedWork';
 
+// jsdom has one document. Cross-page contention is exercised in Chromium.
+Object.defineProperty(navigator, 'locks', {
+  configurable: true,
+  value: {
+    request: async (_name: string, _options: LockOptions, run: () => Promise<unknown>) => run(),
+  },
+});
+
 // jsdom does not fetch or decode images.
 HTMLImageElement.prototype.decode = async () => {};
 

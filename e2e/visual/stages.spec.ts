@@ -36,6 +36,8 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
     { screen: 'drawing', ready: TESTIDS.drawbluffDrawingTask, drawings: 0 },
     { screen: 'drawn', ready: TESTIDS.drawbluffWaitingCard, drawings: 0 },
     { screen: 'answer', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'answer-finalizing', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
+    { screen: 'reveal-shared', ready: TESTIDS.drawbluffReveal, drawings: 1 },
     { screen: 'answer-submitted', ready: TESTIDS.drawbluffAnswerSubmitted, drawings: 1 },
     { screen: 'answer-artist', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
     { screen: 'answer-spectator', ready: TESTIDS.drawbluffAnswerTask, drawings: 1 },
@@ -118,23 +120,14 @@ test.describe('Visual — drawbluff stages', { tag: '@owner:drawbluff' }, () => 
     await expectPage(page, 'drawbluff-vote', { avatars: true });
   });
 
-  // The room refuses the answer as a duplicate: the error stands above the field.
   test(
-    'drawbluff answer, duplicate',
-    drawbluffPlan('answer-duplicate'),
+    'drawbluff answer collection',
+    drawbluffPlan('answer-collecting'),
     async ({ page, playground }) => {
-      await enterDrawbluffScreen(
-        page,
-        playground,
-        'answer-duplicate',
-        TESTIDS.drawbluffAnswerTask,
-        1,
-      );
-      await page.getByTestId(TESTIDS.drawbluffAnswerInput).fill('一只在跳绳的猫');
-      await page.getByTestId(TESTIDS.drawbluffAnswerSubmit).click();
-      await expect(page.getByTestId(TESTIDS.drawbluffAnswerError)).toHaveText('答案重复，请换一个');
+      await enterDrawbluffScene(page, playground, 'answer-collecting');
+      await expect(page.getByTestId(TESTIDS.workCollection)).toContainText('正在收稿 0/5');
       await page.mouse.move(0, 0);
-      await expectPage(page, 'drawbluff-answer-duplicate', { avatars: true });
+      await expectPage(page, 'drawbluff-answer-collecting', { avatars: true });
     },
   );
 

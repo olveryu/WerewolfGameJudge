@@ -35,6 +35,7 @@ describe('StoryRelayStage bot drafts', () => {
     const submit = testStageSubmit();
     const stageElement = (controlledSeat: number) => (
       <StoryRelayStage
+        roomId="test-room"
         state={state}
         effectiveSeat={controlledSeat}
         controlledSeat={controlledSeat}
@@ -66,9 +67,8 @@ describe('StoryRelayStage bot drafts', () => {
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
       expect.objectContaining({
-        type: 'storyrelay.text.submit',
-        text: '机器人0的题词1',
-        prompt: '题词1',
+        type: 'storyrelay.task.ready',
+        ready: true,
       }),
       expect.objectContaining({ controlledSeat: 0 }),
     );
@@ -100,9 +100,9 @@ describe('StoryRelayTaskEditor final step', () => {
     if (task === null) throw new Error('seat 0 has no task');
     render(
       <StoryRelayTaskEditor
+        scope="editor-one"
         state={state}
         task={task}
-        inputs={new Map()}
         controlledSeat={null}
         submit={vi.fn(async () => true)}
         remainingSeconds={null}
@@ -124,9 +124,9 @@ describe('StoryRelayTaskEditor ready line', () => {
     if (task === null) throw new Error('seat 0 has no task');
     render(
       <StoryRelayTaskEditor
+        scope="editor-two"
         state={state}
         task={task}
-        inputs={new Map()}
         controlledSeat={null}
         submit={vi.fn(async () => true)}
         remainingSeconds={null}
@@ -144,9 +144,9 @@ describe('StoryRelayTaskEditor ready line', () => {
     expect(() =>
       render(
         <StoryRelayTaskEditor
+          scope="editor-three"
           state={{ ...answering, phase: 'transition' }}
           task={task}
-          inputs={new Map()}
           controlledSeat={null}
           submit={vi.fn(async () => true)}
           remainingSeconds={null}
@@ -169,9 +169,9 @@ describe('StoryRelayTaskEditor ready key', () => {
     const element = (flight: KeyGroupFlight) => (
       <KeyGroupProvider group={testKeyGroup(flight)}>
         <StoryRelayTaskEditor
+          scope="editor-four"
           state={state}
           task={task}
-          inputs={new Map()}
           controlledSeat={null}
           submit={submit}
           remainingSeconds={null}
@@ -181,7 +181,7 @@ describe('StoryRelayTaskEditor ready key', () => {
     const view = render(element(IDLE_KEY_GROUP_FLIGHT));
     fireEvent.click(screen.getByTestId(TESTIDS.storyRelayReady));
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(submit.mock.calls[0]?.[1].type).toBe('storyrelay.task.empty.submit');
+    expect(submit.mock.calls[0]?.[1].type).toBe('storyrelay.task.ready');
     expect(submit.mock.calls[0]?.[2]?.actionKey).toBe('storyrelay-task-ready');
     view.rerender(element({ inFlight: true, pendingKey: 'storyrelay-task-ready' }));
     const ready = screen.getByTestId(TESTIDS.storyRelayReady);

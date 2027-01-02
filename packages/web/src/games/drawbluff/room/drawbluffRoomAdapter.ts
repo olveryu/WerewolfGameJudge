@@ -62,7 +62,9 @@ export function createDrawbluffRoomSummarySettings(
 ): readonly RoomGameSetting[] {
   return [
     countSetting('brush', '每人作画轮数', config.rounds, '轮'),
-    stageLimitSetting('阶段限时', config.stageLimitSeconds),
+    stageLimitSetting('作画限时', config.drawingLimitSeconds),
+    stageLimitSetting('编答案限时', config.writingLimitSeconds),
+    stageLimitSetting('投票限时', config.votingLimitSeconds),
     createAdultWordsSettingRow(config),
   ];
 }

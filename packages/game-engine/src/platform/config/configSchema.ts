@@ -80,6 +80,7 @@ export interface DurationFieldSpec<TValue> {
 interface StageLimitFieldSpec {
   readonly kind: 'stageLimit';
   readonly label: string;
+  readonly hint?: string;
   readonly min: number;
   readonly max: number;
   readonly isRemembered?: boolean;

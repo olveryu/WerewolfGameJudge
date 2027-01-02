@@ -26,14 +26,10 @@ import {
 import { PICTIONARY_GAME_TYPE } from '../../../platform/protocol/gameTypes';
 import { buildSettleDueEffect } from '../../../platform/room/phaseDeadline';
 import { createRelayAssignment } from '../../../platform/room/relay/assignment';
-import {
-  expireRelayPhase,
-  relayDeadline,
-  type RelayExpireHooks,
-} from '../../../platform/room/relay/clock';
+import { expireRelayPhase, type RelayExpireHooks } from '../../../platform/room/relay/clock';
 import {
   controlRelayGallery,
-  relayRevealDuration,
+  openRelayGallery,
   relayTextRevealDuration,
 } from '../../../platform/room/relay/gallery';
 import { openRelayStage } from '../../../platform/room/relay/stage';
@@ -132,7 +128,7 @@ function pictionarySettleDueEffect(identity: RelaySettleIdentity): PictionaryEff
   return buildSettleDueEffect(PICTIONARY_GAME_TYPE, identity);
 }
 /** Binds the shared machine to Pictionary's reasons, shape, events and effects. */
-function createPictionaryRelayKit(
+export function createPictionaryRelayKit(
   state: PictionaryState,
 ): RelayEventKit<PictionaryEntry, PictionaryEvent, PictionaryEffect, PictionaryCompletionPayload> {
   return {
@@ -156,6 +152,7 @@ function createPictionaryRelayKit(
     commit: (events, effects = []) => commitPictionary(events, effects),
     phaseChanged: (phase, deadlineAt, stepIndex, gallery) =>
       pictionaryPhase(phase, deadlineAt, stepIndex, gallery),
+    progress: (readySeats, collecting) => ({ type: 'pictionary.progress', readySeats, collecting }),
     entryAppended: (chainId, entry) => ({
       type: 'pictionary.task.submitted',
       chainId,
@@ -277,7 +274,7 @@ export function decidePictionaryTask(
       validateSubmission: (text, seat) => {
         const choices = relayPromptChoices(state, seat, state.stepIndex);
         return text === null
-          ? choices.length === 0
+          ? true
           : isValidPictionaryText(text) && (choices.length === 0 || choices.includes(text));
       },
     },
@@ -364,38 +361,14 @@ const PICTIONARY_EXPIRE_HOOKS: RelayExpireHooks<
         stage.effects,
       );
     }
-    const revealDurationMs = relayRevealDuration(kit, state, 0);
-    const deadlineAt = relayDeadline(
-      nowMs + revealDurationMs,
-      state.config.galleryItemDurationSeconds,
-    );
-    const settleEffect =
-      kit.settleDueEffect === undefined || deadlineAt === null
-        ? null
-        : kit.settleDueEffect({
-            roundId: state.roundId,
-            phaseRevision: state.phaseRevision + 1,
-            stepIndex: state.stepIndex,
-            deadlineAt,
-          });
     const completionPayload = state.revealSettlementPending
       ? buildPictionaryCompletionPayload(state, nowMs)
       : null;
-    return kit.commit(
-      [
-        kit.phaseChanged('gallery', deadlineAt, state.stepIndex, {
-          position: 0,
-          revealedPosition: 0,
-          isPlaying: true,
-          remainingMs: null,
-          revealStartedAt: nowMs,
-          revealDurationMs,
-        }),
-      ],
-      [
-        ...(settleEffect === null ? [] : [settleEffect]),
-        ...(completionPayload === null ? [] : [kit.completionEffect(completionPayload)]),
-      ],
+    return openRelayGallery(
+      kit,
+      state,
+      nowMs,
+      completionPayload === null ? null : kit.completionEffect(completionPayload),
     );
   },
 };

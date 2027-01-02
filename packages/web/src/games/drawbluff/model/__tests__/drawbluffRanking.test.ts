@@ -84,10 +84,10 @@ describe('drawbluff ranking', () => {
     const rows = buildDrawbluffRoundRanking({
       ...round,
       reveal: {
-        truth: { artist: person(artistSeat), guessers: [person(a)] },
+        truth: { artist: person(artistSeat), guessers: [person(a)], directSeats: [] },
         picked: [
-          { author: person(a), fooled: [person(b)] },
-          { author: person(b), fooled: [person(c)] },
+          { authors: [person(a)], fooled: [person(b)] },
+          { authors: [person(b)], fooled: [person(c)] },
         ],
       },
     });
@@ -104,8 +104,8 @@ describe('drawbluff ranking', () => {
     const rows = buildDrawbluffRoundRanking({
       ...round,
       reveal: {
-        truth: { artist: person(artistSeat), guessers: [] },
-        picked: [{ author: person(a), fooled: [person(b)] }],
+        truth: { artist: person(artistSeat), guessers: [], directSeats: [] },
+        picked: [{ authors: [person(a)], fooled: [person(b)] }],
       },
     });
     const detailOf = (seat: number) => rows.find((row) => row.seat === seat)?.detail;

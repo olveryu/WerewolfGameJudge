@@ -38,7 +38,7 @@ export function relayTextRevealDuration(text: string): number {
   return Math.min(8000, Math.max(400, graphemeCount(text) * 80));
 }
 
-export function relayRevealDuration<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
+function relayRevealDuration<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
   kit: RelayEventKit<TEntry, TEvent, TEffect>,
   state: RelayRoundSlice<TEntry>,
   position: number,
@@ -49,6 +49,34 @@ export function relayRevealDuration<TEntry, TEvent extends GameEvent, TEffect ex
     ];
   if (entry === undefined) throw new Error('Missing relay gallery entry');
   return kit.revealDuration(entry);
+}
+
+/** Start playback and pin the first hold to the post-transition revision. */
+export function openRelayGallery<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
+  kit: RelayEventKit<TEntry, TEvent, TEffect>,
+  state: RelayRoundSlice<TEntry>,
+  nowMs: number,
+  completion: TEffect | null,
+): Decision<TEvent, TEffect> {
+  const revealDurationMs = relayRevealDuration(kit, state, 0);
+  const deadlineAt = relayDeadline(nowMs + revealDurationMs, kit.shape.galleryItemDurationSeconds);
+  const settle = relaySettleDueEffect(kit, state, state.stepIndex, deadlineAt);
+  const effects: TEffect[] = [];
+  if (settle !== null) effects.push(settle);
+  if (completion !== null) effects.push(completion);
+  return kit.commit(
+    [
+      kit.phaseChanged('gallery', deadlineAt, state.stepIndex, {
+        position: 0,
+        revealedPosition: 0,
+        isPlaying: true,
+        remainingMs: null,
+        revealStartedAt: nowMs,
+        revealDurationMs,
+      }),
+    ],
+    effects,
+  );
 }
 
 /** The instant the current item's reveal animation ends, or now when it has none left. */

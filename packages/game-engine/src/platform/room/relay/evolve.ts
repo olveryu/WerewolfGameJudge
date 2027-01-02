@@ -23,6 +23,7 @@ export interface RelayRoundStartFields<TEntry> {
 
 /** Clears every round-owned field back to the lobby shape, advancing the revision. */
 export function clearRelayRound<TEntry>(slice: { readonly phaseRevision: number }): {
+  readonly collecting: boolean;
   readonly phase: RelayPhase;
   readonly phaseRevision: number;
   readonly roundId: null;
@@ -37,6 +38,7 @@ export function clearRelayRound<TEntry>(slice: { readonly phaseRevision: number 
   readonly gallery: null;
 } {
   return {
+    collecting: false,
     phase: 'lobby',
     phaseRevision: slice.phaseRevision + 1,
     roundId: null,
@@ -57,6 +59,7 @@ export function applyRelayRoundStarted<TEntry, TRound extends RelayRoundStartFie
   slice: { readonly phaseRevision: number; readonly roundNumber: number },
   round: TRound,
 ): TRound & {
+  readonly collecting: boolean;
   readonly phase: RelayPhase;
   readonly phaseRevision: number;
   readonly stepIndex: number;
@@ -67,6 +70,7 @@ export function applyRelayRoundStarted<TEntry, TRound extends RelayRoundStartFie
   const cleared = clearRelayRound<TEntry>(slice);
   return {
     ...round,
+    collecting: false,
     phase: 'answering',
     phaseRevision: cleared.phaseRevision,
     stepIndex: 0,
@@ -106,21 +110,32 @@ function relaySubmittedSeats<TEntry extends { readonly authorSeat: number }>(
 export function assertRelaySubmissions<TEntry extends { readonly authorSeat: number }>(
   state: Pick<
     RelayRoundSlice<TEntry>,
-    'phase' | 'readySeats' | 'chains' | 'stepIndex' | 'deadlineAt'
+    'phase' | 'readySeats' | 'chains' | 'stepIndex' | 'deadlineAt' | 'collecting' | 'seatOrder'
   > & { readonly config: { readonly stageLimitSeconds: number | null } },
 ): void {
   if (state.phase !== 'answering') {
+    if (state.collecting) throw new Error('Relay collection outside answering');
     if (state.readySeats.length > 0) throw new Error('Relay submissions outside answering');
     if (state.phase === 'transition' && state.deadlineAt === null)
       throw new Error('Relay transition deadline missing');
     return;
   }
   const submitted = relaySubmittedSeats(state.chains, state.stepIndex);
+  if (!state.collecting) {
+    if (
+      submitted.length ||
+      new Set(state.readySeats).size !== state.readySeats.length ||
+      state.readySeats.some((seat) => !state.seatOrder.includes(seat)) ||
+      (state.deadlineAt !== null) !==
+        (state.config.stageLimitSeconds !== null || state.readySeats.length === state.chains.length)
+    )
+      throw new Error('Invalid relay preparation');
+    return;
+  }
   if (
     submitted.length !== state.readySeats.length ||
     submitted.some((seat, index) => state.readySeats[index] !== seat) ||
-    (state.deadlineAt !== null) !==
-      (state.config.stageLimitSeconds !== null || submitted.length === state.chains.length)
+    state.deadlineAt !== null
   ) {
     throw new Error('Relay submitted seats and deadline must match current entries');
   }
@@ -141,6 +156,7 @@ export function applyRelayPhaseChanged<TGallery>(
     readonly gallery: TGallery;
   },
 ): {
+  readonly collecting: boolean;
   readonly phase: RelayPhase;
   readonly phaseRevision: number;
   readonly stepIndex: number;
@@ -150,6 +166,7 @@ export function applyRelayPhaseChanged<TGallery>(
 } {
   return {
     phase: event.phase,
+    collecting: false,
     phaseRevision: slice.phaseRevision + 1,
     stepIndex: event.stepIndex,
     deadlineAt: event.deadlineAt,

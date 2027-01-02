@@ -15,14 +15,10 @@ import {
 } from '../../../platform/engine';
 import { buildSettleDueEffect } from '../../../platform/room/phaseDeadline';
 import { createRelayAssignment } from '../../../platform/room/relay/assignment';
-import {
-  relayDeadline,
-  type RelayExpireHooks,
-  relaySettleDueEffect,
-} from '../../../platform/room/relay/clock';
+import { type RelayExpireHooks } from '../../../platform/room/relay/clock';
 import {
   controlRelayGallery,
-  relayRevealDuration,
+  openRelayGallery,
   relayTextRevealDuration,
 } from '../../../platform/room/relay/gallery';
 import { openRelayStage } from '../../../platform/room/relay/stage';
@@ -88,6 +84,7 @@ export function createStoryRelayRelayKit(
     commit: (events, effects = []) => commitStoryRelay(events, effects),
     phaseChanged: (phase, deadlineAt, stepIndex, gallery) =>
       storyRelayPhase(state, phase, deadlineAt, stepIndex, gallery),
+    progress: (readySeats, collecting) => ({ type: 'storyrelay.progress', readySeats, collecting }),
     entryAppended: (chainId, entry) => ({ type: 'storyrelay.entries.appended', chainId, entry }),
     roundCompleted: (completedAt) => ({ type: 'storyrelay.round.completed', completedAt }),
     completionEffect: (payload) => ({ type: 'storyrelay.game.completed', payload }),
@@ -244,7 +241,7 @@ export function decideStoryRelayTask(
       const choices = relayPromptChoices(state, seat, state.stepIndex);
       return command.type === 'storyrelay.text.submit'
         ? isValidStoryRelayText(command.text) && matchesStoryRelayPrompt(command, choices)
-        : choices.length === 0;
+        : true;
     },
   });
 }
@@ -280,30 +277,14 @@ export const STORY_RELAY_EXPIRE_HOOKS: RelayExpireHooks<
 > = {
   resolveTransition: (kit, state, nowMs) => {
     if (state.completedAt !== null) {
-      const revealDurationMs = relayRevealDuration(kit, state, 0);
-      const deadlineAt = relayDeadline(
-        nowMs + revealDurationMs,
-        state.config.galleryItemDurationSeconds,
-      );
-      const settleEffect = relaySettleDueEffect(kit, state, state.stepIndex, deadlineAt);
-      const effects: StoryRelayEffect[] = [];
-      if (settleEffect !== null) effects.push(settleEffect);
-      if (state.revealSettlementPending) {
-        const payload = buildStoryRelayCompletionPayload(state, nowMs);
-        if (payload !== null) effects.push(kit.completionEffect(payload));
-      }
-      return kit.commit(
-        [
-          kit.phaseChanged('gallery', deadlineAt, state.stepIndex, {
-            position: 0,
-            revealedPosition: 0,
-            isPlaying: true,
-            remainingMs: null,
-            revealStartedAt: nowMs,
-            revealDurationMs,
-          }),
-        ],
-        effects,
+      const payload = state.revealSettlementPending
+        ? buildStoryRelayCompletionPayload(state, nowMs)
+        : null;
+      return openRelayGallery(
+        kit,
+        state,
+        nowMs,
+        payload === null ? null : kit.completionEffect(payload),
       );
     }
     if (state.roundId === null) throw new Error('Story Relay transition requires a round');

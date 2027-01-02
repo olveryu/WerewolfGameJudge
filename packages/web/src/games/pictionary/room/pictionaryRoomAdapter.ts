@@ -55,14 +55,18 @@ interface PictionarySeatSourceInput {
   readonly controlledSeat: number | null;
 }
 
-const PICTIONARY_SUBMISSION_LABELS = { done: '已提交', pending: '作答中' } as const;
-
 function getPictionarySeatStatus(
   state: PictionaryState,
   seat: number,
 ): RoomSeatViewModel['statusBadge'] {
   if (state.phase !== 'answering') return null;
-  return submissionStatusBadge(PICTIONARY_SUBMISSION_LABELS, state.readySeats.includes(seat));
+  return submissionStatusBadge(
+    {
+      done: state.collecting ? '已收稿' : '已准备',
+      pending: state.collecting ? '待收稿' : '作答中',
+    },
+    state.readySeats.includes(seat),
+  );
 }
 
 export function createPictionarySeatDataSource(

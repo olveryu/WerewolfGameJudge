@@ -44,6 +44,8 @@ export function evolveStoryRelayState(
         completedAt: null,
         revealSettlementPending: true,
       };
+    case 'storyrelay.progress':
+      return { ...state, readySeats: event.readySeats, collecting: event.collecting };
     case 'storyrelay.entries.appended':
       return { ...state, ...applyRelayEntryAppended(state, event.chainId, event.entry) };
     case 'storyrelay.phase.changed':
@@ -51,14 +53,7 @@ export function evolveStoryRelayState(
         ...state,
         ...applyRelayPhaseChanged(state, event),
         chains:
-          event.phase === 'transition'
-            ? finishRelayStage<StoryRelayEntry>(state, (id, authorSeat, submittedAt) => ({
-                id,
-                authorSeat,
-                kind: 'timeout',
-                submittedAt,
-              }))
-            : state.chains,
+          event.phase === 'transition' ? finishRelayStage<StoryRelayEntry>(state) : state.chains,
         revealSettlementPending: event.phase === 'gallery' ? false : state.revealSettlementPending,
       };
     case 'storyrelay.round.completed':

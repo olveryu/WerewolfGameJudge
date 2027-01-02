@@ -19,6 +19,7 @@ import { TESTIDS } from '@/testids';
 /** Props shared by the text and drawing task views. */
 export interface PictionaryTaskViewProps {
   readonly inputs: Map<number, string | SeatDrawing>;
+  readonly scope: string;
   readonly state: PictionaryState;
   readonly task: PictionaryTask;
   readonly effectiveSeat: number;

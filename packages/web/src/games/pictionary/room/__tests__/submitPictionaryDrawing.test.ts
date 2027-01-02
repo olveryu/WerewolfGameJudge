@@ -26,7 +26,7 @@ afterEach(() => {
 
 function setup() {
   vi.spyOn(Date, 'now').mockReturnValue(20000);
-  const state = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'answering' } });
+  const state = playPictionaryTestRound({ stopAt: { stepIndex: 1, phase: 'collecting' } });
   const reserved = drivePictionaryTestCommand(
     state,
     { type: 'pictionary.drawing.reserve' },

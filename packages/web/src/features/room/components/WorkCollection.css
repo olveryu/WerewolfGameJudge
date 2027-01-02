@@ -1,0 +1,16 @@
+.work-collection {
+  display: grid;
+  align-content: start;
+  gap: var(--space-small);
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-small);
+}
+
+.work-collection > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+}

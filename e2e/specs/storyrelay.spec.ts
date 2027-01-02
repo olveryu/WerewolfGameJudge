@@ -39,7 +39,7 @@ definePhaseExpiryTests({
   gameType: 'storyrelay',
   playerCount: PLAYER_COUNT,
   deadlineSeconds: SETTLE_COUNTDOWN_MS / 1000,
-  collectsFinalInputs: false,
+  collectsFinalInputs: true,
   async reachDeadlineStep(fixture) {
     const room = await createRoom(fixture.pages[0]);
     await seatEveryPlayer(fixture, room);
@@ -55,15 +55,23 @@ definePhaseExpiryTests({
     );
   },
   async beforeOffline({ pages }) {
-    await pages[0].getByTestId(TESTIDS.storyRelayReady).click();
-    await pages[0].getByTestId(TESTIDS.storyRelayEditor).fill('未确认的修改');
+    await pages[0].getByTestId(TESTIDS.storyRelayEditor).fill('定稿修改');
+  },
+  async afterOfflineAdvance({ pages }) {
+    const passages = await Promise.all(
+      pages.map((page) => page.getByTestId(TESTIDS.storyRelayPreviousEntry).innerText()),
+    );
+    expect(passages.filter((text) => text === '定稿修改')).toHaveLength(1);
   },
   async expectAdvanced({ pages }, budgetMs) {
     await Promise.all(
       pages.map((page) =>
-        expect(page.getByTestId(TESTIDS.storyRelayPreviousEntry)).toHaveText('已确认的故事', {
-          timeout: budgetMs,
-        }),
+        expect(page.getByTestId(TESTIDS.storyRelayPreviousEntry)).toHaveText(
+          /^(已确认的故事|定稿修改)$/,
+          {
+            timeout: budgetMs,
+          },
+        ),
       ),
     );
   },
@@ -124,7 +132,7 @@ async function startRound(room: RoomPage): Promise<CommitReceipt> {
 }
 
 async function submitPassage(page: Page): Promise<CommitReceipt> {
-  return awaitCommit(page, 'storyrelay.text.submit', page.getByTestId(TESTIDS.storyRelayReady));
+  return awaitCommit(page, 'storyrelay.task.ready', page.getByTestId(TESTIDS.storyRelayReady));
 }
 
 async function expectFixedTask(page: Page): Promise<void> {
@@ -299,7 +307,7 @@ test('four humans write four turns without restoring unsubmitted input and revea
               hostPage.getByTestId(TESTIDS.storyRelayEditor),
               ready.uiMessage('the editor locked while ready'),
             ).not.toBeEditable();
-            await hostPage.getByTestId(TESTIDS.storyRelayReady).click();
+            await submitPassage(hostPage);
             const input = hostPage.getByTestId(TESTIDS.storyRelayEditor);
             await expect(input).toBeEditable();
             await input.fill('第1棒的故事，重新提交的版本');
@@ -340,8 +348,7 @@ test('four humans write four turns without restoring unsubmitted input and revea
             await expect(hostPage.getByTestId(TESTIDS.roomStageRosterChip)).toContainText(
               '秒后结算',
             );
-            await hostPage.getByTestId(TESTIDS.storyRelayReady).click();
-            await hostPage.getByTestId(TESTIDS.storyRelayEditor).fill('这段修改未提交');
+            await hostPage.getByTestId(TESTIDS.storyRelayEditor).fill('第1棒的故事，定稿版本');
           }
           if (stepIndex < PLAYER_COUNT - 1)
             await expect(hostPage.getByTestId(TESTIDS.storyRelayPreviousEntry)).toContainText(

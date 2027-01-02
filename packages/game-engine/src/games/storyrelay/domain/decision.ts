@@ -23,6 +23,11 @@ export const STORY_RELAY_REASONS = {
 } as const;
 
 export type StoryRelayEvent =
+  | {
+      readonly type: 'storyrelay.progress';
+      readonly readySeats: readonly number[];
+      readonly collecting: boolean;
+    }
   | { readonly type: 'storyrelay.words.requested'; readonly roundId: string }
   | { readonly type: 'storyrelay.words.unavailable' }
   | {

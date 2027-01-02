@@ -1,6 +1,7 @@
 import {
   type DrawbluffCommand,
   drawbluffEngine,
+  drawbluffStageLimit,
   type DrawbluffState,
   type DrawbluffView,
   getDrawbluffViewModel,
@@ -21,6 +22,7 @@ import { ApiError } from '@/platform/http/ApiError';
 import {
   buildDrawbluffTestLobby,
   driveDrawbluffSystemCommand,
+  driveDrawbluffTestCommand,
   endDrawbluffTestGame,
   playDrawbluffTestGameToStage,
   startDrawbluffTestGame,
@@ -107,7 +109,7 @@ function stageHudFor(view: DrawbluffView) {
         match: view.match,
         seats: SEATS,
         remainingSeconds,
-        stageLimitSeconds: view.config.stageLimitSeconds,
+        stageLimitSeconds: drawbluffStageLimit(view.config, view.match.stage),
       })
     : null;
 }
@@ -118,7 +120,7 @@ vi.mock('../hooks/useDrawbluffRoomState', () => ({
     stageHud: stageHudFor(projectDrawbluffStateForUser(state, 'host')),
     viewModel: getDrawbluffViewModel(state, effectiveSeat),
     // The ranking reads avatars from the seat board: every seat of the four-seat lobby is taken.
-    shellModel: { seats: { source: SEATS } },
+    shellModel: { seats: { source: SEATS }, connection: { status: { kind: 'live' } } },
     reviewOverlay: null,
     roleViewing: {
       isOpen: false,
@@ -208,7 +210,9 @@ function renderRoom(media?: DrawingMediaTransport<DrawbluffView>) {
   return render(roomElement(media));
 }
 
+import { storage } from '@/platform/storage/localStorage';
 afterEach(() => {
+  for (const key of storage.keys('stage-work:')) storage.remove(key);
   effectiveSeat = 0;
   isHost = true;
   flight = IDLE_KEY_GROUP_FLIGHT;
@@ -517,31 +521,28 @@ it('gives the guesser’s heading room to the picture while the keyboard is open
   }
 });
 
-it('echoes a handed-in answer and vote from the projection, across a remount', async () => {
+it('restores a local answer across remount and echoes the confirmed vote', async () => {
   const started = startDrawbluffTestGame(buildDrawbluffTestLobby());
   const writing = playDrawbluffTestGameToStage(started, 'writing');
-  state = actAsBot(writing, 2, {
-    type: 'drawbluff.answer.submit',
-    ...pictureFields(writing),
-    text: '兔子',
-  });
+  state = writing;
   effectiveSeat = 2;
   const media = MEDIA();
   const view = renderRoom(media);
-  expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmitted)).toHaveTextContent('答案已交：兔子');
-  // Another device or a refresh only sees the result: it does not take focus.
-  expect(document.activeElement).toBe(document.body);
   const user = userEvent.setup();
-  await user.click(screen.getByTestId(TESTIDS.drawbluffAnswerEdit));
-  expect(screen.getByTestId(TESTIDS.drawbluffAnswerInput)).toHaveValue('兔子');
-  await user.type(screen.getByTestId(TESTIDS.drawbluffAnswerInput), '草稿');
+  await user.type(screen.getByTestId(TESTIDS.drawbluffAnswerInput), '兔子');
   view.unmount();
+  state = actAsBot(writing, 2, {
+    type: 'drawbluff.task.ready',
+    ...pictureFields(writing),
+    stage: 'writing',
+    ready: true,
+  });
   const remounted = renderRoom(media);
-  expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmitted)).toHaveTextContent('答案已交：兔子');
+  expect(screen.getByTestId(TESTIDS.drawbluffAnswerSubmitted)).toHaveTextContent('已准备：兔子');
   remounted.unmount();
 
   const voting = playDrawbluffTestGameToStage(started, 'voting');
-  const own = voting.match?.choices.find((choice) => choice.authorSeat === 3);
+  const own = voting.match?.choices.find((choice) => choice.authorSeats.includes(3));
   if (own === undefined) throw new Error('Missing seat 3 answer');
   state = actAsBot(voting, 2, {
     type: 'drawbluff.vote.submit',
@@ -574,6 +575,13 @@ it('explains a skipped vote when no fake answers arrived', () => {
   state = driveDrawbluffSystemCommand(playDrawbluffTestGameToStage(started, 'writing'), {
     type: 'drawbluff.phase.settleExpired',
   });
+  for (const seat of [1, 2, 3])
+    state = driveDrawbluffTestCommand(state, {
+      type: 'drawbluff.task.skip',
+      ...pictureFields(state),
+      stage: 'writing',
+      seat,
+    });
   renderRoom(MEDIA());
   expect(screen.getByTestId(TESTIDS.drawbluffReveal)).toHaveTextContent('无人提交假答案');
   expect(screen.getByTestId(TESTIDS.drawbluffNext)).toBeInTheDocument();
@@ -584,6 +592,13 @@ it('explains an empty final round instead of announcing winners', () => {
   state = driveDrawbluffSystemCommand(playDrawbluffTestGameToStage(started, 'drawing'), {
     type: 'drawbluff.phase.settleExpired',
   });
+  for (const seat of [0, 1, 2, 3])
+    state = driveDrawbluffTestCommand(state, {
+      type: 'drawbluff.task.skip',
+      ...pictureFields(state),
+      stage: 'drawing',
+      seat,
+    });
   renderRoom(MEDIA());
   expect(screen.getByTestId(TESTIDS.drawbluffEnded)).toHaveTextContent('本局无人交画');
 });
@@ -596,7 +611,7 @@ it('names who each picked fake fooled at the reveal', () => {
     {
       chooseVote: ({ seat, choices }) => {
         const pick = choices.find((choice) =>
-          seat === 2 ? choice.authorSeat === 3 : choice.authorSeat === null,
+          seat === 2 ? choice.authorSeats.includes(3) : !choice.authorSeats.length,
         );
         if (pick === undefined) throw new Error('Missing choice');
         return pick.id;

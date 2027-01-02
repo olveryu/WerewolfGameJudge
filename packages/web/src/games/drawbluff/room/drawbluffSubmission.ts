@@ -22,7 +22,7 @@ interface DrawbluffSubmissionLabels {
 export const DRAWBLUFF_SUBMISSION_LABELS = {
   wordSelect: { done: '已选', pending: '选题中', pendingGroup: '还没选', doneGroup: '已选' },
   drawing: { done: '已画好', pending: '作画中', pendingGroup: '还没画好', doneGroup: '已画好' },
-  writing: { done: '已交', pending: '编答案中', pendingGroup: '还没交', doneGroup: '已交' },
+  writing: { done: '已准备', pending: '编答案中', pendingGroup: '还没准备', doneGroup: '已准备' },
   voting: { done: '已投', pending: '投票中', pendingGroup: '还没投', doneGroup: '已投' },
 } as const satisfies Record<DrawbluffSubmissionStage, DrawbluffSubmissionLabels>;
 
@@ -68,10 +68,10 @@ export function drawbluffSubmissionBadge(
   seat: number,
 ): RoomSeatStatusBadge | null {
   const { stage } = match;
-  if (!isDrawbluffSubmissionStage(stage)) return null;
+  if (!isDrawbluffSubmissionStage(stage) || stage === 'voting') return null;
   if (isDrawbluffGuessingStage(stage) && requireDrawbluffArtistSeat(match) === seat) return null;
   return submissionStatusBadge(
-    DRAWBLUFF_SUBMISSION_LABELS[stage],
+    match.collecting ? { done: '已收稿', pending: '待收稿' } : DRAWBLUFF_SUBMISSION_LABELS[stage],
     submittedSeats(match, stage).includes(seat),
   );
 }

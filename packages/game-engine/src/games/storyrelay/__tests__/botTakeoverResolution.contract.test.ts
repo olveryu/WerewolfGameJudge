@@ -50,6 +50,20 @@ function answeringState(): StoryRelayState {
   dispatch({ type: 'room.seat.take', seat: 1, profile: { displayName: 'Guest' } }, user('guest'));
   dispatch({ type: 'room.seat.fillBots' }, user('host'));
   dispatch({ type: 'storyrelay.game.begin' }, user('host'));
+  for (let seat = 0; seat < 4; seat++)
+    dispatch(
+      { type: 'storyrelay.task.ready', roundId: state.roundId!, stepIndex: 0, ready: true },
+      user(seat === 1 ? 'guest' : 'host', seat > 1 ? seat : null),
+    );
+  dispatch(
+    { type: 'storyrelay.phase.settleExpired' },
+    {
+      ...user('host'),
+      controlledSeat: null,
+      actor: { kind: 'system', effectId: 'lock' },
+      nowMs: state.deadlineAt!,
+    },
+  );
   return state;
 }
 

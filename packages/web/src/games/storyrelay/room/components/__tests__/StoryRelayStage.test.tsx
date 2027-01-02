@@ -9,10 +9,11 @@ import {
   getStoryRelayTaskForSeat,
   type StoryRelayState,
 } from '@game-judge/game-engine/games/storyrelay/public';
-import { render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { ROOM_KEEP_ONLINE_TEXT } from '@/features/room/components/RoomWaitingCard';
+import { storage } from '@/platform/storage/localStorage';
 import { keyGroupWrapper } from '@/test-utils/keyGroup';
 import {
   driveStoryRelayTestSeatCommand,
@@ -23,11 +24,15 @@ import { TESTIDS } from '@/testids';
 import { StoryRelayStage } from '../StoryRelayStage';
 import { createStoryRelayDriver, testStageSubmit } from './storyRelayStageFixtures';
 
+beforeEach(() => {
+  for (const key of storage.keys('stage-work:')) storage.remove(key);
+});
 function renderStage(state: StoryRelayState, effectiveSeat: number | null = 0) {
   const userId = effectiveSeat === null ? 'observer' : state.hostUserId;
   const submit = testStageSubmit();
   render(
     <StoryRelayStage
+      roomId="test-room"
       state={state}
       effectiveSeat={effectiveSeat}
       controlledSeat={null}
@@ -50,6 +55,66 @@ function previousPassageOf(state: StoryRelayState): string {
 }
 
 describe('StoryRelayStage', () => {
+  it.each(['natural', 'finalizing'])(
+    'sends only the last valid pair after switching prompts, refresh and deletion (%s)',
+    async (path) => {
+      const driver = createStoryRelayDriver({ wordSource: 'normal', stageLimitSeconds: 30 });
+      driver.beginWithHumans();
+      driver.deal();
+      renderStage(driver.read());
+      const edit = (value: string) =>
+        fireEvent.change(screen.getByRole('textbox'), { target: { value } });
+      fireEvent.click(screen.getByRole('radio', { name: '题词1' }));
+      edit('旧题词1');
+      fireEvent.click(screen.getByRole('radio', { name: '题词2' }));
+      expect(screen.getByText(/最后合规稿/)).toHaveTextContent('题词1');
+      cleanup();
+      if (path === 'finalizing') {
+        const { roundId } = driver.read();
+        if (!roundId) throw new Error('Missing round');
+        for (let seat = 0; seat < 4; seat++)
+          driver.asSeat(
+            { type: 'storyrelay.task.ready', roundId, stepIndex: 0, ready: true },
+            seat,
+          );
+      }
+      renderStage(driver.read());
+      expect(screen.getByRole('textbox')).toHaveValue('旧题词1');
+      expect(screen.getByRole('radio', { checked: true })).toHaveTextContent('题词2');
+      edit('新的题词2');
+      expect(screen.queryByText(/最后合规稿/)).toBeNull();
+      edit('');
+      expect(screen.getByText(/最后合规稿/)).toHaveTextContent('题词2');
+      cleanup();
+      driver.expire();
+      const { submit } = renderStage(driver.read());
+      await waitFor(() =>
+        expect(submit).toHaveBeenCalledWith(
+          '收取故事',
+          expect.objectContaining({
+            type: 'storyrelay.text.submit',
+            prompt: '题词2',
+            text: '新的题词2',
+          }),
+          expect.anything(),
+        ),
+      );
+      expect(submit).toHaveBeenCalledTimes(1);
+    },
+  );
+  it('never submits an empty or invalid bank opening without a valid pair', async () => {
+    const driver = createStoryRelayDriver({ wordSource: 'normal', stageLimitSeconds: 30 });
+    driver.beginWithHumans();
+    driver.deal();
+    renderStage(driver.read());
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '没有匹配' } });
+    cleanup();
+    driver.expire();
+    const { submit } = renderStage(driver.read());
+    expect(await screen.findByText(/没有完整包含/)).toBeVisible();
+    expect(screen.queryByText('重新上传')).toBeNull();
+    expect(submit).not.toHaveBeenCalled();
+  });
   it('waits for the deal before opening the editor', () => {
     const driver = createStoryRelayDriver({ wordSource: 'normal' });
     driver.beginWithHumans();
@@ -76,7 +141,7 @@ describe('StoryRelayStage', () => {
     await user.click(button);
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
-      expect.objectContaining({ type: 'storyrelay.text.submit', prompt: '题词2', text }),
+      expect.objectContaining({ type: 'storyrelay.task.ready', ready: true }),
       expect.objectContaining({ controlledSeat: null }),
     );
   });
@@ -124,7 +189,7 @@ describe('StoryRelayStage', () => {
     await user.click(screen.getByRole('button', { name: '完成编辑' }));
     expect(submit).toHaveBeenCalledWith(
       '完成编辑',
-      expect.objectContaining({ type: 'storyrelay.text.submit', text: '从前有座山' }),
+      expect.objectContaining({ type: 'storyrelay.task.ready', ready: true }),
       { actionKey: 'storyrelay-task-ready', controlledSeat: null },
     );
   });
@@ -155,26 +220,20 @@ describe('StoryRelayStage', () => {
     expect(screen.getByTestId(TESTIDS.storyRelayWaitingCard)).toHaveTextContent('全部收稿');
   });
 
-  it('keeps a rejected replacement editable and never sends a withdrawal', async () => {
+  it('does not unlock when the room rejects a withdrawal', async () => {
     const user = userEvent.setup();
     const initial = playStoryRelayTestRound({ stopAt: { stepIndex: 0, phase: 'answering' } });
     const { submit } = renderStage(
-      driveStoryRelayTestSeatCommand(
-        initial,
-        0,
-        { type: 'storyrelay.text.submit', text: '已确认' },
-        1,
-      ),
+      driveStoryRelayTestSeatCommand(initial, 0, { type: 'storyrelay.task.ready', ready: true }, 1),
     );
     submit.mockResolvedValue(false);
     const editor = screen.getByRole('textbox');
-    expect(editor).toHaveValue('已确认');
     await user.click(screen.getByRole('button', { name: '继续编辑' }));
-    expect(submit).not.toHaveBeenCalled();
-    await user.type(editor, '修改');
-    await user.click(screen.getByRole('button', { name: '完成编辑' }));
-    expect(editor).toHaveValue('已确认修改');
-    expect(editor).not.toHaveAttribute('readonly');
+    expect(submit.mock.calls[0]?.[1]).toMatchObject({
+      type: 'storyrelay.task.ready',
+      ready: false,
+    });
+    expect(editor).toHaveAttribute('readonly');
     expect(submit).toHaveBeenCalledTimes(1);
   });
 });

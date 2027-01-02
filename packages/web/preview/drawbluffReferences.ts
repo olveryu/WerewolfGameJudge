@@ -54,7 +54,7 @@ export function buildDrawbluffReference(screen: DrawbluffScreen): DrawbluffState
     Parameters<typeof playDrawbluffTestGameToStage>[2]
   >['chooseVote'] = ({ seat, choices }) => {
     const pick = choices.find((choice) =>
-      seat === 2 ? choice.authorSeat === 3 : choice.authorSeat === null,
+      seat === 2 ? choice.authorSeats.includes(3) : !choice.authorSeats.length,
     );
     if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
     return pick.id;
@@ -62,7 +62,9 @@ export function buildDrawbluffReference(screen: DrawbluffScreen): DrawbluffState
   /** On seat `a`'s picture, every seat before `a - 1` falls for seat `a - 1`'s fake. */
   const foolBySeatBeforeArtist: typeof foolSeat2 = ({ seat, artistSeat, choices }) => {
     const author = seat < artistSeat - 1 ? artistSeat - 1 : null;
-    const pick = choices.find((choice) => choice.authorSeat === author);
+    const pick = choices.find((choice) =>
+      author === null ? !choice.authorSeats.length : choice.authorSeats.includes(author),
+    );
     if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
     return pick.id;
   };
@@ -93,7 +95,9 @@ export function buildDrawbluffReference(screen: DrawbluffScreen): DrawbluffState
   };
   const foolFifteen: typeof foolSeat2 = ({ seat, choices }) => {
     const author = FIFTEEN_FOOLED_BY[seat] ?? null;
-    const pick = choices.find((choice) => choice.authorSeat === author);
+    const pick = choices.find((choice) =>
+      author === null ? !choice.authorSeats.length : choice.authorSeats.includes(author),
+    );
     if (pick === undefined) throw new Error('[FAIL-FAST] Drawbluff fixture has no choice to pick');
     return pick.id;
   };
@@ -127,49 +131,35 @@ export function buildDrawbluffReference(screen: DrawbluffScreen): DrawbluffState
       return play(sixAt(1), 'drawing');
     case 'drawn': {
       const drawing = play(sixAt(1), 'drawing');
-      const reserved = driveDrawbluffTestCommand(drawing, {
-        type: 'drawbluff.drawing.reserve',
+      return driveDrawbluffTestCommand(drawing, {
+        type: 'drawbluff.task.ready',
+        ready: true,
+        stage: 'drawing',
+        pictureIndex: 0,
         ...fields(drawing),
-      });
-      const reservation = reserved.match?.artworks.find(
-        (item) => item.artistSeat === 1,
-      )?.reservation;
-      if (reservation == null) throw new Error('[FAIL-FAST] Drawbluff fixture has no reservation');
-      return driveDrawbluffSystemCommand(reserved, {
-        type: 'drawbluff.drawing.committed',
-        ...fields(reserved),
-        seat: 1,
-        media: {
-          entryId: reservation.entryId,
-          objectKey: 'preview/1/1',
-          byteLength: 1,
-          sha256: 'a'.repeat(64),
-        },
       });
     }
     case 'answer-drawing-failed':
     case 'answer':
       return play(sixAt(1), 'writing');
-    case 'answer-duplicate': {
-      const state = play(sixAt(1), 'writing');
-      return driveDrawbluffTestCommand(
-        state,
-        {
-          type: 'drawbluff.answer.submit',
-          ...fields(state),
-          pictureIndex: 0,
-          text: '一只在跳绳的猫',
-        },
-        'u2',
-      );
-    }
+    case 'answer-finalizing':
+      return play(sixAt(1), 'finalizing');
+    case 'answer-collecting':
+      return play(sixAt(1), 'collecting');
+    case 'reveal-shared':
+      return play(sixAt(1), 'reveal', {
+        writeAnswer: ({ seat }) =>
+          seat === 1 ? '第1轮题目0' : seat === 3 || seat === 4 ? '猫咪跳绳' : `答案${seat}`,
+        chooseVote: foolSeat2,
+      });
     case 'answer-submitted': {
       const writing = play(sixAt(1), 'writing');
       const submitted = driveDrawbluffTestCommand(writing, {
-        type: 'drawbluff.answer.submit',
+        type: 'drawbluff.task.ready',
+        ready: true,
+        stage: 'writing',
         ...fields(writing),
         pictureIndex: 0,
-        text: '一只在跳绳的猫',
       });
       return sendFlower(submitted, 'host');
     }

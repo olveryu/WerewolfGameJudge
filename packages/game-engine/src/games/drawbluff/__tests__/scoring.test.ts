@@ -1,10 +1,10 @@
-import { isDuplicateDrawbluffAnswer, scoreDrawbluffDrawing } from '../domain/rules';
+import { canVoteDrawbluff, scoreDrawbluffDrawing } from '../domain/rules';
 
 const options = [
-  { id: 'truth', authorSeat: null },
-  { id: 'one', authorSeat: 1 },
-  { id: 'two', authorSeat: 2 },
-  { id: 'three', authorSeat: 3 },
+  { id: 'truth', authorSeats: [] },
+  { id: 'one', authorSeats: [1] },
+  { id: 'two', authorSeats: [2] },
+  { id: 'three', authorSeats: [3] },
 ];
 
 describe('Drawbluff drawing scoring', () => {
@@ -13,6 +13,7 @@ describe('Drawbluff drawing scoring', () => {
       scoreDrawbluffDrawing({
         seats: [0, 1, 2, 3],
         artistSeat: 0,
+        directSeats: [],
         options,
         votes: [
           { seat: 1, optionId: 'truth' },
@@ -33,6 +34,7 @@ describe('Drawbluff drawing scoring', () => {
     const input = {
       seats: [0, 1, 2, 3],
       artistSeat: 0,
+      directSeats: [],
       options,
       streaks: { 0: 0, 1: 0, 2: 0, 3: 0 },
     };
@@ -52,17 +54,30 @@ describe('Drawbluff drawing scoring', () => {
     });
   });
 
-  describe('Drawbluff duplicate answers', () => {
-    it('rejects exact matches to the truth or a submitted answer without normalizing text', () => {
-      expect(isDuplicateDrawbluffAnswer('小猫', '小猫', ['小狗'])).toBe(true);
-      expect(isDuplicateDrawbluffAnswer('小狗', '小猫', ['小狗'])).toBe(true);
-      expect(isDuplicateDrawbluffAnswer(' 小猫', '小猫', ['小狗'])).toBe(false);
-      expect(isDuplicateDrawbluffAnswer('小猫！', '小猫', ['小狗'])).toBe(false);
+  it('gives direct and streak bonuses, and awards every coauthor without forcing a vote', () => {
+    const merged = [
+      { id: 'truth', authorSeats: [] },
+      { id: 'fake', authorSeats: [1, 2] },
+    ];
+    expect([0, 1, 2, 3, 4].filter((seat) => canVoteDrawbluff(seat, 0, [3], merged))).toEqual([4]);
+    expect(
+      scoreDrawbluffDrawing({
+        seats: [0, 1, 2, 3, 4],
+        artistSeat: 0,
+        options: merged,
+        directSeats: [3],
+        votes: [{ seat: 4, optionId: 'fake' }],
+        streaks: { 0: 1, 1: 2, 2: 3, 3: 2, 4: 1 },
+      }),
+    ).toMatchObject({
+      gains: { 0: 1000, 1: 500, 2: 500, 3: 2000, 4: 0 },
+      streaks: { 0: 1, 1: 2, 2: 3, 3: 3, 4: 0 },
     });
   });
 
   it('keeps fooled points when the author votes after being chosen', () => {
     const result = scoreDrawbluffDrawing({
+      directSeats: [],
       seats: [0, 1, 2, 3],
       artistSeat: 0,
       options,

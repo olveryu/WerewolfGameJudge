@@ -52,6 +52,7 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
   };
   return {
     read: () => state,
+    expire,
     deal: () => {
       if (!state.roundId) throw new Error('Expected a dealing round');
       apply(
@@ -77,13 +78,18 @@ export function createStoryRelayDriver(config: Partial<StoryRelayConfig>) {
     },
     /** Every seat hands in `第N棒`, then the transition settles at its deadline. */
     playStep: (stepIndex: number) => {
+      for (let seat = 0; seat < 4; seat++)
+        asSeat(
+          { type: 'storyrelay.task.ready', roundId: state.roundId!, stepIndex, ready: true },
+          seat,
+        );
+      expire();
       for (let seat = 0; seat < 4; seat += 1) {
         asSeat(
           { type: 'storyrelay.text.submit', ...taskOf(seat), text: `第${stepIndex + 1}棒` },
           seat,
         );
       }
-      expire();
       expire();
     },
   };

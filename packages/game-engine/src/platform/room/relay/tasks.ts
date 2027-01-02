@@ -7,8 +7,7 @@
  * entry may cross the boundary is content, the boundary itself is
  * mechanism.
  *
- * The last distinct submission arms the shared countdown or shortens
- * an existing leg deadline. Replacements never extend the deadline.
+ * Readiness carries no content. Only the collection window accepts entries.
  */
 
 import {
@@ -18,11 +17,12 @@ import {
   type GameEffect,
   type GameEvent,
   reject,
+  requireHost,
 } from '../../engine';
 import { resolveActingSeat } from '../actingSeat';
 import { rejectIfPastDeadline } from '../phaseDeadline';
 import { decideSettleCountdownArm } from '../settleCountdown';
-import { relaySettleDueEffect } from './clock';
+import { relayDeadline, relaySettleDueEffect } from './clock';
 import type {
   RelayActorSlice,
   RelayEventKit,
@@ -54,7 +54,7 @@ export function getRelayTaskForSeat<TEntry, TPrevious>(
     chainId: chain.id,
     authorSeat: seat,
     previousEntry: previousEntry === null ? null : stripPreviousEntry(previousEntry),
-    isSubmitted: chain.entries.length > state.stepIndex,
+    isSubmitted: state.readySeats.includes(seat) || chain.entries.length > state.stepIndex,
   };
 }
 
@@ -85,7 +85,7 @@ export function resolveRelayTaskGate<
   context: CommandContext,
   stripPreviousEntry: (entry: TEntry) => TPrevious,
 ): RelayTaskGatePass<TPrevious> | Decision<TEvent, TEffect> {
-  if (state.phase !== 'answering') return reject(kit.reasons.phase);
+  if (state.phase !== 'answering' || !state.collecting) return reject(kit.reasons.phase);
   const lateRejection = rejectIfPastDeadline<TEvent, TEffect>(
     state.deadlineAt,
     context.nowMs,
@@ -96,7 +96,7 @@ export function resolveRelayTaskGate<
   if (acting.kind === 'rejected') return reject(acting.reason);
   const seat = acting.value;
   const task = getRelayTaskForSeat(state, seat, kit.shape.numberOfPlayers, stripPreviousEntry);
-  if (task === null) return reject(kit.reasons.task);
+  if (task === null || task.isSubmitted) return reject(kit.reasons.task);
   if (
     identity !== null &&
     (identity.roundId !== task.roundId ||
@@ -128,6 +128,51 @@ export interface RelayTaskHooks<TEntry, TPrevious> {
   ) => TEntry;
 }
 
+/** Readiness is reversible until the first unanimous receipt. Skip is host-only, after lock. */
+export function decideRelayProgress<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
+  kit: RelayEventKit<TEntry, TEvent, TEffect>,
+  state: RelayRoundSlice<TEntry> & RelayActorSlice,
+  command: { roundId: string; stepIndex: number } & ({ ready: boolean } | { seat: number }),
+  context: CommandContext,
+  missed: (seat: number) => TEntry,
+): Decision<TEvent, TEffect> {
+  if (
+    state.phase !== 'answering' ||
+    command.roundId !== state.roundId ||
+    command.stepIndex !== state.stepIndex
+  )
+    return reject(kit.reasons.task);
+  if ('seat' in command) {
+    const denied = requireHost<TEvent, TEffect>(context, state.hostUserId);
+    if (denied) return denied;
+    const task = getRelayTaskForSeat(state, command.seat, kit.shape.numberOfPlayers, () => null);
+    if (!state.collecting || !task || task.isSubmitted) return reject(kit.reasons.task);
+    return submitRelayEntry(kit, state, task.chainId, missed(command.seat), context.nowMs);
+  }
+  const acting = resolveActingSeat(state, kit.shape.numberOfPlayers, context);
+  if (acting.kind === 'rejected') return reject(acting.reason);
+  if (
+    state.collecting ||
+    state.readySeats.length === kit.shape.numberOfPlayers ||
+    (state.deadlineAt !== null && context.nowMs >= state.deadlineAt) ||
+    state.readySeats.includes(acting.value) === command.ready
+  )
+    return reject(kit.reasons.task);
+  const seats = command.ready
+    ? [...state.readySeats, acting.value]
+    : state.readySeats.filter((seat) => seat !== acting.value);
+  const events = [kit.progress(seats, false)];
+  const arm = decideSettleCountdownArm({
+    complete: seats.length === kit.shape.numberOfPlayers,
+    armedDeadlineAt: null,
+    nowMs: context.nowMs,
+  });
+  if (arm.type === 'noop') return kit.commit(events);
+  events.push(kit.phaseChanged('answering', arm.deadlineAt, state.stepIndex, null));
+  const effect = relaySettleDueEffect(kit, state, state.stepIndex, arm.deadlineAt);
+  return kit.commit(events, effect === null ? [] : [effect]);
+}
+
 /** Also used by drawing commits, never by an in-flight upload reservation. */
 export function submitRelayEntry<TEntry, TEvent extends GameEvent, TEffect extends GameEffect>(
   kit: RelayEventKit<TEntry, TEvent, TEffect>,
@@ -136,20 +181,20 @@ export function submitRelayEntry<TEntry, TEvent extends GameEvent, TEffect exten
   entry: TEntry,
   nowMs: number,
 ): Decision<TEvent, TEffect> {
-  const submitted = kit.entryAppended(chainId, entry);
-  const arm = decideSettleCountdownArm({
-    complete: state.chains.every(
-      (chain) => chain.id === chainId || chain.entries.length > state.stepIndex,
-    ),
-    armedDeadlineAt: state.deadlineAt,
-    nowMs,
-  });
-  if (arm.type !== 'set') return kit.commit([submitted]);
-  const effect = relaySettleDueEffect(kit, state, state.stepIndex, arm.deadlineAt);
-  return kit.commit(
-    [submitted, kit.phaseChanged('answering', arm.deadlineAt, state.stepIndex, null)],
-    effect === null ? [] : [effect],
-  );
+  if (
+    !state.collecting ||
+    state.phase !== 'answering' ||
+    !state.chains.some((chain) => chain.id === chainId && chain.entries.length === state.stepIndex)
+  )
+    return reject(kit.reasons.task);
+  const events = [kit.entryAppended(chainId, entry)];
+  if (state.readySeats.length + 1 !== kit.shape.numberOfPlayers) return kit.commit(events);
+  const deadlineAt = relayDeadline(nowMs, kit.shape.transitionDurationSeconds);
+  events.push(kit.phaseChanged('transition', deadlineAt, state.stepIndex, null));
+  if (state.stepIndex === kit.shape.numberOfPlayers - 1 && kit.roundCompleted)
+    events.push(kit.roundCompleted(nowMs));
+  const effect = relaySettleDueEffect(kit, state, state.stepIndex, deadlineAt);
+  return kit.commit(events, effect === null ? [] : [effect]);
 }
 
 export function decideRelayTask<

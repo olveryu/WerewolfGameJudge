@@ -69,7 +69,13 @@ export function buildDrawbluffTestLobby({
   if (hostSeat !== null && hostSeat >= names.length)
     throw new Error(`Drawbluff test lobby host seat ${hostSeat} is not a named seat`);
   let state = drawbluffEngine.createInitialState(
-    { ...DEFAULT_DRAWBLUFF_CONFIG, numberOfPlayers, stageLimitSeconds },
+    {
+      ...DEFAULT_DRAWBLUFF_CONFIG,
+      numberOfPlayers,
+      drawingLimitSeconds: stageLimitSeconds,
+      writingLimitSeconds: stageLimitSeconds,
+      votingLimitSeconds: stageLimitSeconds,
+    },
     { roomCode: '1234', hostUserId: 'host', nowMs: 1000, commandId: 'create' },
   );
   names.forEach((displayName, seat) => {
@@ -114,11 +120,11 @@ export function driveDrawbluffSystemCommand(
 export type DrawbluffTestVoteChooser = (input: {
   readonly seat: number;
   readonly artistSeat: number;
-  readonly choices: readonly { readonly id: string; readonly authorSeat: number | null }[];
+  readonly choices: readonly { readonly id: string; readonly authorSeats: readonly number[] }[];
 }) => string;
 
 const voteForTruth: DrawbluffTestVoteChooser = ({ choices }) => {
-  const truth = choices.find((choice) => choice.authorSeat === null);
+  const truth = choices.find((choice) => !choice.authorSeats.length);
   if (truth === undefined) throw new Error('Missing preview truth');
   return truth.id;
 };
@@ -126,7 +132,15 @@ const voteForTruth: DrawbluffTestVoteChooser = ({ choices }) => {
 /** Plays through the engine, including system word and media receipts. */
 export function playDrawbluffTestGameToStage(
   playing: DrawbluffState,
-  target: 'wordSelect' | 'drawing' | 'writing' | 'voting' | 'reveal' | 'ended',
+  target:
+    | 'wordSelect'
+    | 'drawing'
+    | 'writing'
+    | 'finalizing'
+    | 'collecting'
+    | 'voting'
+    | 'reveal'
+    | 'ended',
   {
     chooseVote = voteForTruth,
     writeAnswer = ({ seat }) => `假答案${seat}`,
@@ -135,7 +149,7 @@ export function playDrawbluffTestGameToStage(
     replay,
   }: {
     readonly chooseVote?: DrawbluffTestVoteChooser;
-    /** The fake answer `seat` writes for `artistSeat`'s picture; must be unique per picture. */
+    /** The answer `seat` writes for `artistSeat`'s picture. */
     readonly writeAnswer?: (input: {
       readonly seat: number;
       readonly artistSeat: number;
@@ -182,6 +196,16 @@ export function playDrawbluffTestGameToStage(
       });
     }
     if (target === 'drawing') return state;
+    for (const seat of match.seats)
+      act(seat, {
+        type: 'drawbluff.task.ready',
+        stage: 'drawing',
+        gameSequence: state.gameSequence,
+        round,
+        pictureIndex: 0,
+        ready: true,
+      });
+    system({ type: 'drawbluff.phase.settleExpired' });
     for (const seat of match.seats) {
       act(seat, { type: 'drawbluff.drawing.reserve', gameSequence: state.gameSequence, round });
       const reservation = state.match?.artworks.find(
@@ -203,9 +227,20 @@ export function playDrawbluffTestGameToStage(
         },
       });
     }
-    system({ type: 'drawbluff.phase.settleExpired' });
     if (target === 'writing') return state;
     for (const artist of match.seats) {
+      for (const seat of match.seats.filter((value) => value !== artist))
+        act(seat, {
+          type: 'drawbluff.task.ready',
+          stage: 'writing',
+          gameSequence: state.gameSequence,
+          round,
+          pictureIndex: artist,
+          ready: true,
+        });
+      if (target === 'finalizing') return state;
+      system({ type: 'drawbluff.phase.settleExpired' });
+      if (target === 'collecting') return state;
       for (const seat of match.seats.filter((value) => value !== artist)) {
         act(seat, {
           type: 'drawbluff.answer.submit',
@@ -215,11 +250,15 @@ export function playDrawbluffTestGameToStage(
           text: writeAnswer({ seat, artistSeat: artist }),
         });
       }
-      system({ type: 'drawbluff.phase.settleExpired' });
       if (target === 'voting' && artist >= picture) return state;
       const choices = state.match?.choices;
       if (choices === undefined) throw new Error('Missing preview choices');
       for (const seat of match.seats.filter((value) => value !== artist)) {
+        if (
+          state.match?.directSeats.includes(seat) ||
+          choices.filter((choice) => !choice.authorSeats.includes(seat)).length < 2
+        )
+          continue;
         act(seat, {
           type: 'drawbluff.vote.submit',
           gameSequence: state.gameSequence,
@@ -228,7 +267,7 @@ export function playDrawbluffTestGameToStage(
           optionId: chooseVote({ seat, artistSeat: artist, choices }),
         });
       }
-      system({ type: 'drawbluff.phase.settleExpired' });
+      if (state.match?.stage === 'voting') system({ type: 'drawbluff.phase.settleExpired' });
       if (target === 'reveal' && artist >= picture) return state;
       state = driveDrawbluffTestCommand(state, {
         type: 'drawbluff.picture.advance',

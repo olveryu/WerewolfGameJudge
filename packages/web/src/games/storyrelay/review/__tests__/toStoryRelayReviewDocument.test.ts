@@ -95,9 +95,7 @@ describe('toStoryRelayReviewDocument', () => {
       blankSeats: [[1]],
     });
     const openings = build(state).pages.map((page) => page.blocks[0]);
-    expect(openings).toContainEqual(
-      expect.objectContaining({ text: '超时未提交', isMissing: true }),
-    );
+    expect(openings).toContainEqual(expect.objectContaining({ text: '未提交', isMissing: true }));
     expect(openings).toContainEqual(expect.objectContaining({ text: '（空白）', isMissing: true }));
   });
 

@@ -4,6 +4,7 @@
  */
 
 import {
+  drawbluffStageLimit,
   type DrawbluffState,
   projectDrawbluffStateForUser,
 } from '@game-judge/game-engine/games/drawbluff/public';
@@ -37,7 +38,7 @@ function build(state: DrawbluffState) {
       match: projected.match,
       seats,
       remainingSeconds: null,
-      stageLimitSeconds: projected.config.stageLimitSeconds,
+      stageLimitSeconds: drawbluffStageLimit(projected.config, projected.match.stage),
     }),
     seats,
     projected,
@@ -69,7 +70,7 @@ it('reads the picture while guessing and leaves the artist out of the count and 
   const artist = match.currentPicture.artistSeat;
   expect(hud.chips.map((chip) => chip.label)).toEqual([`第 1/${match.pictureCount} 幅`]);
   expect(hud.roster).toMatchObject({
-    chipLabel: '已交 0/3',
+    chipLabel: '已准备 0/3',
     sections: { kind: 'progress', actingSeat: artist },
   });
   expect(seats.getSeat(artist).statusBadge).toBeNull();
@@ -87,11 +88,11 @@ it('uses the public reveal countdown during voting even when the viewer is not a
     match: before.projected.match,
     seats: before.seats,
     remainingSeconds: 31,
-    stageLimitSeconds: state.config.stageLimitSeconds,
+    stageLimitSeconds: state.config.votingLimitSeconds,
   });
   expect(voting.timer).toMatchObject({ remainingSeconds: 31, totalSeconds: 60 });
   expect(voting.roster).toMatchObject({ chipLabel: '已投 0/3', settlementSeconds: null });
-  const truth = state.match?.choices.find((choice) => choice.authorSeat === null);
+  const truth = state.match?.choices.find((choice) => !choice.authorSeats.length);
   if (!truth) throw new Error('Missing truth');
   for (const seat of [1, 2, 3])
     state = driveDrawbluffTestCommand(
@@ -118,7 +119,7 @@ it('uses the public reveal countdown during voting even when the viewer is not a
     match: projected.match,
     seats,
     remainingSeconds: 3,
-    stageLimitSeconds: state.config.stageLimitSeconds,
+    stageLimitSeconds: state.config.votingLimitSeconds,
   });
   expect(hud.timer).toBeNull();
   expect(hud.roster).toMatchObject({ settlementSeconds: 3, settlementVerb: '揭晓' });

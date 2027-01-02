@@ -70,7 +70,7 @@ test.describe('Pictionary', () => {
     gameType: 'pictionary',
     playerCount: PLAYER_COUNT,
     deadlineSeconds: SETTLE_COUNTDOWN_MS / 1000,
-    collectsFinalInputs: false,
+    collectsFinalInputs: true,
     async reachDeadlineStep({ pages }) {
       const rooms = pages.map((page) => new PictionaryRoomPage(page));
       const host = rooms[0]!;
@@ -191,7 +191,7 @@ test.describe('Pictionary', () => {
           await playerPage.getByTestId(TESTIDS.drawingToolbarPanelCloseButton).click();
         }
         await hostRoom.completeDrawingEditing();
-        await hostPage.getByTestId(TESTIDS.pictionaryDrawingSubmitButton).click();
+        await hostRoom.completeDrawingEditing('继续编辑');
         await hostPage.getByTestId(TESTIDS.drawingToolbarUndoButton).click();
         await Promise.all(rooms.map((room) => room.completeDrawingEditing()));
         await Promise.all(rooms.map((room) => room.expectGuessStep(3, RELAY_STEP_COUNT)));
@@ -213,12 +213,9 @@ test.describe('Pictionary', () => {
           await fixture.pages[1]!.setViewportSize({ width: 390, height: 844 });
           if (guessIndex === 0) await rooms[1]!.expectFullscreenDrawingPreview();
           await guessForEveryPlayer(rooms, guesses);
-          const edit = hostPage.getByTestId(TESTIDS.pictionaryTextSubmitButton);
-          await expect(edit).toHaveAccessibleName('继续编辑');
-          await edit.click();
-          await hostPage.getByTestId(TESTIDS.pictionaryTextInput).fill('未提交的修改');
+          await expect(hostPage.getByTestId(TESTIDS.pictionaryTextInput)).toBeEditable();
           await expect(hostPage.getByTestId(TESTIDS.pictionaryStageFrame)).toContainText(
-            '未提交的修改不会生效',
+            '定稿中，可直接修改',
           );
           await Promise.all(
             rooms.map((room) => room.expectDrawingStep(drawingStep, RELAY_STEP_COUNT)),

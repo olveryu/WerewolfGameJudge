@@ -80,17 +80,17 @@ export function createRelaySettings(
   config: RelayWordSettings & {
     readonly numberOfPlayers: number;
     readonly stageLimitSeconds: number | null;
-    readonly transitionDurationSeconds: number | null;
+    readonly transitionDurationSeconds: number;
     readonly galleryItemDurationSeconds: number;
   },
-  labels: { readonly free: string; readonly transition: string; readonly gallery: string },
+  freeLabel: string,
 ): readonly RoomGameSetting[] {
   return [
     countSetting('flag', '总棒数', config.numberOfPlayers, '棒'),
-    ...createRelayWordSettings(config, labels.free),
+    ...createRelayWordSettings(config, freeLabel),
     stageLimitSetting('每棒限时', config.stageLimitSeconds),
-    stageLimitSetting(labels.transition, config.transitionDurationSeconds),
-    countSetting('scroll', labels.gallery, config.galleryItemDurationSeconds, '秒'),
+    stageLimitSetting('每棒间隔', config.transitionDurationSeconds),
+    countSetting('scroll', '揭晓后停留', config.galleryItemDurationSeconds, '秒'),
   ];
 }
 

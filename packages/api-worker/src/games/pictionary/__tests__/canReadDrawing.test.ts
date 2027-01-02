@@ -20,6 +20,7 @@ function createMinimalState(
     hostUserId: 'host-1',
     phase,
     phaseRevision: 1,
+    collecting: false,
     promptWords: [],
     dealFailed: false,
     config: {

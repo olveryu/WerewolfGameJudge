@@ -476,6 +476,7 @@ export const TESTIDS = {
   roomStageChipCompact: 'room-stage-chip-compact',
   roomStageChipSpoken: 'room-stage-chip-spoken',
   roomStageRosterChip: 'room-stage-roster-chip',
+  workCollection: 'work-collection',
   roomStageRosterSheet: 'room-stage-roster-sheet',
   roomStageRosterRow: (seat: number) => `room-stage-roster-row-${seat}`,
   roomBotSelect: (seat: number) => `room-bot-select-${seat}`,

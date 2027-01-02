@@ -138,12 +138,23 @@ async function submitAll(stub: DurableObjectStub<GameRoom>, state: PictionarySta
   for (let seat = 0; seat < 4; seat += 1) {
     const task = getPictionaryTaskForSeat(state, seat);
     if (task === null) throw new Error('Expected current drawing task');
-    await send(stub, seatUser(seat), {
-      type: 'pictionary.task.empty.submit',
-      roundId: state.roundId,
-      stepIndex: state.stepIndex,
-      chainId: task.chain.id,
-    });
+    await send(
+      stub,
+      seatUser(seat),
+      state.collecting
+        ? {
+            type: 'pictionary.task.empty.submit',
+            roundId: state.roundId,
+            stepIndex: state.stepIndex,
+            chainId: task.chain.id,
+          }
+        : {
+            type: 'pictionary.task.ready',
+            roundId: state.roundId,
+            stepIndex: state.stepIndex,
+            ready: true,
+          },
+    );
   }
 }
 
@@ -266,7 +277,7 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
           });
           released = true;
           await alarm;
-          expect((await readState(player)).phase).toBe('transition');
+          expect((await readState(player)).collecting).toBe(true);
           return;
         }
         await send(
@@ -274,6 +285,9 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
           HOST,
           createPictionaryCommand(armed, { type: 'pictionary.phase.retrySettle' }, null),
         );
+        const collecting = await readState(player);
+        expect(collecting.collecting).toBe(true);
+        await submitAll(player, collecting);
         const next = await readState(player);
         expect(next.phase).toBe('transition');
         if (next.deadlineAt === null) throw new Error('Expected a timed transition');
@@ -349,14 +363,14 @@ describe('Pictionary scheduled settle (Durable Object)', () => {
     await fireAlarm(stub);
 
     const settled = await readState(stub);
-    expect(settled.phase).toBe('transition');
-    expect((await readSettleRow(stub))?.available_at).toBe(settled.deadlineAt);
+    expect(settled).toMatchObject({ collecting: true, deadlineAt: null });
+    expect(await readSettleRow(stub)).toBeNull();
     const revisionAfter = (await stub.getSnapshot(roomIdentity(stub)))?.revision;
     expect(revisionAfter).toBe((revisionBefore ?? 0) + 1);
 
     // A repeated alarm never settles twice.
     await fireAlarm(stub);
-    expect((await readState(stub)).phase).toBe('transition');
+    expect((await readState(stub)).collecting).toBe(true);
     expect((await stub.getSnapshot(roomIdentity(stub)))?.revision).toBe(revisionAfter);
   });
 

@@ -1,7 +1,8 @@
-/** Edits current-page text; only explicit submission sends prose to the server. */
+/** Drafts stay on device until the room freezes the task. */
 
 import {
   getStoryRelayTextGraphemeCount,
+  isValidStoryRelayText,
   matchesStoryRelayPrompt,
   STORY_RELAY_TEXT_MAX_LENGTH,
   type StoryRelayCommand,
@@ -20,6 +21,7 @@ import { RoomTaskFrame } from '@/features/room/components/RoomTaskFrame';
 import { RoomTaskHeading } from '@/features/room/components/RoomTaskHeading';
 import { SubmissionControls } from '@/features/room/components/SubmissionControls';
 import type { ReadyRoomSession } from '@/features/room/controllers/useReadyRoomSession';
+import { useLocalText } from '@/features/room/hooks/useLocalWork';
 import { commandSubmitKey } from '@/features/room/model/commandSubmitKey';
 import { STORY_RELAY_CONTENT_MAX_WIDTH } from '@/games/storyrelay/model/storyRelayLayout';
 import { TESTIDS } from '@/testids';
@@ -27,7 +29,7 @@ import { showNoticeToast } from '@/utils/alertPresets';
 
 import { STORY_RELAY_ACTION_KEYS } from '../storyRelayActionKeys';
 
-export interface StoryRelayDraft {
+interface StoryRelayDraft {
   readonly text: string;
   readonly prompt?: string;
 }
@@ -71,16 +73,16 @@ function PreviousPassage({ text }: { readonly text: string }) {
 
 /** Remounts per task so switching authors cannot carry another manuscript into the editor. */
 export function StoryRelayTaskEditor({
+  scope,
   state,
   task,
-  inputs,
   controlledSeat,
   submit,
   remainingSeconds,
 }: {
   readonly state: StoryRelayState;
+  readonly scope: string;
   readonly task: StoryRelayTask;
-  readonly inputs: Map<number, StoryRelayDraft>;
   readonly controlledSeat: number | null;
   readonly submit: ReadyRoomSession<StoryRelayState, StoryRelayCommand>['submit'];
   readonly remainingSeconds: number | null;
@@ -92,12 +94,37 @@ export function StoryRelayTaskEditor({
   const chain = state.chains.find((candidate) => candidate.id === task.chainId);
   if (chain === undefined) throw new Error('[FAIL-FAST] Story Relay task chain missing');
   const entry = chain.entries[task.stepIndex];
-  const [draft, setDraft] = useState<StoryRelayDraft>(
-    () => inputs.get(task.authorSeat) ?? { text: entry?.kind === 'text' ? entry.text : '' },
+  const local = useLocalText(
+    scope,
+    task.authorSeat,
+    remainingSeconds !== 0 && !state.readySeats.includes(task.authorSeat),
+  );
+  const [draft, setDraft] = useState<StoryRelayDraft>(() =>
+    local
+      ? {
+          text: local.initial.text,
+          ...(local.initial.prompt ? { prompt: local.initial.prompt } : {}),
+        }
+      : { text: entry?.kind === 'text' ? entry.text : '' },
   );
   const count = getStoryRelayTextGraphemeCount(draft.text);
-  const [revising, setRevising] = useState(false);
-  const editing = revising || !state.readySeats.includes(task.authorSeat);
+  const [lastValid, setLastValid] = useState(local?.initial.lastValid);
+  const invalidOpening =
+    task.promptChoices.length > 0 &&
+    (!isValidStoryRelayText(draft.text) || !matchesStoryRelayPrompt(draft, task.promptChoices));
+  const finalizing = state.readySeats.length === state.config.numberOfPlayers;
+  const editing = finalizing || !state.readySeats.includes(task.authorSeat);
+  const ready = (value: boolean, actionKey: string | null) =>
+    submit(
+      value ? '完成编辑' : '继续编辑',
+      {
+        type: 'storyrelay.task.ready',
+        roundId: task.roundId,
+        stepIndex: task.stepIndex,
+        ready: value,
+      },
+      { controlledSeat, actionKey },
+    );
   const busy = commands.holds('any');
   const canEdit = editing && !busy && remainingSeconds !== 0;
   const editorCopy = getEditorCopy(state, task);
@@ -105,7 +132,15 @@ export function StoryRelayTaskEditor({
   const descriptionId = useId();
   const titleId = useId();
   const updateDraft = (value: StoryRelayDraft) => {
-    inputs.set(task.authorSeat, value);
+    if (!canEdit) return;
+    const pair =
+      value.prompt &&
+      isValidStoryRelayText(value.text) &&
+      matchesStoryRelayPrompt(value, task.promptChoices)
+        ? { prompt: value.prompt, text: value.text }
+        : lastValid;
+    local?.save({ kind: 'text', ...value, lastValid: pair });
+    setLastValid(pair);
     setDraft(value);
   };
   const submitKey = commandSubmitKey(
@@ -120,15 +155,7 @@ export function StoryRelayTaskEditor({
         );
         return;
       }
-      const { roundId, stepIndex, chainId } = task;
-      const ok = await submit(
-        '完成编辑',
-        draft.text.trim()
-          ? { type: 'storyrelay.text.submit', roundId, stepIndex, chainId, ...draft }
-          : { type: 'storyrelay.task.empty.submit', roundId, stepIndex, chainId },
-        { controlledSeat, actionKey },
-      );
-      if (ok) setRevising(false);
+      await ready(true, actionKey);
     },
   );
   const previous = task.previousEntry;
@@ -154,7 +181,9 @@ export function StoryRelayTaskEditor({
           busy={busy}
           disabled={count > STORY_RELAY_TEXT_MAX_LENGTH}
           submitKey={submitKey}
-          onEdit={() => setRevising(true)}
+          local
+          finalizing={finalizing}
+          editKey={commandSubmitKey('storyrelay-edit', '继续编辑', (key) => ready(false, key))}
           submitTestId={TESTIDS.storyRelayReady}
           editTestId={TESTIDS.storyRelayReady}
         />
@@ -168,6 +197,13 @@ export function StoryRelayTaskEditor({
           onChange={(prompt) => updateDraft({ ...draft, prompt })}
         />
       )}
+      {invalidOpening && (
+        <p>
+          {lastValid
+            ? `当前开头不合规，到时将交最后合规稿（题词「${lastValid.prompt}」）。`
+            : '请完整写入所选题词。到时仍无合规稿，将等待房主确认跳过。'}
+        </p>
+      )}
       <div className="storyrelay-editor-field">
         <div className="storyrelay-writing">
           {previous !== null && (
@@ -176,7 +212,7 @@ export function StoryRelayTaskEditor({
                 previous.kind === 'text'
                   ? previous.text
                   : previous.kind === 'timeout'
-                    ? '上一棒超时未提交，请自由发挥'
+                    ? '上一棒未提交，请自由发挥'
                     : '上一段留白'
               }
             />

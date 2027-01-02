@@ -26,6 +26,18 @@ type RevisionCommand = { readonly phaseRevision: number } & {
 };
 
 export type StoryRelayPublicCommand =
+  | {
+      readonly type: 'storyrelay.task.ready';
+      readonly roundId: string;
+      readonly stepIndex: number;
+      readonly ready: boolean;
+    }
+  | {
+      readonly type: 'storyrelay.task.skip';
+      readonly roundId: string;
+      readonly stepIndex: number;
+      readonly seat: number;
+    }
   | RoomSeatCommand<RoomSeatProfile>
   | RoomProfileUpdateCommand<RoomProfileUpdate>
   | { readonly type: 'storyrelay.config.update'; readonly config: StoryRelayConfig }

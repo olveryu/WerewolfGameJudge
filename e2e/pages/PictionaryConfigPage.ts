@@ -55,9 +55,18 @@ export class PictionaryConfigPage {
     await this.page.getByTestId(SUBMIT).click();
   }
 
-  private async selectDuration(field: PictionaryDurationField, value: number): Promise<void> {
+  /** Bring a duration stop into view before checking the fixed footer. */
+  async scrollToDuration(field: PictionaryDurationField, value: number): Promise<void> {
+    await this.page.getByTestId(durationOption(field, value)).scrollIntoViewIfNeeded();
+  }
+
+  /** Check both the selected tick and the displayed seconds. */
+  async selectDuration(field: PictionaryDurationField, value: number): Promise<void> {
     const option = this.page.getByTestId(durationOption(field, value));
     await option.click();
     await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await expect(this.page.getByTestId(TESTIDS.gameConfigField('pictionary', field))).toHaveText(
+      `${value} 秒`,
+    );
   }
 }
