@@ -76,6 +76,13 @@ Instructions and skills govern delivery. Component algorithms describe implement
 tests verify outcomes and screenshots record reviewed results. Report conflicts and
 update the affected layers together; none of them grants design or baseline approval.
 
+### Game UI review scope
+
+Unless explicitly asked to change the draggable 小助手 bubble itself, exclude it
+and its default overlap from game UI design, prototypes, screenshot comparisons
+and checks. The overlap is not a defect. Do not check for it, move or hide the
+bubble, reserve space, or adjust controls to avoid it.
+
 ### Room decisions
 
 **Current product contracts (not an implementation claim):**

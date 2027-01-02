@@ -17,6 +17,7 @@ Skills supplement rules, never grant permission. Apply only at their step.
 - Diagnose defects first: `debug-issue`. Remote CI: `ci-recovery`. Production lookup: `query-prod-data` (read-only).
 - Start/resume playable integration: `new-game`, not routine maintenance. Werewolf role: `new-role`; preset: `new-board`; read-only audit: `review-werewolf-addition`.
 - Browser platform work: `modern-web-guidance` first. UI design, shared components or visual acceptance: `ui-design`.
+- Unless explicitly asked to change the draggable 小助手 bubble itself, ignore it and its default overlap in [game UI work](docs/DESIGN.md#game-ui-review-scope) and omit both from titles, questions, progress updates, explanations and reports.
 - Functional Playwright: `new-e2e-spec`; screenshots only: [screenshot gate](e2e/AGENTS.md#screenshot-gate). Apply [test admission](e2e/AGENTS.md#test-admission) first.
 - Staged architecture review: `engineering-audit` from the project ledger. Manual local feedback: `engineering-feedback`.
 - Substantial independent streams: `parallel-orchestration`. Keep one investigation together.
