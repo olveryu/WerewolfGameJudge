@@ -83,6 +83,17 @@
   overscroll-behavior: contain;
 }
 
+.room-content[data-arrangement='column'][data-unified-scroll] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.room-content[data-arrangement='column'][data-unified-scroll]
+  > :is(.room-board-column, .room-action-zone) {
+  flex: none;
+  overflow: visible;
+}
+
 .room-context-header {
   padding: var(--space-small) var(--space-medium) 0;
 }

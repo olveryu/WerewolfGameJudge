@@ -101,6 +101,22 @@ export function parseComputedPx(value: string) {
   return parsed;
 }
 
+/** Read the natural stops once, without counting units inside a movable footer. */
+export function readWholeUnits(scroller: HTMLElement, footer?: HTMLElement | null) {
+  const origin = scroller.getBoundingClientRect().top - scroller.scrollTop;
+  return [...scroller.querySelectorAll<HTMLElement>(`.${WHOLE_UNIT_CLASS}`)]
+    .filter((unit) => !footer?.contains(unit) && unit.getClientRects().length > 0)
+    .map((unit) => {
+      const box = unit.getBoundingClientRect();
+      return {
+        top: box.top - origin,
+        bottom: box.bottom - origin,
+        isLead: unit.classList.contains('lead-unit'),
+        name: unit.className,
+      };
+    });
+}
+
 /**
  * Measures a scroller's whole units (`WholeUnitScroller`). Positions are read relative to the
  * scroller's content at scroll position 0 and its chrome from its own box, so they do not depend
@@ -111,34 +127,29 @@ export function measureWholeUnits(
   scroller: HTMLElement,
   shadowSize: number,
   priorityRow: HTMLElement | null = null,
+  layout?: {
+    readonly full: number;
+    readonly pinnedHeight: number;
+    readonly units: ReturnType<typeof readWholeUnits>;
+  },
 ): WholeUnitScroller {
   const style = getComputedStyle(scroller);
   const borderStart = parseComputedPx(style.borderBlockStartWidth);
   const borderEnd = parseComputedPx(style.borderBlockEndWidth);
-  const pinnedRow = scroller.querySelector<HTMLElement>(':scope > .pinned-end-row');
   // What covers content at the scroller's end: the border, and the pinned row over its padding.
   // Snap the pinned surface to painted pixels, not whole CSS pixels (offsetHeight).
   // At 3x a fractional gap can expose a physical pixel that isn't visible at 1x.
   const ratio = window.devicePixelRatio;
-  const rowHeight = pinnedRow?.getBoundingClientRect().height ?? 0;
+  const rowHeight =
+    layout?.pinnedHeight ??
+    scroller.querySelector<HTMLElement>('.pinned-end-row')?.getBoundingClientRect().height ??
+    0;
   const cover = borderEnd + Math.round(rowHeight * ratio) / ratio;
   // Past the last unit shown: the shadow's reach, then the pinned row (its height spans the
   // scroller's bottom padding, pinnedEndRow.css) or the bottom padding, then the border.
-  const tail =
-    shadowSize + (pinnedRow === null ? parseComputedPx(style.paddingBlockEnd) : 0) + cover;
-  const full = scroller.scrollHeight + borderStart + borderEnd;
-  const origin = scroller.getBoundingClientRect().top - scroller.scrollTop;
-  const units = [...scroller.querySelectorAll<HTMLElement>(`.${WHOLE_UNIT_CLASS}`)]
-    .filter((unit) => unit.getClientRects().length > 0)
-    .map((unit) => {
-      const box = unit.getBoundingClientRect();
-      return {
-        top: box.top - origin,
-        bottom: box.bottom - origin,
-        isLead: unit.classList.contains('lead-unit'),
-        name: unit.className,
-      };
-    });
+  const tail = shadowSize + (rowHeight === 0 ? parseComputedPx(style.paddingBlockEnd) : 0) + cover;
+  const full = layout?.full ?? scroller.scrollHeight + borderStart + borderEnd;
+  const units = layout?.units ?? readWholeUnits(scroller);
   const stops: { size: number; isLead: boolean }[] = [];
   let reach = 0;
   let isPastLead = false;
@@ -175,6 +186,8 @@ export function measureWholeUnits(
  * its content's size (`null`).
  */
 export function applyWholeUnitFit(scroller: HTMLElement, size: number | null) {
+  if (scroller.style.getPropertyValue('--whole-unit-fit') === (size === null ? '' : `${size}px`))
+    return;
   if (size === null) scroller.style.removeProperty('--whole-unit-fit');
   else scroller.style.setProperty('--whole-unit-fit', `${size}px`);
 }

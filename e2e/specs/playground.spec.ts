@@ -5,6 +5,7 @@ import { PLAYGROUND_SWEEP_MS } from '../helpers/budgets';
 import { layoutSizes, mobileCoverage } from '../helpers/mobileCoverage';
 import { MobileQuality } from '../helpers/mobileQuality';
 import { probeTargets } from '../helpers/reachability';
+import { anySeatTestId } from '../helpers/ui';
 import { PlaygroundPage, type PlaygroundScene } from '../pages/PlaygroundPage';
 
 test.describe.configure({ mode: 'default' });
@@ -151,6 +152,84 @@ if (extended) {
     });
   });
 }
+
+test('hunter can read and confirm without scrolling at both card densities', async ({
+  openScene,
+  playground,
+}) => {
+  await openScene(async (page) => {
+    const screen = new PlaygroundPage(page, playground);
+    const zone = page.getByTestId(TESTIDS.roomActionZone);
+    const confirm = zone.getByTestId(TESTIDS.roomActionZoneConfirm);
+    const lookup = zone.getByTestId(TESTIDS.roomActionZoneLookups);
+    const seat = page.getByTestId(TESTIDS.seatTilePressable(2));
+    for (const height of [740, 600]) {
+      await test.step(`390×${height}`, async () => {
+        await page.setViewportSize({ width: 390, height });
+        await screen.openScene({
+          group: 'werewolf',
+          scene: 'hunter',
+          label: '猎人',
+          room: true,
+          link: '/preview/?game=werewolf&phase=hunter&viewer=player_10&page=room&embedded=1',
+        });
+        const view = zone.getByTestId(TESTIDS.stepInteractionButton('hunterConfirm'));
+        await expect(view).toContainText('查看技能状态');
+        const diameter = await seat.evaluate((key) => key.getBoundingClientRect().width);
+        await view.tap();
+        await expect(confirm).toHaveAttribute('data-armed', 'true');
+        await expect(confirm).toHaveText('查看');
+        const acknowledge = zone.getByTestId(TESTIDS.roomActionZoneAcknowledge);
+        for (const answer of [confirm, acknowledge]) {
+          await expect(answer).toBeFocused();
+          await expect(lookup).toBeInViewport({ ratio: 1 });
+          expect(
+            await zone.evaluate((node) => [node.scrollTop, node.scrollHeight - node.clientHeight]),
+          ).toEqual([0, 0]);
+          expect(await seat.evaluate((key) => key.getBoundingClientRect().height)).toBe(diameter);
+          const top = await lookup.evaluate((bar) => bar.getBoundingClientRect().top);
+          const bottom = await answer.evaluate((key) => {
+            const box = key.getBoundingClientRect();
+            if (!key.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 2)))
+              throw new Error('Answer obscured before tap');
+            return box.bottom;
+          });
+          expect(bottom).toBeLessThanOrEqual(top);
+          if (answer === acknowledge && height === 600) {
+            await page.setViewportSize({ width: 390, height: 405 });
+            await expect
+              .poll(() => zone.evaluate((node) => node.scrollHeight > node.clientHeight))
+              .toBe(true);
+            const fixedTop = await answer.evaluate((key) => key.getBoundingClientRect().top);
+            const tallest = await page
+              .getByTestId(TESTIDS.roomSeatGrid)
+              .getByTestId(anySeatTestId(TESTIDS.seatTile))
+              .evaluateAll((tiles) =>
+                Math.max(...tiles.map((tile) => tile.getBoundingClientRect().height)),
+              );
+            const contentTop = await page
+              .getByTestId(TESTIDS.roomContent)
+              .evaluate((node) => node.getBoundingClientRect().top);
+            const dockTop = await zone.evaluate((node) => node.getBoundingClientRect().top);
+            expect(dockTop - contentTop).toBeGreaterThanOrEqual(tallest);
+            await zone.evaluate((node) =>
+              node.scrollTo({ top: node.scrollHeight, behavior: 'instant' }),
+            );
+            expect(await zone.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+            expect(await answer.evaluate((key) => key.getBoundingClientRect().top)).toBe(fixedTop);
+            await expect(lookup).toBeInViewport({ ratio: 1 });
+            await page.setViewportSize({ width: 390, height });
+            await expect
+              .poll(() => zone.evaluate((node) => node.scrollHeight - node.clientHeight))
+              .toBe(0);
+          }
+          await answer.tap();
+          await expect(answer).toBeHidden();
+        }
+      });
+    }
+  });
+});
 
 test('rotation preserves the selected seat and keyboard and touch access', async ({
   openScene,

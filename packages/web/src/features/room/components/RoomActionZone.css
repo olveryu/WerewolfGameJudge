@@ -1,9 +1,6 @@
 /* The action zone docks under the room content and exists only while it has something to hold.
  * It spans the window, as the seat board above it does, so its keys line up with the seats. When a
- * short window caps it, it ends under the last whole unit (a key row, a line, the host's heading
- * with its first key row) that fits above its lookup bar, the height it leaves going to the seats;
- * its own content scrolls and the lookup bar stays pinned to its bottom edge (pinnedEndRow.css),
- * so the reference keys are always in view. */
+ * short window limits it, it ends under the last whole unit above a single pinned end row. */
 .room-action-zone {
   --zone-block-padding: var(--space-medium);
   --pinned-end-inset: max(var(--zone-block-padding), env(safe-area-inset-bottom));
@@ -13,7 +10,6 @@
   flex-direction: column;
   gap: var(--shadow-scroller-gap);
   inline-size: 100%;
-  max-block-size: 45dvh;
   padding: var(--zone-block-padding) var(--space-screen-h) var(--pinned-end-inset);
   border-top: var(--border-width) solid var(--color-text-muted);
   background: var(--color-background);
@@ -27,6 +23,30 @@
 
   /* Ends under the last whole unit the window holds (scrollEdge.ts `fitWholeUnits`). */
   block-size: var(--whole-unit-fit, auto);
+}
+
+.room-workspace ~ .room-action-zone {
+  max-block-size: 45dvh;
+}
+
+.room-zone-answer {
+  display: contents;
+}
+
+.room-zone-answer.pinned-end-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--shadow-scroller-gap);
+  background-color: var(--color-background);
+}
+
+.room-action-zone:has(> .room-zone-answer > .pinned-end-row)::after {
+  content: none;
+}
+
+.room-board-column + .room-action-zone > *,
+.room-zone-answer > * {
+  flex-shrink: 0;
 }
 
 .room-action-zone[data-zone-state='notice'] .room-zone-head {
@@ -46,7 +66,6 @@
  * (RoomShell.css); past its share it scrolls on its own, its lookup bar still pinned. */
 .room-action-zone[data-placement='side'] {
   inline-size: auto;
-  max-block-size: none;
   min-block-size: 0;
   margin: var(--space-small) var(--space-medium) var(--space-medium) 0;
   padding-inline: var(--space-medium);
@@ -565,6 +584,11 @@
   gap: calc(var(--space-tight) + var(--space-micro));
   padding-block-start: var(--space-small);
   border-block-start: var(--border-width) solid var(--color-border-light);
+  /* Keep the measured lookup box invariant when the entire answer becomes sticky. */
+  margin-block-end: calc(-1 * var(--pinned-end-inset));
+  padding-block-end: var(--pinned-end-inset);
+  background: var(--color-surface);
+  background-image: var(--surface-panel-texture);
 }
 
 .room-zone-lookups:only-child {
