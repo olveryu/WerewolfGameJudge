@@ -16,7 +16,6 @@ import { InkIcon } from '@/components/InkIcon';
 import { InkWash } from '@/components/InkWash';
 import { useKeyGroupContext, useSubmitKey } from '@/components/keyGroup';
 import { KeyLook } from '@/components/keyPress';
-import { PINNED_END_ROW_CLASS, trackPinnedEndRow } from '@/components/pinnedEndRow';
 import { ReadingRows } from '@/components/ReadingRows';
 import { RolePortrait, type RolePortraitImage } from '@/components/RolePortrait';
 import { LEAD_UNIT_CLASS, SHADOW_SCROLLER_CLASS, WHOLE_UNIT_CLASS } from '@/components/scrollEdge';
@@ -247,11 +246,7 @@ function ZoneLookupBar({
 }) {
   if (lookups.length === 0) return null;
   return (
-    <div
-      ref={trackPinnedEndRow}
-      className={`room-zone-lookups ${PINNED_END_ROW_CLASS}`}
-      data-testid={TESTIDS.roomActionZoneLookups}
-    >
+    <div className="room-zone-lookups" data-testid={TESTIDS.roomActionZoneLookups}>
       {lookups.map((lookup) => (
         <ZoneLookupKey key={lookup.id} lookup={lookup} onPress={onPress} />
       ))}
@@ -443,7 +438,9 @@ function useAnswerFocus() {
 
 function ZoneConfirm({
   interaction,
+  lookup,
 }: {
+  readonly lookup: ReactNode;
   readonly interaction: Extract<RoomZoneInteraction, { readonly kind: 'confirm' }>;
 }) {
   const confirmRef = useAnswerFocus();
@@ -504,57 +501,60 @@ function ZoneConfirm({
           <ReadingRows rows={interaction.facts} testId={TESTIDS.promptFacts} />
         </div>
       )}
-      <ZoneRows
-        cells={[
-          {
-            id: 'cancel',
-            role: 'secondary',
-            node: (
-              // 取消 withdraws the question whose answer the room's command submits: it freezes
-              // with the question while a command runs, so a confirmed answer is never shown as
-              // withdrawn.
-              <DraftFieldset legend={interaction.title}>
+      <div className="room-zone-answer">
+        <ZoneRows
+          cells={[
+            {
+              id: 'cancel',
+              role: 'secondary',
+              node: (
+                // 取消 withdraws the question whose answer the room's command submits: it freezes
+                // with the question while a command runs, so a confirmed answer is never shown as
+                // withdrawn.
+                <DraftFieldset legend={interaction.title}>
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    cell="regular"
+                    fullWidth
+                    onClick={interaction.onCancel}
+                    data-testid={TESTIDS.roomActionZoneCancel}
+                  >
+                    取消
+                  </Button>
+                </DraftFieldset>
+              ),
+            },
+            {
+              id: 'confirm',
+              role: 'primary',
+              node: (
                 <Button
-                  variant="secondary"
+                  ref={confirmRef}
                   size="lg"
                   cell="regular"
                   fullWidth
-                  onClick={interaction.onCancel}
-                  data-testid={TESTIDS.roomActionZoneCancel}
+                  variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
+                  look={submitPress?.look}
+                  disabled={confirmKey.disabled}
+                  data-armed={isArmed}
+                  data-testid={TESTIDS.roomActionZoneConfirm}
+                  onClick={() => {
+                    if (isArmed) press?.();
+                    else if (!reportedGuard.current) {
+                      reportedGuard.current = true;
+                      interaction.onCheckpoint?.('guarded');
+                    }
+                  }}
                 >
-                  取消
+                  {interaction.confirmLabel}
                 </Button>
-              </DraftFieldset>
-            ),
-          },
-          {
-            id: 'confirm',
-            role: 'primary',
-            node: (
-              <Button
-                ref={confirmRef}
-                size="lg"
-                cell="regular"
-                fullWidth
-                variant={interaction.tone === 'danger' ? 'danger' : 'primary'}
-                look={submitPress?.look}
-                disabled={confirmKey.disabled}
-                data-armed={isArmed}
-                data-testid={TESTIDS.roomActionZoneConfirm}
-                onClick={() => {
-                  if (isArmed) press?.();
-                  else if (!reportedGuard.current) {
-                    reportedGuard.current = true;
-                    interaction.onCheckpoint?.('guarded');
-                  }
-                }}
-              >
-                {interaction.confirmLabel}
-              </Button>
-            ),
-          },
-        ]}
-      />
+              ),
+            },
+          ]}
+        />
+        {lookup}
+      </div>
     </>
   );
 }
@@ -562,7 +562,9 @@ function ZoneConfirm({
 function ZoneNotice({
   interaction,
   seats,
+  lookup,
 }: {
+  readonly lookup: ReactNode;
   readonly seats: RoomSeatDataSource;
   readonly interaction: Extract<RoomZoneInteraction, { readonly kind: 'notice' }>;
 }) {
@@ -605,22 +607,27 @@ function ZoneNotice({
           )}
         </div>
       )}
-      <Button
-        ref={acknowledgeRef}
-        size="lg"
-        fullWidth
-        {...interaction.acknowledgeKey}
-        data-testid={TESTIDS.roomActionZoneAcknowledge}
-      >
-        知道了
-      </Button>
+      <div className="room-zone-answer">
+        <Button
+          ref={acknowledgeRef}
+          size="lg"
+          fullWidth
+          {...interaction.acknowledgeKey}
+          data-testid={TESTIDS.roomActionZoneAcknowledge}
+        >
+          知道了
+        </Button>
+        {lookup}
+      </div>
     </>
   );
 }
 
 function ZoneSelecting({
   interaction,
+  lookup,
 }: {
+  readonly lookup: ReactNode;
   readonly interaction: Extract<RoomZoneInteraction, { readonly kind: 'selecting' }>;
 }) {
   const { onCancel } = interaction;
@@ -636,48 +643,51 @@ function ZoneSelecting({
         <PlacedHeading className="room-zone-title">{interaction.title}</PlacedHeading>
         {interaction.seatInstruction && <SeatCue text={interaction.seatInstruction} />}
       </ZoneHead>
-      <ZoneRows
-        cells={[
-          ...(onCancel === null
-            ? []
-            : [
-                {
-                  id: 'cancel',
-                  role: 'secondary' as const,
-                  node: (
-                    <Button
-                      variant="secondary"
-                      size="lg"
-                      cell="regular"
-                      fullWidth
-                      data-testid={TESTIDS.roomActionZoneCancel}
-                      onClick={onCancel}
-                    >
-                      取消
-                    </Button>
-                  ),
-                },
-              ]),
-          {
-            id: 'confirm',
-            role: 'primary',
-            node: (
-              <Button
-                size="lg"
-                cell="regular"
-                fullWidth
-                aria-disabled={interaction.canConfirm ? undefined : true}
-                data-testid={TESTIDS.roomActionZoneConfirm}
-                onClick={() => {
-                  if (interaction.canConfirm) interaction.onConfirm();
-                }}
-              >
-                {interaction.confirmLabel}
-              </Button>
-            ),
-          },
-        ]}
-      />
+      <div className="room-zone-answer">
+        <ZoneRows
+          cells={[
+            ...(onCancel === null
+              ? []
+              : [
+                  {
+                    id: 'cancel',
+                    role: 'secondary' as const,
+                    node: (
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        cell="regular"
+                        fullWidth
+                        data-testid={TESTIDS.roomActionZoneCancel}
+                        onClick={onCancel}
+                      >
+                        取消
+                      </Button>
+                    ),
+                  },
+                ]),
+            {
+              id: 'confirm',
+              role: 'primary',
+              node: (
+                <Button
+                  size="lg"
+                  cell="regular"
+                  fullWidth
+                  aria-disabled={interaction.canConfirm ? undefined : true}
+                  data-testid={TESTIDS.roomActionZoneConfirm}
+                  onClick={() => {
+                    if (interaction.canConfirm) interaction.onConfirm();
+                  }}
+                >
+                  {interaction.confirmLabel}
+                </Button>
+              ),
+            },
+          ]}
+        />
+        {lookup}
+      </div>
     </>
   );
 }
@@ -685,7 +695,9 @@ function ZoneSelecting({
 function ZoneInteraction({
   interaction,
   seats,
+  lookup,
 }: {
+  readonly lookup: ReactNode;
   readonly interaction: RoomZoneInteraction;
   readonly seats: RoomSeatDataSource;
 }) {
@@ -694,6 +706,7 @@ function ZoneInteraction({
       // A new question is a new key: it re-arms and takes focus again.
       return (
         <ZoneConfirm
+          lookup={lookup}
           key={interaction.openingKey ?? `${interaction.context}:${interaction.title}`}
           interaction={interaction}
         />
@@ -701,13 +714,14 @@ function ZoneInteraction({
     case 'notice':
       return (
         <ZoneNotice
+          lookup={lookup}
           key={`${interaction.title}:${interaction.text}`}
           interaction={interaction}
           seats={seats}
         />
       );
     case 'selecting':
-      return <ZoneSelecting interaction={interaction} />;
+      return <ZoneSelecting interaction={interaction} lookup={lookup} />;
   }
 }
 
@@ -749,6 +763,7 @@ export function RoomActionZone({
     ),
   );
   if (zone.kind === 'absent') return null;
+  const lookup = <ZoneLookupBar lookups={zone.lookups} onPress={onKeyPress} />;
   return (
     <div
       // A shadow over each edge with more beyond it; with a lookup bar, the bar's own shadow
@@ -770,7 +785,7 @@ export function RoomActionZone({
       {zone.kind === 'choices' ? (
         <ZoneChoices zone={zone} onPress={onKeyPress} seats={seats} />
       ) : (
-        <ZoneInteraction interaction={zone.interaction} seats={seats} />
+        <ZoneInteraction interaction={zone.interaction} seats={seats} lookup={lookup} />
       )}
       {waitingMessage && zone.kind === 'choices' && (
         <div
@@ -788,7 +803,7 @@ export function RoomActionZone({
           )}
         </div>
       )}
-      <ZoneLookupBar lookups={zone.lookups} onPress={onKeyPress} />
+      {zone.kind === 'choices' && lookup}
     </div>
   );
 }

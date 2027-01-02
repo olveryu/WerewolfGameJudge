@@ -10,7 +10,9 @@ export function probeTargets(elements: Element[], focus: boolean) {
       const viewport = parent === document.scrollingElement;
       const overflow = getComputedStyle(parent).overflowY;
       if (!/^(auto|scroll)$/.test(overflow) && !(viewport && overflow === 'visible')) continue;
-      const pinned = parent.querySelector(':scope > .pinned-end-row');
+      const pinned = parent.querySelector(
+        ':scope > .pinned-end-row, :scope > .room-zone-answer > .pinned-end-row',
+      );
       if (pinned?.contains(element)) continue;
       const top = viewport ? 0 : parent.getBoundingClientRect().top + parent.clientTop;
       const usableHeight = pinned ? pinned.getBoundingClientRect().top - top : parent.clientHeight;
@@ -45,7 +47,7 @@ export function probeTargets(elements: Element[], focus: boolean) {
         const scroller = element.closest('[data-pinned-end-scroller]');
         if (scroller) {
           const edge = scroller
-            .querySelector(':scope > .pinned-end-row')
+            .querySelector(':scope > .pinned-end-row, :scope > .room-zone-answer > .pinned-end-row')
             ?.getBoundingClientRect().top;
           problems.push(
             `${id}: y=${y + dy}, edge=${edge}, hit=${hit?.tagName}.${hit?.getAttribute('class')}, scroll=${scroller.scrollTop}/${scroller.scrollHeight - scroller.clientHeight}`,

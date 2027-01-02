@@ -75,7 +75,11 @@ type ScrollEdgeKind = 'pinned-row' | 'shadow-scroller';
 async function readScrollEdge(scroller: Locator, kind: ScrollEdgeKind) {
   return scroller.evaluate((element, edgeKind) => {
     const row =
-      edgeKind === 'pinned-row' ? element.querySelector(':scope > .pinned-end-row') : null;
+      edgeKind === 'pinned-row'
+        ? element.querySelector(
+            ':scope > .pinned-end-row, :scope > .room-zone-answer > .pinned-end-row',
+          )
+        : null;
     if (edgeKind === 'pinned-row' && !row)
       throw new Error('[FAIL-FAST] scroller has no pinned end row');
     if (!row && !element.classList.contains('shadow-scroller')) {
@@ -439,7 +443,9 @@ test.describe(
 test.describe('Visual — docked zone in portrait, WebKit iPhone', { tag: '@webkit-iphone' }, () => {
   test.use({ viewport: { width: 360, height: 800 } });
 
-  test('werewolf sheriff vote, host section past the zone', async ({ app }) => {
+  test('werewolf sheriff vote fits naturally and ends under a whole unit when constrained', async ({
+    app,
+  }) => {
     const { page } = app;
     await enterWerewolfFixtureRoom(page, roomReference('werewolf', 'ref-sheriff'));
     const zone = new RoomPage(page).actionZone;
@@ -449,8 +455,12 @@ test.describe('Visual — docked zone in portrait, WebKit iPhone', { tag: '@webk
     });
     await expect.poll(() => zone.evaluate((element) => element.scrollTop)).toBe(0);
     await settleFiniteAnimations(page);
-    // The docked zone ends under the vote key, the height the host's section would leave empty
-    // going to the seats.
+    expect(await zone.evaluate((node) => node.scrollHeight - node.clientHeight)).toBe(0);
+    await page.setViewportSize({ width: 360, height: 390 });
+    await expect
+      .poll(() => zone.evaluate((node) => node.scrollHeight > node.clientHeight))
+      .toBe(true);
+    await expectRowPinnedInScroller(zone, zone.getByTestId(TESTIDS.roomActionZoneLookups));
     await expectEndsUnderWholeUnit(zone, 'pinned-row');
     await expectClearOfScrollEdge(
       zone,
