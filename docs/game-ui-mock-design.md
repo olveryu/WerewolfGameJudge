@@ -195,9 +195,9 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 
 **预期改版先出正式候选，不先跑一次必红的回归。** 先查同版证据和已知失败，用真实 fixture、相同视角和尺寸定向验证修复；缺片、几何、渲染或比较器错误必须解决，不能靠反复全量运行或换图处理。普通推送不要求预览。
 
-1. 固定游戏画面只在 [Playground](../packages/web/preview/previewGames.ts) 登记，预览、正式 PNG 和严格重拍复用同一入口与[就绪检查](../packages/web/build-plugins/previewGallery.ts)。图库 JPEG 仅导航。保留独立控件、真实路由、授权、音轨、多人和几何检查。Docker Linux x86_64 可用时，暂存实现（不含金图），运行 `pnpm run visual:prepare`。每次使用独立 `test-results/visual-local/<attempt>/`，失败后可重新生成，不覆盖已审结果。`review.html` 只是离线索引，不是截图来源。
-2. 用已确认范围和精确文件清单一次导入：`pnpm run visual:prepare --attempt <attempt> --reviewed <输出的摘要> --change changed.png --add new.png`。暂存树、HEAD、回执、像素或环境变化会拒绝导入。核实实际差异，代码和金图一起按[交付检查](../.agents/skills/quality-commit/SKILL.md)提交、预检、推送并直接开 Ready PR，无需再跑分支比较。
-3. 本地环境不匹配时，按授权先提交、预检并推送实现，核实远端 HEAD，直接手动 [E2E · Visual](../.github/workflows/e2e-visual.yml) `scope=Full update=true`，从同次产物验收、导入。预期差异只列清单，不代表批准。已有在途运行不重复派发。PR/main 始终全量严格比较。
+1. 固定游戏画面只在 [Playground](../packages/web/preview/previewGames.ts) 登记，预览、正式 PNG 和严格重拍复用同一入口与[就绪检查](../packages/web/build-plugins/previewGallery.ts)。图库 JPEG 仅导航。保留独立控件、真实路由、授权、音轨、多人和几何检查。
+2. 默认由 GitHub Actions 生成正式候选。按授权在原分支提交、预检并推送实现，核实远端 HEAD；没有可复用的同版证据或在途运行时，手动运行 [E2E · Visual](../.github/workflows/e2e-visual.yml) `scope=Full update=true`。PR/main 始终全量严格比较。
+3. 默认在本地 [Playground 的 CI 视觉审核](#本地预览与清单) 打开该次运行，逐图验收后从同次产物精确导入。预期差异只列清单，不代表批准。仅当集成入口不可用时改用同版离线报告；缺片或校验失败不得绕过。默认流程不检查也不依赖本地 Docker。
 4. `node scripts/visual-delta.mjs <旧索引> <新索引>` 只提示可复用的既有审查证据，须能追溯原确认；测试、业务键、环境、原图、候选均相同才复用。未知键人工核对；不跨版写入或沿用旧签字。
 
 - 未开 PR：直接用将要开 PR 的同仓正式开发分支，不默认建临时分支。
@@ -221,17 +221,22 @@ Playwright 报告附 `coverage.json` 和候选 PNG。图库浮层、菜单和排
 
 **同版逐图验收。**
 
-- 查看 `visual-review-index-<attempt>` 的 `summary.md`、`visual-index.json` 和离线 `review.html`。匹配项仍完整列入索引和摘要，离线页只嵌入差异和新增图片；全匹配时只显示静态结果。未选不等于匹配或缺片。差异包在索引生成后单独发布，尚未登记不表示缺失。索引记录测试归属、项目、未选金图、版本、分片与摘要。断言参数与实际文件逐一对账；全量另查所有仓库金图。缺业务键不推断视角。渲染失败查失败片；比较异常不是像素差异。候选保留七日，实际有效期以 GitHub 为准。
+- Playground 使用 `visual-review-index-<attempt>` 的 `visual-index.json`；`summary.md` 和离线 `review.html` 备用。匹配项仍完整列入索引和摘要，离线页只嵌入差异和新增图片；全匹配时只显示静态结果。未选不等于匹配或缺片。差异包在索引生成后单独发布，尚未登记不表示缺失。索引记录测试归属、项目、未选金图、版本、分片与摘要。断言参数与实际文件逐一对账；全量另查所有仓库金图。缺业务键不推断视角。渲染失败查失败片；比较异常不是像素差异。候选保留七日，实际有效期以 GitHub 为准。
 - 主 Agent 核对 run、attempt、实际检出 SHA、环境、场景、选测清单、分片回执及完整候选。已知有视觉影响却跳过、漏选、缺片、过期、渲染失败或版本不符时停止，补齐有效证据。逐张比对原图、候选、差异图与已确认实拍；新增图单列。记录文件名、确认依据、判断及处置。预测数量或像素失败不能作为批量换图依据。
 - 只有明确符合用户已确认范围的预期变化，才由 Agent 逐图验收并列入精确替换或新增清单，不再请求用户逐张批准。全匹配不改基线。异常、超范围或不确定项不得自动接受；展示证据并等用户裁决。真实回归走[缺陷流程](../.agents/skills/debug-issue/SKILL.md)，先说明根因与方案，获准修复后重验，不能以换图消除失败。
 
-**远端回退：先导入，再追加提交。** 仅复用同仓手动运行中同一 run、attempt、检出 SHA 的完整候选。全量用 `visual-baselines`；局部用 `visual-preview-candidates`，所选范围分片、回执和图片齐全即可，不必为导入再跑 Full。PR 合并引用、混合重跑、缺片、过期包或本地自制来源不可导入。
+**远端候选：先导入，再追加提交。** 仅复用同仓手动运行中同一 run、attempt、检出 SHA 的完整候选。全量用 `visual-baselines`；局部用 `visual-preview-candidates`，所选范围分片、回执和图片齐全即可，不必为导入再跑 Full。PR 合并引用、混合重跑、缺片、过期包或本地自制来源不可导入。
 
 1. 保持该 SHA 的工作树和暂存区干净。主 Agent 按逐图验收清单在授权范围内用仓库命令一次导入，例如 `pnpm run visual:accept --run 123456 --attempt 1 --reviewed --change changed.png --add new.png`。需要已登录的 `gh` 和 `unzip`；两个文件参数可分别重复或省略一类。未选不动，不自动删图、批准、暂存或提交。
 2. 核对实际差异和验收清单，再按授权追加提交。不要在导入前先提交其他改动（即使只改文档），否则 HEAD 改变，原候选失效。复核失败时停止并报告原因，不绕过同版校验。提交、推送、建 PR、合并与发布均须独立授权。
 3. `pnpm run e2e:visual:update` 直接重写截图目录，仅限明确获准的全量重建，不用于验收。
 
 基线提交也要按授权完成预检和推送，核实远端 head。仅当新增提交只把验收清单中的候选原样写入基线，且逐文件核实内容和其余输入未变时，记录来源与新 SHA 的对应关系并复用比较；其他变动使旧结论失效，重新评估并补验，不能跨版本导入。
+
+**可选本地渲染。** 仅在明确要求本地诊断或本地生成候选时检查 Docker Linux x86_64。诊断见 [E2E 指引](../e2e/AGENTS.md)。本地生成时：
+
+1. 暂存实现（不含金图），运行 `pnpm run visual:prepare`。每次使用独立 `test-results/visual-local/<attempt>/`，失败后可重新生成，不覆盖已审结果。`review.html` 只是离线索引，不是截图来源。
+2. 用已确认范围和精确文件清单一次导入：`pnpm run visual:prepare --attempt <attempt> --reviewed <输出的摘要> --change changed.png --add new.png`。暂存树、HEAD、回执、像素或环境变化会拒绝导入。核实实际差异，代码和金图一起按[交付检查](../.agents/skills/quality-commit/SKILL.md)提交、预检、推送并直接开 Ready PR，无需再跑分支比较。
 
 ### PR 交付
 
