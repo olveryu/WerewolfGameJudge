@@ -5255,7 +5255,7 @@ exports[`Night-1 board scenarios through production commands > step coverage: id
   "status": [
     "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [1号]",
     "slackerChooseIdol 请选择你的榜样。你的胜利条件与榜样相同 [2号]",
-    "wildChildChooseIdol 请选择你的榜样。榜样被投票出局时你将变为狼人 [3号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [3号]",
     "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [6号]",
     "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 7号 8号 9号]",
     "wolfQueenCharm 请选择要魅惑的玩家，如不使用请点击「不用技能」 [9号]",
@@ -5705,6 +5705,359 @@ exports[`Night-1 board scenarios through production commands > unseen wolf: awak
     "hunterConfirm 可以发动技能 [11号]",
     "awakenedGargoyleConvertReveal 你未被转化 [1号 2号 3号 4号 5号 6号 7号 8号 9号 10号 11号 12号]",
   ],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: another player dies 1`] = `
+{
+  "announcements": [],
+  "deaths": [
+    "2号 wolfKill",
+  ],
+  "review": [
+    "12号魔术师未交换",
+    "8号野孩子选1号为榜样",
+    "11号摄梦人未摄梦",
+    "9号守卫未守护",
+    "狼队（5、6、7号）袭击2号",
+    "10号女巫未用解药",
+    "10号女巫未毒杀",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 2号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: antidote saves idol 1`] = `
+{
+  "announcements": [],
+  "deaths": [],
+  "review": [
+    "12号魔术师未交换",
+    "8号野孩子选1号为榜样",
+    "11号摄梦人未摄梦",
+    "9号守卫未守护",
+    "狼队（5、6、7号）袭击1号",
+    "10号女巫对1号用解药",
+    "10号女巫未毒杀",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 1号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: attack kills idol 1`] = `
+{
+  "announcements": [],
+  "deaths": [
+    "1号 wolfKill",
+  ],
+  "review": [
+    "12号魔术师未交换",
+    "8号野孩子选1号为榜样",
+    "11号摄梦人未摄梦",
+    "9号守卫未守护",
+    "狼队（5、6、7号）袭击1号",
+    "10号女巫未用解药",
+    "10号女巫未毒杀",
+    "8号野孩子因榜样出局变为狼人",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 1号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: both die 1`] = `
+{
+  "announcements": [],
+  "deaths": [
+    "1号 wolfKill",
+    "8号 poison",
+  ],
+  "review": [
+    "12号魔术师未交换",
+    "8号野孩子选1号为榜样",
+    "11号摄梦人未摄梦",
+    "9号守卫未守护",
+    "狼队（5、6、7号）袭击1号",
+    "10号女巫未用解药",
+    "10号女巫毒杀8号",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 1号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: child dies first 1`] = `
+{
+  "announcements": [],
+  "deaths": [
+    "8号 wolfKill",
+  ],
+  "review": [
+    "12号魔术师未交换",
+    "8号野孩子选1号为榜样",
+    "11号摄梦人未摄梦",
+    "9号守卫未守护",
+    "狼队（5、6、7号）袭击8号",
+    "10号女巫未用解药",
+    "10号女巫未毒杀",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 8号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: dream link kills idol 1`] = `
+{
+  "announcements": [],
+  "deaths": [
+    "1号 dreamcatcherLink",
+    "11号 wolfKill",
+  ],
+  "review": [
+    "12号魔术师未交换",
+    "8号野孩子选1号为榜样",
+    "11号摄梦人摄梦1号",
+    "9号守卫未守护",
+    "狼队（5、6、7号）袭击11号",
+    "10号女巫未用解药",
+    "10号女巫未毒杀",
+    "8号野孩子因榜样出局变为狼人",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 11号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: guard saves idol 1`] = `
+{
+  "announcements": [],
+  "deaths": [],
+  "review": [
+    "12号魔术师未交换",
+    "8号野孩子选1号为榜样",
+    "11号摄梦人未摄梦",
+    "9号守卫守护1号",
+    "狼队（5、6、7号）袭击1号",
+    "10号女巫未用解药",
+    "10号女巫未毒杀",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 1号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: poison kills idol 1`] = `
+{
+  "announcements": [],
+  "deaths": [
+    "1号 poison",
+  ],
+  "review": [
+    "12号魔术师未交换",
+    "8号野孩子选1号为榜样",
+    "11号摄梦人未摄梦",
+    "9号守卫未守护",
+    "狼队放弃袭击",
+    "10号女巫未用解药",
+    "10号女巫毒杀1号",
+    "8号野孩子因榜样出局变为狼人",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 昨夜平安夜。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
+}
+`;
+
+exports[`Night-1 board scenarios through production commands > wild child: swapped idol dies 1`] = `
+{
+  "announcements": [],
+  "deaths": [
+    "2号 wolfKill",
+  ],
+  "review": [
+    "12号魔术师交换1号和2号",
+    "8号野孩子选1号为榜样（实际为2号）",
+    "11号摄梦人未摄梦",
+    "9号守卫未守护",
+    "狼队（5、6、7号）袭击1号（实际为2号）",
+    "10号女巫未用解药",
+    "10号女巫未毒杀",
+    "8号野孩子因榜样出局变为狼人",
+  ],
+  "status": [
+    "magicianSwap 请选择要交换的两名玩家，如不使用请点击「不用技能」 [12号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
+    "dreamcatcherDream 请选择要摄梦的玩家，如不使用请点击「不用技能」 [11号]",
+    "guardProtect 请选择要守护的玩家，如不使用请点击「不用技能」 [9号]",
+    "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
+    "witchAction 1号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
+  ],
+  "steps": [
+    "magicianSwap",
+    "wildChildChooseIdol",
+    "dreamcatcherDream",
+    "guardProtect",
+    "wolfKill",
+    "witchAction",
+  ],
+  "unavailable": [
+    "wildChildChooseIdol 选择榜样 8号: 不能选择自己 [8号]",
+    "dreamcatcherDream 摄梦 11号: 不能选择自己 [11号]",
+  ],
+  "views": [],
 }
 `;
 
@@ -8329,9 +8682,10 @@ exports[`Night-1 board scenarios through production commands > 预女猎白野 p
     "10号女巫未毒杀",
     "11号猎人可以发动",
     "9号预言家查验5号（查验结果：5号是狼人）",
+    "8号野孩子因榜样出局变为狼人",
   ],
   "status": [
-    "wildChildChooseIdol 请选择你的榜样。榜样被投票出局时你将变为狼人 [8号]",
+    "wildChildChooseIdol 请选择你的榜样。榜样出局时你将变为狼人 [8号]",
     "wolfKill 请选择今晚的袭击目标。平票将随机刀人 [5号 6号 7号]",
     "witchAction 1号被狼人袭击。请选择要毒杀的玩家，如不使用请点击「不用技能」 [10号]",
     "hunterConfirm 请点击「查看技能状态」 [11号]",

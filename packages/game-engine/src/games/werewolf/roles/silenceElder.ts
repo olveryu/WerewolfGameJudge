@@ -6,10 +6,11 @@ const COPY = defineCopy({
   name: '禁言长老',
   shortName: '禁',
   description:
-    '每晚可禁言一名玩家，使其次日警下发言阶段只能用肢体动作表达；不能连续两晚禁言同一人；禁言信息在警下发言时公布',
-  skillText: '每晚可禁言一名玩家，使其次日警下发言阶段只能用肢体动作表达',
-  restrictionText: '不能连续两晚禁言同一人',
-  specialText: '禁言信息在警下发言时公布',
+    '每晚可选择一名玩家禁言，可以选择自己；被禁言的玩家在次日警下发言阶段不能说话，只能通过肢体动作表达；不能连续两晚禁言同一名玩家；禁言信息在次日警下发言时公布',
+  skillText:
+    '每晚可选择一名玩家禁言，可以选择自己；被禁言的玩家在次日警下发言阶段不能说话，只能通过肢体动作表达',
+  restrictionText: '不能连续两晚禁言同一名玩家',
+  specialText: '禁言信息在次日警下发言时公布',
   action: '禁言',
   announcementTitle: '禁言信息',
   announcementTarget: '{seat}被禁言',

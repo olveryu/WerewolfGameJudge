@@ -10,9 +10,10 @@ import {
 const COPY = defineCopy({
   name: '灯影预言家',
   shortName: '灯',
-  description: '每晚可查验一名玩家的阵营，但结果与真实阵营相反；自身不知真实身份，以预言家身份示人',
-  skillText: '每晚可查验一名玩家的阵营，但结果与真实阵营相反',
-  passiveText: '自身不知真实身份，以预言家身份示人',
+  description:
+    '每晚可查验一名其他玩家，查验结果与正常预言家的查验结果相反；你不知道自己是灯影预言家，你看到的身份为预言家',
+  skillText: '每晚可查验一名其他玩家，查验结果与正常预言家的查验结果相反',
+  passiveText: '你不知道自己是灯影预言家，你看到的身份为预言家',
   action: '查验',
   resultTitle: '查验结果',
 });

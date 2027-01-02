@@ -350,6 +350,34 @@ const MASKED_TAIL = ['seer', 'witch', 'maskedMan'] as const;
 const MASKED_DREAM = [...VILLAGERS, ...WOLVES, 'wolf', ...MASKED_TAIL, 'dreamcatcher'] as const;
 const MASKED_CUPID = [...VILLAGERS, ...WOLVES, 'wolf', ...MASKED_TAIL, 'cupid'] as const;
 const MASKED_QUEEN = [...VILLAGERS, ...WOLVES, 'wolfQueen', ...MASKED_TAIL, 'guard'] as const;
+const WILD_CHILD = [
+  ...VILLAGERS,
+  ...WOLVES,
+  'wildChild',
+  'guard',
+  'witch',
+  'dreamcatcher',
+  'magician',
+] as const;
+
+const idolOutcomes: readonly [string, NightActions, boolean][] = [
+  ['attack kills idol', { wolf: 0 }, true],
+  ['poison kills idol', { witch: { save: null, poison: 0 } }, true],
+  ['dream link kills idol', { dreamcatcher: 0, wolf: 10 }, true],
+  ['antidote saves idol', { wolf: 0, witch: { save: 0, poison: null } }, false],
+  ['guard saves idol', { wolf: 0, guard: 0 }, false],
+  ['another player dies', { wolf: 1 }, false],
+  ['child dies first', { wolf: 7 }, false],
+  ['both die', { wolf: 0, witch: { save: null, poison: 7 } }, false],
+  ['swapped idol dies', { magician: { targets: [0, 1] }, wolf: 0 }, true],
+];
+
+export const WILD_CHILD_CASES = idolOutcomes.map(([name, actions, transformed]) => ({
+  name: `wild child: ${name}`,
+  roles: WILD_CHILD,
+  choices: { wildChild: 0, ...actions },
+  transformed,
+}));
 
 function scenarios(
   board: string,
@@ -772,4 +800,5 @@ export const NIGHT_SCENARIOS: readonly NightScenario[] = [
       { wolfQueen: 10, wolf: 0, witch: { save: null, poison: 7 }, seer: 4 },
     ],
   ]),
+  ...WILD_CHILD_CASES,
 ];

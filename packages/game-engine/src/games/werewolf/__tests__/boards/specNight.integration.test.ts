@@ -21,9 +21,58 @@ import {
 
 import { createWerewolfGameEndedEffect } from '../../effects/gameEnded';
 import { createGame } from './gameFactory';
-import { currentStep, driveNight, executeStepsUntil, presentation, submit } from './nightDriver';
+import {
+  currentStep,
+  driveNight,
+  executeStepsUntil,
+  playScenarioNight,
+  presentation,
+  submit,
+} from './nightDriver';
+import { WILD_CHILD_CASES } from './nightScenarios';
 
 describe('spec-driven night through production commands', () => {
+  it.each(WILD_CHILD_CASES)(
+    '$name: settles privately and survives recovery',
+    ({ roles, choices, transformed }) => {
+      const game = createGame([...roles], new Map(roles.map((role, seat) => [seat, role])));
+      playScenarioNight(game, choices);
+      const dawn = parseWerewolfState(JSON.parse(JSON.stringify(game.getGameState())));
+      const role = transformed ? 'wolf' : 'wildChild';
+      expect(dawn.nightState?.roles.identities[7]).toMatchObject({
+        dealtRole: 'wildChild',
+        currentRole: role,
+      });
+      const before = projectWerewolfStateForUser(dawn, 'player_7');
+      expect(before.players[7]?.role).toBe('wildChild');
+      expect(readWerewolfView(before, { seat: 7, isHost: false }).personalDaytimeViews).toEqual([]);
+      game.dispatchAsSeatOrThrow(
+        0,
+        {
+          type: 'werewolf.lastNightInfo.confirm',
+          gameSequence: dawn.gameSequence,
+        },
+        'publish deaths',
+      );
+      const published = parseWerewolfState(JSON.parse(JSON.stringify(game.getGameState())));
+      const child = projectWerewolfStateForUser(published, 'player_7');
+      expect(child.players[7]?.role).toBe(role);
+      expect(readWerewolfView(child, { seat: 7, isHost: false }).personalDaytimeViews).toEqual(
+        transformed
+          ? [expect.objectContaining({ key: 'wildChild', text: '你的榜样已出局，你已变为狼人' })]
+          : [],
+      );
+      const other = projectWerewolfStateForUser(published, 'player_4');
+      expect(other.players[7]?.role).toBeUndefined();
+      expect(readWerewolfView(other, { seat: 4, isHost: false }).personalDaytimeViews).toEqual([]);
+      const report = getWerewolfNightReview(published);
+      expect(report.identities[7]?.roleId).toBe(role);
+      expect(report.lines).toContainEqual(
+        expect.objectContaining({ kind: 'action', roleId: 'wildChild', seat: 7 }),
+      );
+    },
+  );
+
   it('derives each night perspective from one shared deal without displaying other roles', () => {
     const game = createGame('预女猎白');
     const wolf = game.findSeatByRole('wolf');

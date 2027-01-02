@@ -14,6 +14,7 @@ import { queueAudioBatch } from '../../../../platform/audio';
 import { buildRoomSeatProfile } from '../../../../platform/room/roster';
 import { findRosterSeatByUserId, isBotOccupant } from '../../../../platform/room/seating';
 import { evolveWerewolfNight } from '../../roles/nightEvolution';
+import { getDawnTransformations } from '../../roles/nightPlan';
 import { isValidRoleId } from '../models';
 import type { GameState } from '../protocol/types';
 import {
@@ -95,8 +96,18 @@ export function gameReducer(state: GameState, action: StateAction): GameState {
       return handleStartNight(state, action);
     case 'END_NIGHT':
       return handleEndNight(state, action);
-    case 'CONFIRM_LAST_NIGHT_INFO':
-      return { ...state, lastNightInfoConfirmed: true };
+    case 'CONFIRM_LAST_NIGHT_INFO': {
+      // Showing the new card before publication would disclose a death during the election.
+      let players = state.players;
+      if (state.nightState !== null) {
+        for (const { seat, becomesRoleId } of getDawnTransformations(state.nightState)) {
+          const player = players[seat];
+          if (!player) throw new Error(`[FAIL-FAST] No player at transformed seat ${seat}`);
+          players = { ...players, [seat]: { ...player, role: becomesRoleId } };
+        }
+      }
+      return { ...state, players, lastNightInfoConfirmed: true };
+    }
 
     // ── First-day sheriff election ──────────────────────
     case 'REGISTER_SHERIFF_CANDIDATE':

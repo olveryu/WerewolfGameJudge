@@ -10,9 +10,10 @@ import {
 const COPY = defineCopy({
   name: '纯白之女',
   shortName: '纯',
-  description: '每晚可查验一名玩家的身份，获知其具体角色名称；从第二夜起，查验到狼人则该狼人出局',
-  skillText: '每晚可查验一名玩家的身份，获知其具体角色名称',
-  triggerText: '从第二夜起，查验到狼人则该狼人出局',
+  description:
+    '每晚可查验一名其他玩家，获知其具体角色名称；首夜查验仅获知身份；从第二夜起，若查验到狼人，该狼人出局',
+  skillText: '每晚可查验一名其他玩家，获知其具体角色名称',
+  triggerText: '首夜查验仅获知身份；从第二夜起，若查验到狼人，该狼人出局',
   action: '查验',
   resultTitle: '查验结果',
 });

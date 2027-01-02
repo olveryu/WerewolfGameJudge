@@ -10,9 +10,15 @@ import {
   type WerewolfRoleStepContext,
   type WerewolfRoleStepDefinition,
 } from '.';
-import { getWerewolfShownRoleId } from './catalog';
+import { getWerewolfShownRoleId, isValidRoleId } from './catalog';
 import { withConversionLock } from './conversion';
-import { grantBorrowedAbility, replaceCurrentRole } from './identity';
+import {
+  getActiveRoleIds,
+  getSeatIdentity,
+  grantBorrowedAbility,
+  replaceCurrentRole,
+} from './identity';
+import type { WerewolfNightState } from './nightState';
 import { NIGHT_STEP_ORDER } from './nightStepOrder';
 
 /** A runtime step: a role module's step with the role it is shown as to its actor. */
@@ -48,6 +54,32 @@ export function getWerewolfRoleDefinition(roleId: string): WerewolfRoleDefinitio
   const role = ROLE_BY_ID.get(roleId);
   if (role === undefined) throw new Error(`[FAIL-FAST] Missing new role ${roleId}`);
   return role;
+}
+
+/** Use the actual landing seat and final deaths, never an attack that may still be prevented. */
+export function getDawnTransformations(night: WerewolfNightState) {
+  const deaths = night.resolution?.deaths;
+  if (!deaths?.length) return [];
+  return night.facts.selections.flatMap(({ roleId, actorSeat, landingSeat }) => {
+    const rule = getWerewolfRoleDefinition(roleId).onTargetDeath;
+    if (!rule || !deaths.includes(landingSeat) || deaths.includes(actorSeat)) return [];
+    if (night.conversion?.outcome === 'converted' && night.conversion.targetSeat === actorSeat)
+      return [];
+    const identity = getSeatIdentity(night.roles.identities, actorSeat);
+    if (
+      identity.dealtRole !== roleId &&
+      !getActiveRoleIds(identity).includes(roleId) &&
+      !night.facts.identityChanges.some(
+        (change) => change.seat === actorSeat && change.roleId === roleId,
+      )
+    ) {
+      throw new Error(`[FAIL-FAST] Seat ${actorSeat} never held ${roleId} before dawn`);
+    }
+    if (!isValidRoleId(rule.becomesRoleId)) {
+      throw new Error(`[FAIL-FAST] Invalid dawn role ${rule.becomesRoleId} for ${roleId}`);
+    }
+    return [{ seat: actorSeat, roleId, becomesRoleId: rule.becomesRoleId, view: rule.view }];
+  });
 }
 
 function getWerewolfConversionDeclaration(roleId: string): WerewolfConversionDeclaration {

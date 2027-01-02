@@ -9,9 +9,11 @@ const COPY = defineCopy({
   reviewCannotShoot: '不能发动',
   name: '狼王',
   shortName: '王',
-  description: '出局时可开枪带走一名玩家；仅被狼人袭击或投票放逐出局时可发动',
-  triggerText: '出局时可开枪带走一名玩家',
-  restrictionText: '仅被狼人袭击或投票放逐出局时可发动',
+  description:
+    '每晚与狼队共同睁眼进行袭击；狼队行动结束后，在狼王轮次单独睁眼确认开枪状态；夜晚被狼人袭击出局，或白天被投票放逐出局时，你可以开枪带走一名玩家；自爆、被毒杀或因其他原因出局时，不能开枪',
+  skillText: '每晚与狼队共同睁眼进行袭击；狼队行动结束后，在狼王轮次单独睁眼确认开枪状态',
+  triggerText: '夜晚被狼人袭击出局，或白天被投票放逐出局时，你可以开枪带走一名玩家',
+  restrictionText: '自爆、被毒杀或因其他原因出局时，不能开枪',
   stepTitle: '技能发动确认',
   viewTitle: '技能状态',
 });
@@ -23,7 +25,11 @@ export const darkWolfKing = defineRole({
     shortName: COPY.shortName,
     emoji: '🖤🐺',
     description: COPY.description,
-    sections: { trigger: COPY.triggerText, restriction: COPY.restrictionText },
+    sections: {
+      skill: COPY.skillText,
+      trigger: COPY.triggerText,
+      restriction: COPY.restrictionText,
+    },
     tags: ['kill'],
   },
   traits: {

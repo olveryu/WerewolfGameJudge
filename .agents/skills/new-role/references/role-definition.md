@@ -4,6 +4,22 @@ Night execution is declared in one module per role under
 `packages/game-engine/src/games/werewolf/roles/`. Read `role.ts`,
 `roleSteps.ts`, and a nearby role with similar mechanics before editing.
 
+## Role card copy
+
+- Address the player as 你. Name who acts, who is affected and when. Separate
+  outcomes and before/after states; state the win condition for each special camp.
+- Match required vs optional actions, target limits and self-selection to the
+  declaration. Keep one rule per clause. No strategy or worked examples.
+- Describe active abilities without listing other roles' reactions. Describe
+  passive effects on the holder, using generic terms unless the interaction is
+  intrinsic to the role. Do not enumerate skills inherited without changes.
+- For wolves, distinguish meeting the pack from voting with it. State the
+  separate step's timing relative to the pack, first-night teammate knowledge
+  and the condition for taking over the attack. Check the night plan and
+  viewer projection; an earlier step does not imply seeing the pack.
+- Check the full text, sections, night hints, board strategy and assistant
+  questions together. Confirm wording and rule changes before implementation.
+
 ## Role declaration
 
 Use `defineRole` from `role.ts` to declare the role's:
