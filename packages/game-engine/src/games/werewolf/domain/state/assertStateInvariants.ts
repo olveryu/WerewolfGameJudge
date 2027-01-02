@@ -6,7 +6,11 @@
  */
 
 import { isBotOccupant } from '../../../../platform/room/seating';
-import { createWerewolfNightPlan, getWerewolfBoardConversion } from '../../roles/nightPlan';
+import {
+  createWerewolfNightPlan,
+  getDawnTransformations,
+  getWerewolfBoardConversion,
+} from '../../roles/nightPlan';
 import {
   GameStatus,
   getBottomCardRoleId,
@@ -118,6 +122,8 @@ function getAssignedRoles(state: GameState): RoleId[] {
   }
 
   const roles: RoleId[] = [];
+  const night = state.nightState;
+  const changes = night && state.lastNightInfoConfirmed ? getDawnTransformations(night) : [];
   for (const [seatKey, player] of Object.entries(state.players)) {
     const seat = Number.parseInt(seatKey, 10);
     if (!Number.isSafeInteger(seat) || seat < 0)
@@ -127,7 +133,11 @@ function getAssignedRoles(state: GameState): RoleId[] {
     if (player.role === null || player.role === undefined) {
       fail(`assigned state contains no role at seat ${seat}`);
     }
-    roles.push(player.role);
+    const dealtRole = changes.some((change) => change.seat === seat)
+      ? night?.roles.identities[seat]?.dealtRole
+      : player.role;
+    if (!dealtRole || !isValidRoleId(dealtRole)) fail(`invalid deal at seat ${seat}`);
+    roles.push(dealtRole);
   }
   return roles;
 }
@@ -443,6 +453,7 @@ function assertSpecNightState(state: GameState, night: NonNullable<GameState['ni
   ) {
     fail('night roles do not match the seated players');
   }
+  const changes = getDawnTransformations(night);
   const deal = seatedSeats.map((seat) => {
     const identity = night.roles.identities[seat];
     if (identity === undefined || !isValidRoleId(identity.dealtRole)) {
@@ -451,7 +462,12 @@ function assertSpecNightState(state: GameState, night: NonNullable<GameState['ni
     const playerRole = state.players[seat]?.role;
     const isConverted =
       night.conversion?.outcome === 'converted' && night.conversion.targetSeat === seat;
-    if (playerRole !== (isConverted ? identity.currentRole : identity.dealtRole)) {
+    const change = changes.find((entry) => entry.seat === seat);
+    if (change && identity.currentRole !== change.becomesRoleId) {
+      fail(`night seat ${seat} disagrees with its dawn transformation`);
+    }
+    const revealCurrent = isConverted || (change !== undefined && state.lastNightInfoConfirmed);
+    if (playerRole !== (revealCurrent ? identity.currentRole : identity.dealtRole)) {
       fail(`night seat ${seat} disagrees with its dealt identity`);
     }
     return { seat, role: identity.dealtRole };

@@ -5,9 +5,10 @@ const COPY = defineCopy({
   name: '血月使徒',
   shortName: '血',
   description:
-    '自爆后的当晚所有好人阵营的技能被封印；若为最后一个被放逐的狼人，可存活至下一个白天天亮后才出局',
-  triggerText: '自爆后的当晚所有好人阵营的技能被封印',
-  specialText: '若为最后一个被放逐的狼人，可存活至下一个白天天亮后才出局',
+    '每晚与狼队共同睁眼进行袭击；你自爆后的当晚，好人阵营的所有技能被封印；若你是最后一名狼人且被投票放逐，你可以存活至次日天亮后再出局',
+  skillText: '每晚与狼队共同睁眼进行袭击',
+  triggerText: '你自爆后的当晚，好人阵营的所有技能被封印',
+  specialText: '若你是最后一名狼人且被投票放逐，你可以存活至次日天亮后再出局',
 });
 
 export const bloodMoon = createPassiveRole(
@@ -17,7 +18,7 @@ export const bloodMoon = createPassiveRole(
     shortName: COPY.shortName,
     emoji: '🩸',
     description: COPY.description,
-    sections: { trigger: COPY.triggerText, special: COPY.specialText },
+    sections: { skill: COPY.skillText, trigger: COPY.triggerText, special: COPY.specialText },
     tags: ['control'],
   },
   {

@@ -5,10 +5,10 @@ const COPY = defineCopy({
   name: '猎魔人',
   shortName: '魔',
   description:
-    '从第二夜起，每晚可选择一名玩家狩猎；对方是狼人则对方次日出局；对方是好人则自身次日出局；免疫女巫毒药',
-  skillText:
-    '从第二夜起，每晚可选择一名玩家狩猎；对方是狼人则对方次日出局；对方是好人则自身次日出局',
-  passiveText: '免疫女巫毒药',
+    '从第二夜起，每晚可选择一名玩家进行狩猎；你免疫女巫毒药；若对方是狼人，对方次日出局；若对方是好人，你次日出局',
+  skillText: '从第二夜起，每晚可选择一名玩家进行狩猎',
+  passiveText: '你免疫女巫毒药',
+  triggerText: '若对方是狼人，对方次日出局；若对方是好人，你次日出局',
 });
 
 export const witcher = createPassiveRole(
@@ -18,7 +18,7 @@ export const witcher = createPassiveRole(
     shortName: COPY.shortName,
     emoji: '🔪',
     description: COPY.description,
-    sections: { skill: COPY.skillText, passive: COPY.passiveText },
+    sections: { skill: COPY.skillText, passive: COPY.passiveText, trigger: COPY.triggerText },
     tags: ['kill', 'immune'],
   },
   {

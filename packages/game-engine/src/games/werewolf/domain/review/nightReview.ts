@@ -11,6 +11,7 @@ import {
   applyWerewolfRoleFacts,
   createWerewolfRoleState,
   EMPTY_WEREWOLF_NIGHT_FACTS,
+  getDawnTransformations,
   getWerewolfBoardConversion,
   getWerewolfRoleDefinition,
   getWerewolfStepOwnerRoleId,
@@ -130,6 +131,10 @@ export function getWerewolfNightReview(state: GameState): WerewolfNightReview {
       );
       if (line != null) explanationLines.add(line);
     }
+  }
+  for (const { seat, view } of getDawnTransformations(night)) {
+    const line = view.reviewLine(seat, resolution);
+    if (line !== null) explanationLines.add(line);
   }
   const boardConversion = getWerewolfBoardConversion(state.templateRoles);
   if (boardConversion !== null && night.conversion?.outcome === 'converted') {

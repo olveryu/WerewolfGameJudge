@@ -5,9 +5,12 @@ import type { WerewolfRoleStepContext } from './role';
 const COPY = defineCopy({
   name: '恶灵骑士',
   shortName: '灵',
-  description: '永久免疫夜间伤害；被非狼人阵营角色查验或女巫毒杀时反伤，次日对方出局；不能自爆',
-  passiveText: '永久免疫夜间伤害',
-  triggerText: '被非狼人阵营角色查验或女巫毒杀时反伤，次日对方出局',
+  description:
+    '每晚与狼队共同睁眼进行袭击；你永久免疫夜间伤害；非狼人阵营的玩家查验你时，查验者受到反伤，次日出局；女巫对你使用毒药时，女巫受到反伤，次日出局；不能自爆',
+  skillText: '每晚与狼队共同睁眼进行袭击',
+  passiveText: '你永久免疫夜间伤害',
+  triggerText:
+    '非狼人阵营的玩家查验你时，查验者受到反伤，次日出局；女巫对你使用毒药时，女巫受到反伤，次日出局',
   restrictionText: '不能自爆',
 });
 
@@ -19,6 +22,7 @@ export const spiritKnight = createPassiveRole(
     emoji: '⚔️',
     description: COPY.description,
     sections: {
+      skill: COPY.skillText,
       passive: COPY.passiveText,
       trigger: COPY.triggerText,
       restriction: COPY.restrictionText,

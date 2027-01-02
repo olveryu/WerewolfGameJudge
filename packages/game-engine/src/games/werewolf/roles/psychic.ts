@@ -10,7 +10,7 @@ import {
 const COPY = defineCopy({
   name: '通灵师',
   shortName: '通',
-  description: '每晚可查验一名玩家的身份，获知其具体角色名称',
+  description: '每晚可查验一名其他玩家，获知其具体角色名称',
   action: '通灵',
   resultTitle: '通灵结果',
 });

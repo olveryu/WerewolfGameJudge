@@ -5,9 +5,9 @@ import { createSingleTargetStep, formatIdolSelection, IDOL_ACTION_COPY } from '.
 const COPY = defineCopy({
   name: '混血儿',
   shortName: '混',
-  description: '首夜选择一名玩家作为榜样，但不知道榜样的具体身份；胜利条件与榜样相同',
-  skillText: '首夜选择一名玩家作为榜样，但不知道榜样的具体身份',
-  winConditionText: '胜利条件与榜样相同',
+  description: '首夜必须选择一名其他玩家作为榜样；你不会获知榜样的具体身份；你的胜利条件与榜样相同',
+  skillText: '首夜必须选择一名其他玩家作为榜样；你不会获知榜样的具体身份',
+  winConditionText: '你的胜利条件与榜样相同',
   ruleHint: '你的胜利条件与榜样相同',
 });
 

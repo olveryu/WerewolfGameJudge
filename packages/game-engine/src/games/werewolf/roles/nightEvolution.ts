@@ -8,6 +8,7 @@ import {
   createWerewolfNightPlan,
   createWerewolfRoleState,
   EMPTY_WEREWOLF_NIGHT_FACTS,
+  getDawnTransformations,
   getWerewolfBoardConversion,
   mergeWerewolfNightFacts,
   WEREWOLF_STEP_DEFINITIONS,
@@ -91,11 +92,17 @@ export function evolveWerewolfNight(
   if (night === null) throw new Error('[FAIL-FAST] Night event without an initialized night');
   if (night.resolution !== null) throw new Error('[FAIL-FAST] Night already resolved');
   switch (event.type) {
-    case 'resolved':
+    case 'resolved': {
       if (night.slice.current !== null || night.slice.deadlineMs !== null) {
         throw new Error('[FAIL-FAST] Cannot resolve an active night');
       }
-      return { ...night, resolution: event.resolution };
+      const settled = { ...night, resolution: event.resolution };
+      let identities = night.roles.identities;
+      for (const change of getDawnTransformations(settled)) {
+        identities = replaceCurrentRole(identities, change.seat, change.becomesRoleId);
+      }
+      return { ...settled, roles: { ...night.roles, identities } };
+    }
     case 'step':
       return evolveStep(state, night, event.event);
     case 'wolfKillSettled': {
