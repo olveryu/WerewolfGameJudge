@@ -372,20 +372,20 @@ test('story authors keep private drafts but share progress until reset', async (
       await expect(editor).toHaveValue('');
       await editor.fill('第二份草稿');
     });
-    await test.step('submit only the first and observe progress from the second', async () => {
+    await test.step('mark only the first ready and observe progress from the second', async () => {
       await screen.switchTo('host-1');
       await expect(editor).toHaveValue('第一份草稿');
       await screen.active.getByTestId(TESTIDS.storyRelayReady).tap();
-      await expect(room).toContainText(/已交\s*1\s*\/\s*4/);
+      await expect(room).toContainText(/已准备\s*1\s*\/\s*4/);
       await screen.switchTo('u1');
       await expect(editor).toHaveValue('第二份草稿');
-      await expect(room).toContainText(/已交\s*1\s*\/\s*4/);
+      await expect(room).toContainText(/已准备\s*1\s*\/\s*4/);
       await expect(room).not.toContainText('第一份草稿');
     });
-    await test.step('reset drops drafts and the shared submission', async () => {
+    await test.step('reset drops drafts and shared readiness', async () => {
       await screen.reset();
       await expect(editor).toHaveValue('');
-      await expect(room).toContainText(/已交\s*0\s*\/\s*4/);
+      await expect(room).toContainText(/已准备\s*0\s*\/\s*4/);
     });
   });
 });

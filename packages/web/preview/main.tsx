@@ -13,6 +13,7 @@ import { applyColorTokens } from '@/theme/colorTokenSheet';
 import { applyMotionTokens } from '@/theme/motion';
 
 import { installAdminPreview } from './adminPreview';
+import { seedReadyAnswer } from './drawbluffPreview';
 import { drawingSample, previewDrawingMedia, previewReplayTransport } from './drawing';
 import { galleryScenes } from './galleryScenes';
 import { PreviewApp, PreviewScreen, readPreviewScreenParameters } from './PreviewApp';
@@ -106,6 +107,14 @@ if (embedded && window.parent !== window) {
   }
 }
 const parameters = new URLSearchParams(location.search);
+if (
+  embedded &&
+  parameters.get('game') === 'drawbluff' &&
+  parameters.get('phase') === 'ref-answer-submitted' &&
+  parameters.get('viewer') === 'host'
+) {
+  seedReadyAnswer();
+}
 if (embedded && parameters.get('game') === 'ui-admin') {
   installAdminPreview(parameters.get('phase') === 'admin-login');
 }

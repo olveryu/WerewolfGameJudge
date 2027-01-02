@@ -265,7 +265,7 @@ test('each writer chooses from a distinct hand and only the written opening pass
   }
 });
 
-test('four humans write four turns without restoring unsubmitted input and reveal synchronized stories', async ({
+test('four humans restore local drafts within a turn and reveal synchronized stories', async ({
   browser,
 }) => {
   const fixture = await createPlayerContexts(browser, 4);
@@ -299,10 +299,10 @@ test('four humans write four turns without restoring unsubmitted input and revea
           }
           await expect(spectator.page.getByTestId(TESTIDS.storyRelayEditor)).toHaveCount(0);
           await expect(spectator.page.getByTestId(TESTIDS.storyRelayPreviousEntry)).toHaveCount(0);
+          const draft = (seat: number) =>
+            ` 第${stepIndex + 1}棒的故事，作者${seat}\n原始换行 ${'长正文'.repeat(11)}`;
           for (const [seat, page] of fixture.pages.entries())
-            await page
-              .getByTestId(TESTIDS.storyRelayEditor)
-              .fill(` 第${stepIndex + 1}棒的故事，作者${seat}\n原始换行 ${'长正文'.repeat(11)}`);
+            await page.getByTestId(TESTIDS.storyRelayEditor).fill(draft(seat));
           await Promise.all(fixture.pages.map(expectFixedTask));
           if (stepIndex === 0) {
             const ready = await submitPassage(hostPage);
@@ -341,7 +341,7 @@ test('four humans write four turns without restoring unsubmitted input and revea
             });
             await fixture.pages[1]!.reload();
             await waitForRoomScreenReady(fixture.pages[1]!, { entry: 'other' });
-            await expect(fixture.pages[1]!.getByTestId(TESTIDS.storyRelayEditor)).toHaveValue('');
+            await expect(mobilePage.getByTestId(TESTIDS.storyRelayEditor)).toHaveValue(draft(1));
             await fixture.pages[1]!.getByTestId(TESTIDS.storyRelayEditor).fill(
               ` 第2棒的故事，作者1\n原始换行 `,
             );
